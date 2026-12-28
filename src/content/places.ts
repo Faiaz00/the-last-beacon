@@ -83,7 +83,7 @@ export const PLACES: Record<PlaceId, Place> = {
     id: 'yard', name: 'The drill yard', note: 'where he learned to stand still', map: [146, 76], scene: drillYard,
     enemies: ['swordsman', 'spearman', 'swordsman'], camps: drillYard().fight!.camps, inTurn: true,
     exits: [{ to: 'river', x: 5.4, z: 27.5, heading: Math.PI }, { to: 'village', x: -25, z: -1.4, heading: E }],
-    finds: [{ what: 'riceBall', x: 6.3, z: -6.2, up: 1.4 }, { what: 'gourd', x: 7, z: -24.3, up: 2.4 }, { what: 'salve', x: -5.5, z: -23.4, up: 2.4 }],
+    finds: [{ what: 'riceBall', x: 9.6, z: -8.2, up: 6 }, { what: 'gourd', x: 7, z: -24.3, up: 2.4 }, { what: 'salve', x: -5.5, z: -23.4, up: 2.4 }],
     people: [], bounds: { x: 0, z: -3, r: 38 },
   },
   river: {

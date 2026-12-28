@@ -98,7 +98,7 @@ export class Finds {
     let best: Lying | null = null;
     let low = within;
     for (const l of this.lying) {
-      const d = l.taken || l.age < 0.7 || Math.abs(l.y - y) > 1.7 ? Infinity : Math.hypot(l.x - x, l.z - z);
+      const d = l.taken || l.age < 0.7 || Math.abs(l.y - y) > 0.8 ? Infinity : Math.hypot(l.x - x, l.z - z);
       if (d < low) [low, best] = [d, l];
     }
     return best;
