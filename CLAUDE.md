@@ -8,7 +8,7 @@ Third-person 3D samurai game drawn entirely in coloured ASCII. TypeScript, Vite,
 
 1. Follow the milestones in SPEC section 11 in order. Do not start one until the previous one passes its checks.
 2. Stop and ask the user to play at the three **PLAY STOP** points. Say exactly what to open, which keys to press and what to judge. Otherwise keep going without asking.
-3. Commit after each working feature with a clear message. Never commit a broken build.
+3. Commit after each working feature with a clear message, then push to `origin main` straight away. The user asked for a push after every update. Never commit or push a broken build. The repository is public: no private details, secrets or personal email in files or commits.
 4. After each milestone, update `docs/PROGRESS.md`: done, next, known bugs. A new session must be able to continue from that file alone.
 5. Look at your own work. Capture hero shots with Playwright, open the images, criticise them against SPEC 4.8. If a shot is flat, noisy, unreadable or not clearly 3D, fix it before moving on.
 6. No placeholder text, stub functions or TODOs in finished milestones. Dialogue, levels and enemies are real content.

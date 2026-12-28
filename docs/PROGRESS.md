@@ -7,6 +7,8 @@
 - `docs/PLAN.md`, `docs/DECISIONS.md` and `CLAUDE.md` written.
 - All packages from PLAN section 8 installed at exact versions, with a lockfile. Playwright's Chromium 161 is installed too.
 
+- Public repository: https://github.com/Faiaz00/the-last-beacon. Every update is pushed to `main`.
+
 ## Next
 1. Get approval of the plan and an answer on decision 15 (originality).
 2. Finish M0: empty project that builds, tests that run, one lit cube proving the needed WebGL2 features.
