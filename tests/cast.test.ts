@@ -18,7 +18,7 @@ describe('the cast', () => {
       const n = CAST[who].build().geometry.index!.count / 3;
       if (import.meta.env.VITE_DIAG) console.log(who, n);
       expect(n, who).toBeGreaterThan(3000);
-      expect(n, who).toBeLessThan(people.includes(who) ? 15000 : 9000);
+      expect(n, who).toBeLessThan(people.includes(who) ? 15000 : 12000);
     }
   });
 

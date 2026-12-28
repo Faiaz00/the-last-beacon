@@ -47,6 +47,9 @@ const STOWED: Record<number, THREE.Matrix4> = {
   [Extra.stickB]: hung(STICK_BELT.grip.clone().add(V(-0.012, 0.09, -0.045)), STICK_BELT.along),
 };
 
+/** Rest place of a carried weapon on the belt, in the space the body is built in. */
+export const beltFrame = (i: number): THREE.Matrix4 => new THREE.Matrix4().setPosition(REST.hips).multiply(STOWED[i]!);
+
 /** Frame with y pointing from `to` back to `from`, and x as the hinge. */
 function limbFrame(from: THREE.Vector3, to: THREE.Vector3, hinge: THREE.Vector3): THREE.Matrix4 {
   const y = from.clone().sub(to).normalize();

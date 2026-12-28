@@ -279,7 +279,7 @@ function buildMasanari(): Body {
   fullArmour(b, black, cloth(0x3b1f28), cloth(0x8c1d22), gold);
   hands(b, leather(0x2a2322));
   legs(b, cloth(0x33262e), lames(0x1a1a20, 0.3), { wide: 1.12, wrap: lames(0x17171c, 0.3), flare: 0.4 });
-  face(b, skinOf(0xc39a78), { beard: 0x3c3836 });
+  face(b, skinOf(0xc39a78), { beard: 0x4a4644, age: 0.95, stern: 0.7, iris: 0x4b4238, scars: [[[0.012, 1.712], [0.03, 1.69], [0.047, 1.66], [0.052, 1.636]]] });
   // Helmet bowl, wide neck guard, brow plate and two tall horns.
   b.bind(Bone.head);
   b.tube([ring(1.69, 0.112, 0.126, -0.004), ring(1.745, 0.115, 0.129, -0.004), ring(1.8, 0.1, 0.112, -0.004), ring(1.842, 0.062, 0.07, -0.004), ring(1.86, 0.014, 0.014, -0.004)], black, { sides: 22, capEnd: true, shape: (t) => 1 + 0.02 * Math.cos(t * TAU * 12) });
@@ -319,7 +319,7 @@ function buildArslan(): Body {
   }
   b.tube(rows, pelt, { sides: 30, shape: (t, a) => 1 + 0.06 * Math.sin(t * TAU * 15 + a * 6) });
   b.tube([ring(1.4, 0.245, 0.185), ring(1.45, 0.238, 0.178), ring(1.5, 0.16, 0.13)], pelt, { sides: 30, shape: (t, a) => 1 + 0.07 * Math.sin(t * TAU * 17 + a * 4) });
-  face(b, skinOf(0xb48157), { beard: 0x4e4a47 });
+  face(b, skinOf(0xb48157), { beard: 0x4e4a47, age: 0.85, broad: 1.08, nose: 1.25, stern: 0.6, iris: 0x7a6a3a, scars: [[[-0.05, 1.652], [-0.04, 1.635], [-0.034, 1.614]], [[-0.058, 1.645], [-0.049, 1.628], [-0.042, 1.61]]] });
   pointedHelmet(b, iron(0xaab4c0, 0.95), iron(0xcfa23e, 0.8), 0.12);
   neckGuard(b, scale, 0.17, 0.035);
   blade(b, { length: 0.86, width: 0.05, curve: 0.17, grip: 0.18, guard: 0.036, wrap: 0x2a1a14, metal: 0xdde4ee, flare: 0.3 });
@@ -355,7 +355,7 @@ function buildNaidan(): Body {
   skirt(b, teal, 0.66, 0.1, { split: 0.05 });
   legs(b, cloth(0x6b5a44), leather(0x4b3322), { boot: true, wide: 1.1 });
   belt(b, cloth(0xd98a2b), 1.01, 0.11, 1.02);
-  face(b, skin, { beard: 0x17110e });
+  face(b, skin, { beard: 0x17110e, age: 0.5, broad: 1.12, nose: 1.2, bent: 1, stern: 1, iris: 0x8a6a2a, paint: { color: 0x1f6a68, how: 'claws' }, scars: [[[0.004, 1.722], [0.016, 1.704], [0.024, 1.69]], [[-0.02, 1.612], [-0.021, 1.6], [-0.019, 1.588]]] });
   b.bind(Bone.head);
   // Shaved, with one long braid from the crown and a ring in each ear.
   b.blob(V(0, 1.735, -0.03), V(0.045, 0.045, 0.055), fur(0x17110e), 9);
@@ -379,7 +379,7 @@ function buildShieldBearer(): Body {
   hands(b, skin);
   legs(b, cloth(0x5a5040), leather(0x46301e), { boot: true, wide: 1.05 });
   belt(b, leather(0x3a2616));
-  face(b, skin, { beard: 0x1c1512 });
+  face(b, skin, { moustache: 0x1c1512, stubble: 0x5e4433, age: 0.25, stern: 0.5, paint: { color: 0x9a2a22, how: 'chin' } });
   pointedHelmet(b, iron(0x8d949c, 0.7), leather(0x3a2616), 0.05);
   neckGuard(b, leather(0x6b4a2c), 0.15, 0.03);
   // The shield hangs outside the left forearm. Its face points away from the hand.
@@ -416,7 +416,7 @@ function buildSpearman(): Body {
   hands(b, skin);
   legs(b, cloth(0x5a5146), leather(0x3f2b1d), { boot: true });
   belt(b, cloth(0x2f4d55), 1.01, 0.08);
-  face(b, skin, { beard: 0x201712 });
+  face(b, skin, { beard: 0x201712, age: 0.6, nose: 1.1, stern: 0.7 });
   b.bind(Bone.head);
   // Tall felt hat with an upturned brim.
   b.tube([ring(1.69, 0.103, 0.118, -0.004), ring(1.76, 0.098, 0.111, -0.004), ring(1.86, 0.07, 0.08, -0.01), ring(1.95, 0.03, 0.035, -0.018), ring(1.965, 0.006, 0.006, -0.02)], cloth(0x4a4a44), { sides: 18, capEnd: true });
@@ -452,7 +452,7 @@ function buildArcher(): Body {
     b.tube([{ c: e.clone().addScaledVector(dir, -0.09), rx: 0.008, rz: 0.018 }, { c: e.clone().addScaledVector(dir, -0.05), rx: 0.012, rz: 0.03 }, { c: e, rx: 0.008, rz: 0.022 }], cloth(i % 2 ? 0xe8e0cc : 0xc0452c), { sides: 5 });
   }
   strap(b, 1, leather(0x3a2616), 0.014);
-  face(b, skin, { beard: 0x2a1d15 });
+  face(b, skin, { moustache: 0x2a1d15, stubble: 0x6e4c38, age: 0.45, broad: 1.05, stern: 0.4 });
   b.bind(Bone.head);
   b.tube([ring(1.695, 0.1, 0.115, -0.004), ring(1.75, 0.1, 0.113, -0.004), ring(1.81, 0.07, 0.08, -0.004), ring(1.835, 0.012, 0.012, -0.004)], cloth(0x3d4a2a), { sides: 18, capEnd: true });
   b.tube([ring(1.685, 0.106, 0.12, -0.004), ring(1.725, 0.11, 0.124, -0.004)], leather(0x7a5230), { sides: 20 });
@@ -492,11 +492,23 @@ function buildBrute(): Body {
   face(b, skin);
   b.bind(Bone.head);
   b.tube([ring(1.545, 0.07, 0.092, 0.012), ring(1.6, 0.09, 0.116, 0.012), ring(1.66, 0.104, 0.128, 0.008), ring(1.72, 0.108, 0.126, 0.002), ring(1.79, 0.09, 0.102, -0.004), ring(1.83, 0.045, 0.05, -0.004), ring(1.845, 0.006, 0.006, -0.004)], iron(0x6d747c, 0.7), { sides: 20, capStart: true, capEnd: true });
+  const slit: Paint = { color: 0x050505, mat: Mat.skin };
+  const rim = iron(0xb98a38, 0.7);
+  const dome = (t: number): number => Math.sqrt(1 - Math.min(1, (t / 0.105) ** 2)) * 0.128 + 0.006;
   for (const s of [1, -1]) {
-    b.box(V(0.036 * s, 1.672, 0.128), V(0.024, 0.0075, 0.012), { color: 0x050505, mat: Mat.skin });
-    for (const y of [1.585, 1.605, 1.625]) b.box(V(0.03 * s, y, 0.123), V(0.014, 0.004, 0.012), { color: 0x050505, mat: Mat.skin });
+    // Narrow eyes under a brow that points down to the nose, and something awake behind them.
+    b.box(V(0.041 * s, 1.672, dome(0.041) + 0.001), V(0.026, 0.0075, 0.004), slit, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.34 * s, 0.2 * s)));
+    b.blob(V(0.037 * s, 1.6715, dome(0.037) + 0.0045), V(0.0062, 0.0045, 0.002), { color: 0xffb03a, mat: Mat.steel, gloss: 1 }, 6);
+    b.tube([{ c: V(0.006 * s, 1.684, 0.138), rx: 0.008, rz: 0.007 }, { c: V(0.042 * s, 1.7, dome(0.042) + 0.004), rx: 0.0095, rz: 0.008 }, { c: V(0.088 * s, 1.713, 0.074), rx: 0.005, rz: 0.005 }], rim, { sides: 7, side: V(0, 1, 0), capEnd: true });
+    // Hammered cheeks, breathing holes and teeth.
+    b.blob(V(0.052 * s, 1.628, 0.098), V(0.028, 0.018, 0.016), iron(0x7b828b, 0.8), 9);
+    for (let i = 0; i < 3; i++) b.box(V((0.036 + i * 0.013) * s, 1.594 + i * 0.003, dome(0.036 + i * 0.013) - 0.006), V(0.0035, 0.009, 0.004), slit, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), 0.4 * s));
+    for (const [x, y] of [[0.078, 1.655], [0.074, 1.62], [0.066, 1.585], [0.09, 1.735], [0.05, 1.772]] as const) b.blob(V(x * s, y, dome(x) * (y > 1.72 ? 0.9 : 0.97)), V(0.0052, 0.0052, 0.005), rim, 5);
   }
-  b.box(V(0, 1.7, 0.132), V(0.082, 0.011, 0.012), iron(0xb98a38, 0.7));
+  b.tube([{ c: V(0, 1.7, 0.133), rx: 0.009, rz: 0.008 }, { c: V(0, 1.655, 0.143), rx: 0.011, rz: 0.012 }, { c: V(0, 1.628, 0.146), rx: 0.017, rz: 0.013 }, { c: V(0, 1.618, 0.13), rx: 0.014, rz: 0.006 }], iron(0x7b828b, 0.8), { sides: 8, capEnd: true });
+  b.box(V(0, 1.594, 0.129), V(0.024, 0.0105, 0.004), slit);
+  for (let i = -2; i <= 2; i++) for (const s of [1, -1]) b.box(V(i * 0.0095, 1.594 + 0.0062 * s, 0.132), V(0.0032, 0.0042, 0.003), { color: 0xd8cfb8, mat: Mat.steel, gloss: 0.4 });
+  b.tube([{ c: V(0, 1.715, 0.133), rx: 0.0075, rz: 0.007 }, { c: V(0, 1.78, 0.108), rx: 0.0075, rz: 0.007 }, { c: V(0, 1.842, 0.01), rx: 0.0075, rz: 0.007 }, { c: V(0, 1.78, -0.105), rx: 0.0075, rz: 0.007 }], rim, { sides: 6 });
   b.place(null);
   // Iron club: eight-sided, studded, longer than an arm.
   b.bind(Bone.weapon);
@@ -580,8 +592,22 @@ function buildVeteran(): Body {
   b.bind(Bone.head);
   b.tube([ring(1.555, 0.05, 0.075, 0.03), ring(1.59, 0.075, 0.103, 0.022), ring(1.64, 0.088, 0.117, 0.014), ring(1.69, 0.093, 0.117, 0.008)], worn, { sides: 22, arc: [0.02, 0.48] });
   b.tube([{ c: V(0, 1.68, 0.126), rx: 0.012, rz: 0.01 }, { c: V(0, 1.635, 0.143), rx: 0.017, rz: 0.012 }, { c: V(0, 1.625, 0.13), rx: 0.014, rz: 0.006 }], worn, { sides: 7, capEnd: true });
-  for (const s of [1, -1]) b.box(V(0.036 * s, 1.67, 0.119), V(0.021, 0.0065, 0.012), { color: 0x050505, mat: Mat.skin }, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), 0.2 * s));
-  b.box(V(0, 1.598, 0.12), V(0.034, 0.008, 0.011), { color: 0x050505, mat: Mat.skin });
+  const slit: Paint = { color: 0x050505, mat: Mat.skin };
+  const gilt = iron(0xc08a2c, 0.7);
+  for (const s of [1, -1]) {
+    b.box(V(0.036 * s, 1.67, 0.1245), V(0.021, 0.0065, 0.003), slit, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.3 * s, 0.24 * s)));
+    b.blob(V(0.033 * s, 1.6695, 0.1285), V(0.006, 0.0045, 0.0016), { color: 0xd6c8b4, mat: Mat.skin, gloss: 0.4 }, 6);
+    b.blob(V(0.032 * s, 1.6695, 0.1298), V(0.0026, 0.0036, 0.0012), { color: 0x120a08, mat: Mat.skin, gloss: 0.6 }, 5);
+    // Cast brows, a curled moustache of gilt wire and lines worked into the cheeks.
+    b.tube([{ c: V(0.009 * s, 1.683, 0.13), rx: 0.0045, rz: 0.005 }, { c: V(0.035 * s, 1.6915, 0.127), rx: 0.0062, rz: 0.006 }, { c: V(0.066 * s, 1.692, 0.1), rx: 0.002, rz: 0.003 }], gilt, { sides: 6, side: V(0, 1, 0), capEnd: true });
+    b.tube([{ c: V(0.005 * s, 1.613, 0.129), rx: 0.004, rz: 0.004 }, { c: V(0.024 * s, 1.6135, 0.1265), rx: 0.0045, rz: 0.0045 }, { c: V(0.043 * s, 1.606, 0.116), rx: 0.0036, rz: 0.0036 }, { c: V(0.053 * s, 1.616, 0.108), rx: 0.0014, rz: 0.0014 }], gilt, { sides: 6, capEnd: true });
+    for (const d of [0, 0.011]) b.tube([{ c: V((0.03 + d) * s, 1.65 - d * 0.4, 0.119 - d * 0.35), rx: 0.0018, rz: 0.0018 }, { c: V((0.045 + d) * s, 1.633 - d * 0.4, 0.111 - d * 0.45), rx: 0.0024, rz: 0.0024 }, { c: V((0.05 + d) * s, 1.612, 0.106 - d * 0.6), rx: 0.0012, rz: 0.0012 }], { color: 0x3a3d45, mat: Mat.steel, gloss: 0.4 }, { sides: 5 });
+    b.blob(V(0.08 * s, 1.645, 0.066), V(0.0055, 0.0055, 0.0055), gilt, 5);
+  }
+  b.box(V(0, 1.5985, 0.1235), V(0.029, 0.0085, 0.003), slit);
+  for (let i = -3; i <= 3; i++) for (const s of [1, -1]) b.box(V(i * 0.0082, 1.5985 + 0.0048 * s, 0.1255 - 0.0006 * Math.abs(i)), V(0.0028, 0.0034, 0.0024), { color: 0xcfc4a8, mat: Mat.steel, gloss: 0.4 });
+  // One old cut through the steel.
+  b.tube([{ c: V(-0.02, 1.7, 0.1265), rx: 0.001, rz: 0.001 }, { c: V(-0.05, 1.655, 0.114), rx: 0.0026, rz: 0.0022 }, { c: V(-0.07, 1.625, 0.09), rx: 0.001, rz: 0.001 }], slit, { sides: 5 });
   blade(b, { length: 0.84, width: 0.044, curve: 0.13, grip: 0.18, guard: 0.036, wrap: 0x2a1c2a, metal: 0xd6dde8, flare: 0.25 });
   // Second, shorter sword held in the left fist.
   const w = REST.wrist;

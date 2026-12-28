@@ -19,7 +19,7 @@ export function turntable(who: Who[], turn: number, close = 1): SceneDef {
       for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) if ((i + j) % 2 === 0) b.sheet(1, 1, 2, 2, (u, v) => new THREE.Vector3(i * 2 + u * 2 - 1, 0.004, j * 2 + 1 - v * 2), { color: 0x6d6254, mat: Mat.ground });
     },
     actors: who.map((w, i) => ({ who: w, x: (mid - i) * -gap, z: 0, heading: turn })),
-    camera: { yaw: Math.PI - turn, pitch: 0.08, distance: (who.length > 1 ? 2.1 + who.length * 1.1 : 3.3) * close, fov: 42, side: 0, up: who.length > 1 ? 0.05 : -0.1 },
+    camera: { yaw: Math.PI - turn, pitch: 0.08, distance: (who.length > 1 ? 2.1 + who.length * 1.1 : 3.3) * close, fov: close < 0.5 ? 20 : 42, side: 0, up: close < 0.5 ? 0.49 : who.length > 1 ? 0.05 : -0.1 },
     look: { exposure: 0.95, bloom: 0.6 },
   };
 }
