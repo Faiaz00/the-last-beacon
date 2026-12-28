@@ -21,7 +21,7 @@ export class CameraRig {
   /** Seconds since the player last steered. */
   private idle = 0;
   private readonly spot = new THREE.Vector3();
-  private readonly now: ViewSetting & { swing: number } = { ...VIEWS.explore, swing: 0 };
+  private readonly now: ViewSetting & { swing: number; lean: number } = { ...VIEWS.explore, swing: 0, lean: 0.3 };
   /** Share of the full distance that is free of walls. */
   private open = 1;
   private pair = 0;
@@ -68,7 +68,7 @@ export class CameraRig {
     this.spot.copy(s.at);
     this.open = 1;
     this.pair = 0;
-    Object.assign(this.now, { swing: 0 }, VIEWS[this.mode]);
+    Object.assign(this.now, { swing: 0, lean: 0.3 }, VIEWS[this.mode]);
   }
 
   turn(dx: number, dy: number): void {
@@ -93,6 +93,7 @@ export class CameraRig {
     now.up = damp(now.up, want.up, speed, dt);
     now.side = damp(now.side, want.side, speed, dt);
     now.swing = damp(now.swing, want.swing ?? 0, speed, dt);
+    now.lean = damp(now.lean, want.lean ?? 0.3, speed, dt);
 
     // Sideways the view keeps up closely. Up and down it is softer, so jumps and stairs do not shake it.
     this.spot.x = damp(this.spot.x, s.at.x, 13, dt);
@@ -130,7 +131,7 @@ export class CameraRig {
     look.copy(head).addScaledVector(right, now.side);
     if (this.pair > 0.01) {
       // Leans toward the middle of the pair so both stay in the frame.
-      const k = this.pair * 0.3;
+      const k = this.pair * now.lean;
       const gap = Math.min(1, 3.4 / Math.max(0.1, Math.hypot(this.foe.x - this.spot.x, this.foe.z - this.spot.z)));
       look.x += (this.foe.x - this.spot.x) * k * gap;
       look.z += (this.foe.z - this.spot.z) * k * gap;

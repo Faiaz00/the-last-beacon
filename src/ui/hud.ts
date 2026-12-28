@@ -25,6 +25,12 @@ export class Hud {
   /** Seconds the skills stay in view after they mattered. */
   private busy = 0;
   private time = 0;
+  /** What somebody is saying to him right now. Stays until he goes on. */
+  speech: { who: string; text: string } | null = null;
+  /** Names written over paths and people. */
+  signs: () => Iterable<{ at: THREE.Vector3; text: string; d: number }> = () => [];
+  /** While something else fills the middle, lines and prompts wait. */
+  quiet = false;
   prompt: { key: string; text: string } | null = null;
   private readonly p = new THREE.Vector3();
 
@@ -92,25 +98,31 @@ export class Hud {
     this.time += dt;
     this.busy = Math.max(0, this.busy - dt);
     if (this.fight.hunters().length) this.busy = Math.max(this.busy, 1.5);
+    this.names(camera);
     this.heads(dt, camera, target);
     this.own(dt);
     this.boss(dt);
     const { text, input } = this;
     const pad = input.device === 'pad';
+    if (this.quiet) return;
     if (this.prompt) {
       const { key, text: what } = this.prompt;
       const w = (key.length + what.length + 4) * 2;
       const col = Math.round(text.cols / 2 - w / 2);
-      text.write(col, 92, ` ${key} `, 'gold');
-      text.write(col + (key.length + 2) * 2, 92, `${what} `, 'paper');
+      text.write(col, 93, ` ${key} `, 'gold');
+      text.write(col + (key.length + 2) * 2, 93, `${what} `, 'paper');
     }
     this.toasts = this.toasts.filter((t) => (t.left -= dt) > 0);
     this.toasts.forEach((t, i) => this.centre(22 + i * 3, ` ${t.text} `, t.color));
-    const line = this.lines[0];
+    if (this.speech) {
+      this.centre(97, ` ${this.speech.who} `, 'gold');
+      this.wrapped(99, this.speech.text);
+    }
+    const line = this.speech ? undefined : this.lines[0];
     if (line) {
       line.left -= dt;
-      this.centre(99, ` ${line.who} `, 'gold');
-      this.centre(101, ` ${line.text} `, 'paper');
+      this.centre(97, ` ${line.who} `, 'gold');
+      this.wrapped(99, line.text);
       if (line.left <= 0) this.lines.shift();
     }
     if (this.card) {
@@ -124,6 +136,29 @@ export class Hud {
     if (this.bout.phase === 'lost' && this.bout.frame > 70) {
       this.centre(48, ' The beacon stays dark ', 'red', 3);
       if (this.bout.frame > 120) this.centre(54, pad ? ' B   rise again ' : ' E   rise again ', 'paper');
+    }
+  }
+
+  /** Long lines go over two rows, between the bars and the skills. */
+  private wrapped(row: number, words: string): void {
+    const most = 52;
+    const out: string[] = [''];
+    for (const w of words.split(' ')) {
+      if (out[out.length - 1]!.length + w.length + 1 > most) out.push('');
+      out[out.length - 1] += `${out[out.length - 1] ? ' ' : ''}${w}`;
+    }
+    out.forEach((l, i) => this.centre(row + i * 2, ` ${l} `, 'paper'));
+  }
+
+  private names(camera: THREE.PerspectiveCamera): void {
+    const { text, p } = this;
+    if (this.fight.hunters().length) return;
+    for (const { at, text: name, d } of this.signs()) {
+      if (d > 34) continue;
+      p.copy(at).project(camera);
+      if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.9) continue;
+      const size = d < 18 ? 2 : 1;
+      text.write(Math.round((p.x * 0.5 + 0.5) * text.cols - ((name.length + 2) * size) / 2), clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 4, 88), ` ${name} `, d < 14 ? 'gold' : 'paper', size, 0.5);
     }
   }
 

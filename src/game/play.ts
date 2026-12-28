@@ -11,15 +11,20 @@ import { clamp, damp, smooth } from '../core/math';
 import type { Input } from '../core/input';
 import type { Pipeline } from '../render/pipeline';
 import { Hud } from '../ui/hud';
+import { Scroll } from '../ui/scroll';
 import { Wheel } from '../ui/wheel';
 import type { World } from '../world/scene';
 import { Effects } from './effects';
+import type { Journey } from './journey';
+import { Roam } from './roam';
+import { FINAL } from '../content/ending';
+import type { Place, PlaceId } from '../content/places';
 
 const HELP: [string, string, string][] = [
   ['W A S D', 'left stick', 'move'], ['mouse', 'right stick', 'look'], ['Shift', 'L3', 'run, costs breath'], ['Space', 'A', 'jump'], ['Q', 'LT', 'dash, twice to roll'],
   ['left mouse', 'X', 'attack'], ['F', 'Y', 'heavy attack, hold to charge'], ['right mouse', 'LB', 'block, tap in time to parry'], ['mouse wheel', 'RB + pad', 'sword guard'],
   ['middle, T', 'R3, flick', 'lock on, next enemy'], ['1 2 3, Tab', 'pad, RT', 'weapons, weapon wheel'], ['Z X V', 'RB + XYB', 'skills, cost resolve'],
-  ['R', 'RB + A', 'eat or heal'], ['C', 'hold B', 'crouch and creep'], ['E', 'B', 'climb, take, call out'],
+  ['R', 'RB + A', 'eat or heal'], ['C', 'hold B', 'crouch and creep'], ['E', 'B', 'climb, take, speak, call out'], ['M', 'View', 'map'], ['N', '', 'sound on or off'],
 ];
 
 /** One place being played: hands, Toma, his enemies, the camera and what is written on screen. */
@@ -31,6 +36,20 @@ export class Play {
   readonly effects: Effects;
   readonly hud: Hud;
   readonly wheel = new Wheel();
+  /** Only in places that belong to the island. */
+  readonly roam: Roam | null = null;
+  readonly scroll = new Scroll();
+  /** Where he is going, and how he gets there. */
+  goal: { to: PlaceId; from: PlaceId | null } | null = null;
+  private refused: string | null = null;
+  /** An unlit hill is seen with eyes that are used to the dark. */
+  private night = 1;
+  private stick = false;
+  private sure = false;
+  /** He wants to begin again. */
+  restart = false;
+  /** Seconds since the beacon caught. */
+  private since = -1;
   help = true;
   /** 0 dark, 1 fully lit. Used when arriving, leaving and falling. */
   light = 0;
@@ -45,7 +64,7 @@ export class Play {
   private spent = 0;
   private fps = 0;
 
-  constructor(readonly world: World, readonly input: Input, private readonly pipe: Pipeline) {
+  constructor(readonly world: World, readonly input: Input, private readonly pipe: Pipeline, readonly journey: Journey | null = null, place: Place | null = null) {
     if (!world.fight || !world.bout) throw new Error('This place was not opened to be played');
     this.fight = world.fight;
     this.bout = world.bout;
@@ -64,7 +83,22 @@ export class Play {
       this.pilot.target = null;
       this.look();
     });
+    if (journey && place) {
+      if (place.fire && !journey.lit) this.night = 1.55;
+      const roam = (this.roam = new Roam(place, world, this.fight, this.bout, journey, this.hud, this.effects.bursts));
+      this.hud.signs = () => roam.signs();
+      roam.events.on('leave', ({ exit }) => this.go(exit.to, place.id));
+      roam.events.on('lit', () => {
+        this.since = 0;
+      });
+    }
     this.look();
+  }
+
+  /** The view closes, and the next place opens behind it. */
+  private go(to: PlaceId, from: PlaceId | null): void {
+    this.goal = { to, from };
+    this.dark = true;
   }
 
   /** Puts the camera straight behind him. */
@@ -88,7 +122,7 @@ export class Play {
   }
 
   step(dt: number): void {
-    const { input, pilot, fight, bout, wheel } = this;
+    const { input, pilot, fight, bout, wheel, world } = this;
     input.poll(dt);
     const me = fight.player;
     pilot.step(this.rig.yaw);
@@ -98,6 +132,8 @@ export class Play {
       if (bout.frame > 120 && input.presses.take('interact')) bout.again();
     }
     me.target = this.target;
+    if (this.roam && !bout.mayCall && input.presses.waiting('interact') && this.roam.use()) input.presses.take('interact');
+    if (input.presses.take('map') && this.roam && !this.goal && !wheel.open) this.unroll();
     if (bout.phase === 'firstCut' && bout.rival) pilot.target = bout.rival.figure as Actor;
     if (wheel.open !== (input.held('wheel') && !me.dead)) {
       if (!wheel.open) wheel.begin();
@@ -113,6 +149,9 @@ export class Play {
     }
     this.world.step(dt);
     this.effects.step();
+    this.roam?.step(dt);
+    if (this.journey) world.player.loss.value = this.journey.loss;
+    if (this.since >= 0) this.since += dt;
     this.hud.prompt = this.prompts();
   }
 
@@ -121,13 +160,67 @@ export class Play {
     const { fight, bout, input } = this;
     const me = fight.player;
     const pad = input.device === 'pad';
+    const other = this.roam?.prompt;
+    if (this.roam?.talking && other) return { key: pad ? 'B' : 'E', text: other };
     if (me.dead || me.act || bout.phase === 'firstCut') return null;
     if (bout.mayCall) return { key: pad ? 'B' : 'E', text: 'call him out' };
     const quiet = fight.foes(me).find((o) => !o.aware && me.reach(o) < 2.6 && Math.abs(Math.sin((me.bearing(o) - me.mover.heading) / 2)) < 0.68);
     if (quiet) return { key: pad ? 'X' : 'left mouse', text: 'strike from the shadow' };
     const weak = fight.foes(me).find((o) => o.broken && me.reach(o) < 2.6 && o.act?.name !== 'spent');
     if (weak) return { key: pad ? 'X' : 'left mouse', text: weak.kind.phases ? 'a great blow' : 'end it' };
+    if (other) return { key: pad ? 'B' : 'E', text: other };
     return null;
+  }
+
+  private unroll(): void {
+    const calm = this.fight.hunters().length === 0 && this.bout.phase !== 'firstCut';
+    if (!calm) return this.hud.toast('not while they are after him', 'red');
+    this.refused = null;
+    this.sure = false;
+    this.still = true;
+    this.scroll.begin(this.roam!.place.id);
+    this.hud.quiet = true;
+  }
+
+  private fold(): void {
+    this.still = false;
+    this.scroll.close();
+  }
+
+  /** On the map, twice in a row forgets everything. */
+  forget(): void {
+    if (!this.scroll.open) return;
+    if (this.sure) this.restart = true;
+    this.sure = true;
+    this.refused = 'Backspace again forgets everything he did. any other key keeps it';
+  }
+
+  /** The hands while the world stands still for the map. */
+  private read(dt: number): void {
+    const { input, scroll, roam, journey } = this;
+    input.poll(dt);
+    const p = input.presses;
+    const { x, y } = input.move;
+    const pushed = Math.hypot(x, y) > 0.6;
+    if (pushed && !this.stick) {
+      this.refused = null;
+      this.sure = false;
+      scroll.move(Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0, Math.abs(y) > Math.abs(x) ? -Math.sign(y) : 0);
+    }
+    this.stick = pushed;
+    if (p.take('map') || p.take('crouch') || p.take('wheel')) {
+      this.fold();
+    } else if (p.take('interact')) {
+      const to = scroll.picked;
+      if (to === roam!.place.id) this.fold();
+      else if (!journey!.visited.has(to)) this.refused = 'he has never been there. the paths have to be walked first';
+      else {
+        roam!.keep();
+        this.fold();
+        this.go(to, null);
+      }
+    }
+    for (const a of ['light', 'heavy', 'jump', 'dodge', 'lock', 'heal'] as const) p.take(a);
   }
 
   view(dt: number, alpha: number): THREE.PerspectiveCamera {
@@ -136,12 +229,13 @@ export class Play {
     const m = me.mover;
     me.seen(alpha, this.at);
     const look = this.input.takeLook();
+    if (this.still && this.scroll.open) this.read(dt);
     if (this.wheel.open) this.wheel.push(look.x, look.y);
     else if (!this.still) rig.turn(look.x, look.y);
     const act = fight.player.act;
     const near = fight.hunters().filter((f) => fight.player.reach(f) < 9).length;
-    rig.mode = act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
-    const other = pilot.target ?? (act?.name === 'finisher' ? (act.target!.figure as Actor) : null);
+    rig.mode = this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
+    const other = this.roam?.partner ?? pilot.target ?? (act?.name === 'finisher' ? (act.target!.figure as Actor) : null);
     const target = other ? other.seen(alpha, this.aim) : null;
     rig.update(dt, { at: this.at, heading: m.heading, speed: m.speed }, target);
     const d = rig.camera.position.distanceTo(this.at);
@@ -152,7 +246,8 @@ export class Play {
     this.light = damp(this.light, this.dark ? 0 : 1, this.dark ? 7 : 2.6, dt);
     this.hurt = Math.max(0, this.hurt - dt * 3.2);
     const weak = 1 - smooth(0.1, 0.35, fight.player.health / fight.player.kind.health);
-    L.exposure.value = this.base.exposure * this.light * (1 - 0.72 * lost) * (1 - 0.28 * this.hurt);
+    if (this.journey?.lit) this.night = damp(this.night, 1, 0.9, dt);
+    L.exposure.value = this.base.exposure * this.night * this.light * (1 - 0.72 * lost) * (1 - 0.28 * this.hurt);
     L.saturation.value = this.base.saturation * (1 - 0.8 * lost) * (1 - 0.3 * weak) * (1 - 0.35 * this.hurt) * (1 - 0.25 * bout.hush);
     return rig.camera;
   }
@@ -171,7 +266,16 @@ export class Play {
     const { input } = this;
     const { text } = this.pipe;
     text.clear();
+    if (this.scroll.open) {
+      this.scroll.draw(text, dt, this.journey!, { place: this.roam!.place.id, heading: this.world.player.heading }, this.refused, input.device === 'pad');
+      return;
+    }
     if (this.dark) return;
+    if (this.since >= 0) {
+      this.ending();
+      return;
+    }
+    this.hud.quiet = this.wheel.open;
     this.hud.draw(dt, this.rig.camera, this.target);
     if (this.wheel.open) this.wheel.draw(text, dt, this.fight.player.arms, this.fight.player.pack!);
     if (!input.locked && input.device === 'keys') {
@@ -190,7 +294,24 @@ export class Play {
     text.write(text.cols - 20, 3, ` ${String(this.fps).padStart(3)} fps `, 'dim');
   }
 
+  /** The fire has caught. What it was for is told in a few lines, and then he may go on walking. */
+  private ending(): void {
+    const { text } = this.pipe;
+    const { since } = this;
+    for (const l of FINAL) {
+      if (since < l.from || since >= l.to) continue;
+      const line = ` ${l.text(this.journey!.boats)} `;
+      const size = l.size ?? 2;
+      text.write(Math.round(text.cols / 2 - (line.length * size) / 2), l.row, line, l.color ?? 'paper', size, 0.62);
+    }
+    if (since > FINAL[FINAL.length - 1]!.to) this.since = -1;
+  }
+  get ended(): boolean {
+    return this.since >= 0;
+  }
+
   dispose(): void {
+    this.roam?.dispose();
     this.effects.dispose();
     this.pipe.look.exposure.value = this.base.exposure;
     this.pipe.look.saturation.value = this.base.saturation;

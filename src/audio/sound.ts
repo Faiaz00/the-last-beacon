@@ -122,6 +122,24 @@ export class Sound {
     ];
   }
 
+  /** The quieter things that happen between fights. */
+  follow(play: Play): void {
+    const { roam, scroll } = play;
+    if (!roam) return;
+    this.offs.push(
+      roam.events.on('take', () => this.ui(V.take, 0, 0.9)),
+      roam.events.on('line', () => this.ui(V.tick, 0, 0.6)),
+      roam.events.on('leave', () => this.ui(V.page, 0, 0.7)),
+      roam.events.on('lit', () => {
+        this.ui(V.drum(0.55, 1.4));
+        this.ui(V.horn, 0.6);
+        this.ui(V.won, 2.2);
+      }),
+      scroll.events.on('page', () => this.ui(V.page)),
+      scroll.events.on('pick', () => this.ui(V.tick, 0, 0.6)),
+    );
+  }
+
   private luck(p: number): boolean {
     return !!this.ctx && this.kit.rng.next() < p;
   }
@@ -209,7 +227,7 @@ export class Sound {
     const p = fight.player;
     const watched = fight.fighters.some((f) => f.team === 1 && !f.dead && !f.away && !f.aware && (f.notice > 0.2 || p.reach(f) < 14));
     this.music.stage = bout.boss?.stage ?? 0;
-    this.music.tension = bout.phase === 'lost' || bout.phase === 'firstCut' || play.still ? 'silent' : bout.boss ? 'boss' : bout.phase === 'fight' && fight.hunters().length ? 'fight' : bout.phase === 'coming' || watched ? 'watched' : 'calm';
+    this.music.tension = bout.phase === 'lost' || bout.phase === 'firstCut' ? 'silent' : bout.boss ? 'boss' : bout.phase === 'fight' && fight.hunters().length ? 'fight' : bout.phase === 'coming' || watched ? 'watched' : 'calm';
     this.music.update(now);
     const c = camera.position;
     let river = 0;

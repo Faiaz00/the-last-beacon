@@ -37,6 +37,8 @@ export interface WaterDef {
   /** Drift for still water. */
   drift?: { x: number; z: number };
   ripple: number;
+  /** Still water rises this much with every phase of a boss. */
+  tide?: number;
 }
 
 const RES = 192;
@@ -81,8 +83,9 @@ export function smoothRiver(points: RiverPoint[], per = 10): RiverPoint[] {
 const SURFACE_VERT = /* glsl */ `${GLSL_HEAD}
 in vec3 position;
 uniform mat4 viewMatrix, projectionMatrix;
+uniform float uTide;
 out vec3 vWorld;
-void main() { vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+void main() { vWorld = position; vWorld.y += uTide; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`;
 
 const SURFACE_FRAG = /* glsl */ `${GLSL_HEAD}${GLSL_GLOBALS}${GLSL_TERRAIN}${GLSL_GRAIN}
 in vec3 vWorld;
@@ -146,9 +149,11 @@ const STREAK_VERT = /* glsl */ `
 in vec3 position;
 in vec4 aPos;
 in vec4 aInfo;
+uniform float uTide;
 void letter() {
   if (aInfo.x <= 0.01) { hide(); return; }
   vec3 p = aPos.xyz;
+  p.y += uTide;
   float eye = distance(p, uCamPos);
   float size = aInfo.z * (1.0 + max(eye - 7.0, 0.0) * 0.045);
   vec3 along = vec3(cos(aPos.w), 0.0, sin(aPos.w));
@@ -179,6 +184,8 @@ const TRAIL = 12;
 
 /** Rivers and still water: a solved current, a reflecting surface and letters that ride it. */
 export class Water {
+  /** How far still water stands above its usual level. */
+  readonly tide = { value: 0 };
   readonly rings = Array.from({ length: 8 }, () => new THREE.Vector4());
   private readonly flow = new Float32Array(RES * RES * 4);
   private readonly area = new THREE.Vector4(-64, -64, 128, 128);
@@ -203,7 +210,7 @@ export class Water {
         glslVersion: THREE.GLSL3, vertexShader: SURFACE_VERT, fragmentShader: SURFACE_FRAG, side: THREE.DoubleSide,
         uniforms: {
           ...G, ...terrain.uniforms, uFlow: { value: tex }, uFlowArea: { value: this.area }, uShallow: col(def.shallow), uDeep: col(def.deep),
-          uRipple: { value: def.ripple }, uRings: { value: this.rings },
+          uRipple: { value: def.ripple }, uRings: { value: this.rings }, uTide: this.tide,
         },
       }),
     });
@@ -211,7 +218,7 @@ export class Water {
   }
 
   levelAt(x: number, z: number): number {
-    if (!this.def.river) return this.def.level ?? -Infinity;
+    if (!this.def.river) return (this.def.level ?? -Infinity) + this.tide.value;
     const a = this.area;
     const i = Math.floor(((x - a.x) / a.z) * LEVEL_RES);
     const j = Math.floor(((z - a.y) / a.w) * LEVEL_RES);
@@ -390,7 +397,7 @@ export class Water {
     geo.instanceCount = n * TRAIL;
     const mesh = new THREE.Mesh(geo);
     mesh.frustumCulled = false;
-    list.add({ mesh, letters: freeLetterMaterials(STREAK_VERT, {}, big, { depthWrite: false }).letters, order: 4 });
+    list.add({ mesh, letters: freeLetterMaterials(STREAK_VERT, { uTide: this.tide }, big, { depthWrite: false }).letters, order: 4 });
     for (let i = 0; i < n; i++) {
       this.streaks.push({ x: 0, z: 0, life: 0, span: 1, trail: new Float32Array(TRAIL * 2 + 2), filled: 0, calm: 1, foam: false });
       this.launch(i, true);

@@ -24,6 +24,8 @@ export interface TreeKind {
   leavesPerTree: number;
   /** Flat layered pads like an old pine, or round clumps. */
   pads?: boolean;
+  /** Several thin jointed stems from one root instead of a trunk. */
+  canes?: number;
   /** Sheds leaves. */
   sheds: boolean;
 }
@@ -108,7 +110,43 @@ void letter() {
 #endif
 }`;
 
+/** Straight jointed stems that lean apart, with small tufts from half way up. */
+function growCanes(kind: TreeKind, rng: Rng, simple: boolean): Shape {
+  const b = new MeshBuilder();
+  const clumps: Shape['clumps'] = [];
+  let height = 0;
+  for (let c = 0; c < kind.canes!; c++) {
+    const a = (c / kind.canes!) * TAU + rng.range(-0.4, 0.4);
+    const out = rng.range(0.12, 0.36);
+    const h = rng.range(...kind.height);
+    height = Math.max(height, h);
+    const lean = rng.range(0.03, 0.09);
+    const at = (t: number): THREE.Vector3 => new THREE.Vector3(Math.cos(a) * (out + h * lean * t ** 2.4), t * h - 0.2, Math.sin(a) * (out + h * lean * t ** 2.4));
+    const joints = simple ? 5 : 14;
+    const thick = rng.range(0.042, 0.062);
+    const shade = new THREE.Color().setHex(kind.bark, THREE.SRGBColorSpace).multiplyScalar(rng.range(0.75, 1.2)).getHex(THREE.SRGBColorSpace);
+    const rings: Ring[] = [];
+    for (let i = 0; i <= joints; i++) {
+      const t = i / joints;
+      const r = thick * (1 - 0.72 * t);
+      if (!simple && i > 0 && i < joints) rings.push({ c: at(t - 0.006), rx: r, rz: r }, { c: at(t), rx: r * 1.32, rz: r * 1.32, paint: { color: 0xc9c79a, mat: Mat.bark } });
+      rings.push({ c: at(t + (i && i < joints ? 0.006 : 0)), rx: r, rz: r });
+    }
+    b.tube(rings, { color: shade, mat: Mat.bark, gloss: 0.25 }, { sides: simple ? 4 : 7, sway: (t) => t * 1.25 });
+    for (let i = 0; i < kind.branches; i++) {
+      const t = Math.min(1, kind.crown + (1 - kind.crown) * ((i + rng.next()) / kind.branches));
+      const w = rng.range(0, TAU);
+      const reach = kind.spread * rng.range(0.35, 1) * (1.15 - 0.5 * t);
+      const tip = at(t).add(new THREE.Vector3(Math.cos(w) * reach, reach * rng.range(-0.15, 0.3), Math.sin(w) * reach));
+      clumps.push({ c: tip, r: new THREE.Vector3(reach * 0.75, reach * 0.34, reach * 0.75), sway: t });
+      if (!simple && i % 2) b.tube([{ c: at(t), rx: 0.012, rz: 0.012 }, { c: tip, rx: 0.004, rz: 0.004 }], { color: shade, mat: Mat.bark }, { sides: 4, sway: () => t * 1.25 });
+    }
+  }
+  return { geometry: b.build(), clumps, height };
+}
+
 function growTree(kind: TreeKind, rng: Rng, simple: boolean): Shape {
+  if (kind.canes) return growCanes(kind, rng, simple);
   const b = new MeshBuilder();
   const bark = { color: kind.bark, mat: Mat.bark };
   const height = rng.range(...kind.height);

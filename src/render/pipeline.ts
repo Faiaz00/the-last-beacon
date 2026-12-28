@@ -99,7 +99,7 @@ export class Pipeline {
       blur: pass(BLUR_FRAG, { uSource: u<THREE.Texture | null>(null), uStep: u(new THREE.Vector2()) }),
       final: new ScreenPass(FINAL_FRAG, {
         uScreen: u<THREE.Texture | null>(null), uBloomA: u<THREE.Texture | null>(null), uBloomB: u<THREE.Texture | null>(null),
-        uText: u(this.text.texture), uAtlas: u<THREE.Texture>(this.glyphs.atlas), uGrid: u(new THREE.Vector2(grid.cols, grid.rows)),
+        uText: u(this.text.texture), uAtlas: u<THREE.Texture>(this.glyphs.atlas), uBig: u(this.glyphs.big), uGrid: u(new THREE.Vector2(grid.cols, grid.rows)),
         uShadowTint: L.shadowTint, uLightTint: L.lightTint, uSaturation: L.saturation, uBloom: L.bloom, uSeed: u(0),
         uTextColors: u(this.text.palette),
       }),

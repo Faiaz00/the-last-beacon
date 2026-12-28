@@ -80,6 +80,7 @@ export class Bout {
       const far = b.unseen ? 3.2 : 11;
       for (const f of fight.fighters) if (f.team === 1 && !f.dead && !f.away && !f.aware && f !== b.to && f.reach(b.to) < far) fight.wake(f);
     });
+    while (this.cleared.has(this.round)) this.round++;
     if (!this.inTurn) this.settle();
     if (camps.length && this.cleared.size >= camps.length) this.phase = 'over';
   }

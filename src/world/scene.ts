@@ -33,8 +33,6 @@ export interface PlayOptions {
   pack?: Pack;
   arms?: Arms;
   health?: number;
-  /** Where he comes in, when it is not the usual place. */
-  at?: { x: number; z: number; heading: number };
 }
 
 export interface SceneDef {
@@ -177,7 +175,7 @@ export class World {
       this.fighters.set(a, fight.add(a, who as KindName, i ? 1 : 0));
     });
     const me = fight.player;
-    const start = play.at ?? def.actors[0]!;
+    const start = def.actors[0]!;
     me.pack = play.pack ?? new Pack();
     if (play.arms) me.figure.arm(play.arms);
     const bout = new Bout(fight, camps, solids, { x: start.x, z: start.z, heading: start.heading }, { inTurn: def.fight?.inTurn ?? false, delay: def.fight?.delay ?? 200, cleared: play.cleared ?? [] });
@@ -213,6 +211,10 @@ export class World {
       // The world holds its breath while two men stand still.
       this.wind.strength = this.def.wind.strength * (1 - 0.82 * bout.hush);
       fight.step(dt, this.time);
+      if (this.water?.def.tide) {
+        const want = bout.boss ? bout.boss.stage * this.water.def.tide : 0;
+        this.water.tide.value += (want - this.water.tide.value) * Math.min(1, dt * 0.35);
+      }
       this.fade(dt);
     }
     for (const a of this.actors) if (!this.fighters.has(a)) a.step(dt, this.time);

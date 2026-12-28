@@ -34,6 +34,16 @@ export class TextGrid {
     this.texture.needsUpdate = true;
   }
 
+  /** One cell, for pictures drawn with letters. The caller writes the whole grid. */
+  put(col: number, row: number, ch: string, color: keyof typeof TEXT_COLORS, shade: number): void {
+    const o = ((this.rows - 1 - row) * this.cols + col) * 4;
+    this.data[o] = ch.charCodeAt(0) - 32;
+    this.data[o + 1] = TEXT_COLORS[color];
+    this.data[o + 2] = 16;
+    this.data[o + 3] = Math.round(shade * 255);
+    this.texture.needsUpdate = true;
+  }
+
   /** Rows count from the top. Size 2 spreads each character over 2 x 2 cells. shade 0 to 1 darkens behind the text. */
   write(col: number, row: number, text: string, color: keyof typeof TEXT_COLORS = 'paper', size: 1 | 2 | 3 = 2, shade = 0.72): void {
     for (let i = 0; i < text.length; i++) {

@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'vitest';
+import { CAST } from '../src/actors/cast';
+import { KINDS } from '../src/content/fighters';
+import { BOSSES, entrance, PLACE_IDS, PLACES, START, stage, type PlaceId } from '../src/content/places';
+import { Rng } from '../src/core/rng';
+import { MeshBuilder } from '../src/actors/builder';
+import { Journey, type Store } from '../src/game/journey';
+import { MOVE } from '../src/content/movement';
+import { Solids } from '../src/world/solids';
+
+const memory = (first?: string): Store & { data: Map<string, string> } => {
+  const data = new Map<string, string>(first === undefined ? [] : [['the-last-beacon', first]]);
+  return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
+};
+
+/** Walks over a coarse grid of the place the way feet could, and says how near it gets to each spot. */
+function walk(id: PlaceId) {
+  const place = PLACES[id];
+  const def = stage(place);
+  const height = def.terrain.height;
+  const solids = new Solids({ height } as never);
+  def.props?.(new MeshBuilder(), height, new Rng(def.seed), solids);
+  const cell = 0.7;
+  const { x: cx, z: cz, r } = place.bounds;
+  const n = Math.ceil(r / cell);
+  const seen = new Set<string>();
+  const at = entrance(place, place.exits[0]!.to);
+  const queue: [number, number][] = [[Math.round((at.x - cx) / cell), Math.round((at.z - cz) / cell)]];
+  const spots: [number, number][] = [];
+  while (queue.length) {
+    const [i, j] = queue.pop()!;
+    const key = `${i},${j}`;
+    if (seen.has(key) || Math.hypot(i, j) > n) continue;
+    seen.add(key);
+    const [x, z] = [cx + i * cell, cz + j * cell];
+    spots.push([x, z]);
+    const h = height(x, z);
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const [nx, nz] = [x + a * cell, z + b * cell];
+      const up = (height(nx, nz) - h) / cell;
+      if (up > Math.tan(Math.acos(MOVE.steep))) continue;
+      if (solids.clear(x, h + 0.9, z, nx, height(nx, nz) + 0.9, nz, 0.2) < 0.98) continue;
+      queue.push([i + a, j + b]);
+    }
+  }
+  return (x: number, z: number): number => Math.min(...spots.map(([a, b]) => Math.hypot(a - x, b - z)));
+}
+
+describe('the island', () => {
+  it('has paths that lead both ways, and all of it can be reached', () => {
+    for (const id of PLACE_IDS) for (const e of PLACES[id].exits) expect(PLACES[e.to].exits.some((b) => b.to === id), `${e.to} back to ${id}`).toBe(true);
+    const seen = new Set<PlaceId>();
+    const go = (p: PlaceId): void => {
+      if (seen.has(p)) return;
+      seen.add(p);
+      PLACES[p].exits.forEach((e) => go(e.to));
+    };
+    go(START);
+    expect(seen.size).toBe(PLACE_IDS.length);
+    expect(BOSSES).toHaveLength(3);
+  });
+
+  it.each(PLACE_IDS)('%s: everybody can be reached on foot, and so can everything else', (id) => {
+    const place = PLACES[id];
+    const near = walk(id);
+    for (const e of place.exits) {
+      expect(near(e.x, e.z), `path to ${e.to}`).toBeLessThan(1.2);
+      expect(Math.hypot(e.x - place.bounds.x, e.z - place.bounds.z), `path to ${e.to} is inside`).toBeLessThan(place.bounds.r);
+    }
+    for (const c of place.camps) for (const w of c.who) expect(near(w.x, w.z), `${c.title} ${w.enemy}`).toBeLessThan(1.2);
+    for (const p of place.people) expect(near(p.x, p.z), p.name).toBeLessThan(1.2);
+    for (const f of place.finds) if (f.up === undefined) expect(near(f.x, f.z), `${f.what} at ${f.x}, ${f.z}`).toBeLessThan(1.2);
+  });
+
+  it('has a fighter for every enemy, nobody twice, and room when he comes in', () => {
+    for (const id of PLACE_IDS) {
+      const place = PLACES[id];
+      const used = place.camps.flatMap((c) => c.who.map((w) => w.enemy)).sort();
+      expect([...new Set(used)], id).toEqual(place.enemies.map((_, i) => i));
+      for (const w of place.enemies) expect(w in KINDS, w).toBe(true);
+      for (const p of place.people) expect(p.who in CAST && p.talk.some((t) => !t.when)).toBe(true);
+      expect(stage(place).actors.length).toBeLessThanOrEqual(16);
+      for (const e of place.exits) {
+        const at = entrance(place, e.to);
+        for (const c of place.camps) for (const w of c.who) if (!place.inTurn) expect(Math.hypot(w.x - at.x, w.z - at.z), `${id} from ${e.to}: ${c.title}`).toBeGreaterThan(7.5);
+      }
+    }
+  });
+});
+
+describe('the journey', () => {
+  it('remembers everything', () => {
+    const store = memory();
+    const a = new Journey(store);
+    a.at = 'river';
+    a.from = 'yard';
+    a.visited.add('river');
+    a.clear('yard', 0);
+    a.clear('yard', 2);
+    a.taken.add('yard:1');
+    a.health = 41;
+    a.darken(12);
+    a.bag = { items: { riceBall: 3 }, charms: ['mending'], item: 'riceBall', arms: 'daggers' };
+    a.save();
+    const b = new Journey(store);
+    expect([b.at, b.from, b.health, b.shadow, b.arms]).toEqual(['river', 'yard', 41, 32, 'daggers']);
+    expect([...b.cleared.get('yard')!]).toEqual([0, 2]);
+    expect(b.pack().items.riceBall).toBe(3);
+    expect(b.pack().charms.has('mending')).toBe(true);
+    expect(b.taken.has('yard:1')).toBe(true);
+  });
+
+  it('survives broken, foreign and missing memory', () => {
+    for (const bad of ['', '{', 'null', '[]', '{"v":2}', '{"v":1,"at":"moon","cleared":{"yard":[99,"x"]},"health":"many","visited":3,"bag":{"items":null}}']) {
+      const j = new Journey(memory(bad));
+      expect(j.at).toBe('yard');
+      expect(j.health).toBe(100);
+      expect(j.cleared.size).toBe(0);
+      expect(() => j.pack()).not.toThrow();
+    }
+    const shut: Store = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); }, removeItem: () => { throw new Error('no'); } };
+    expect(() => new Journey(shut).save()).not.toThrow();
+  });
+
+  it('counts bosses and boats', () => {
+    const j = new Journey(null);
+    expect([j.bosses, j.boats]).toEqual([0, 12]);
+    for (const p of PLACE_IDS) PLACES[p].camps.forEach((_, i) => j.clear(p, i));
+    for (const p of PLACE_IDS) for (const o of PLACES[p].people) j.taken.add(`met:${o.who}`);
+    expect([j.bosses, j.boats]).toEqual([3, 60]);
+  });
+});

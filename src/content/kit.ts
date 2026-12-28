@@ -235,3 +235,80 @@ export function bannerCloth(b: MeshBuilder, x: number, y: number, z: number, col
   b.sheet(5, 18, 0.7, 2.9, (u, v) => V(x + 0.04 + u * 0.7, y + 1.22 + v * 2.9, z), { color, mat: Mat.cloth, through: 0.4 }, undefined, (u, v) => (0.25 + 0.75 * u) * (1.05 - v) * 0.9);
   b.sheet(3, 4, 0.4, 0.5, (u, v) => V(x + 0.19 + u * 0.4, y + 3.0 + v * 0.42, z + 0.012), { color: mark, mat: Mat.cloth, through: 0.4 }, undefined, (u, v) => (0.4 + 0.55 * u) * (0.42 - v * 0.14) * 0.9);
 }
+
+/** Bamboo: tight clumps of straight canes with leaves only near the top. */
+export const BAMBOO: TreeKind = {
+  height: [9, 13], girth: 0.42, branches: 11, crown: 0.42, spread: 1.15, bark: 0x7f9a4a, leaves: [0x6f9440, 0x86a84c, 0x5a7f3a, 0x9ab45a], letters: '/\\v/y\\Vl', leafSize: 0.17, leavesPerTree: 620, sheds: true, canes: 5,
+};
+
+/** Post with an arrow board at the start of a path. The arrow points along `turn`. */
+export function signpost(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number): void {
+  b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
+  b.tube([{ c: V(0, -0.3, 0), rx: 0.065, rz: 0.065 }, { c: V(0.02, 2.05, 0), rx: 0.05, rz: 0.05 }], DARK_WOOD, { sides: 7, capEnd: true });
+  b.box(V(0, 1.72, 0.22), V(0.03, 0.13, 0.42), WOOD);
+  for (const s of [1, -1]) b.box(V(0, 1.72 + 0.075 * s, 0.7), V(0.03, 0.05, 0.13), WOOD, new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0.72 * s));
+  b.tube([{ c: V(0.02, 2.05, 0), rx: 0.2, rz: 0.2 }, { c: V(0.02, 2.22, 0), rx: 0.02, rz: 0.02 }], STRAW, { sides: 8, capStart: true });
+  // A strip of red cloth, tied by somebody who hoped to come back.
+  b.tube([{ c: V(0, 1.42, 0), rx: 0.075, rz: 0.075 }, { c: V(0, 1.5, 0), rx: 0.075, rz: 0.075 }], { color: 0xa9281f, mat: Mat.cloth }, { sides: 8 });
+  b.place(null);
+  solids.add({ kind: 'round', x, z, r: 0.12, y0: y, y1: y + 2, thin: true });
+}
+
+/** A small fishing boat pulled up on the sand, or afloat. */
+export function boat(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number, long: number, tilt = 0.12): void {
+  b.place(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, turn, tilt, 'YXZ')).setPosition(x, y, z));
+  const half = long / 2;
+  const wide = (v: number): number => 0.62 * Math.sin(Math.PI * (0.08 + 0.84 * v)) ** 0.7 + 0.05;
+  const lift = (v: number): number => 0.34 * Math.abs(2 * v - 1) ** 2.6;
+  for (const s of [1, -1]) {
+    b.sheet(5, 16, 1, long, (u, v) => {
+      const a = u * 1.35;
+      return V(s * wide(v) * Math.sin(a) * 1.02, lift(v) + 0.62 * (1 - Math.cos(a)) * 0.9, (v - 0.5) * long);
+    }, WOOD);
+    b.tube(Array.from({ length: 13 }, (_, i) => {
+      const v = i / 12;
+      return { c: V(s * wide(v), lift(v) + 0.46, (v - 0.5) * long), rx: 0.045, rz: 0.035 };
+    }), DARK_WOOD, { sides: 6 });
+  }
+  for (const v of [0.28, 0.52, 0.76]) b.box(V(0, 0.36 + lift(v), (v - 0.5) * long), V(wide(v) * 0.95, 0.025, 0.12), WOOD);
+  b.tube([{ c: V(0, 0.36, half * 0.96), rx: 0.06, rz: 0.06 }, { c: V(0, 1.0, half * 1.1), rx: 0.035, rz: 0.035 }], DARK_WOOD, { sides: 6, capEnd: true });
+  b.place(null);
+  solids.add({ kind: 'box', x, z, turn, hx: 0.6, hz: half * 0.92, y0: y - 0.4, y1: y + 0.62, ledge: true, thin: true });
+}
+
+/** Poles with fish and nets hung between them. */
+export function rack(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number, long: number, rng: Rng): void {
+  b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
+  for (const s of [1, -1]) for (const d of [0.32, -0.32]) b.tube([{ c: V(s * long * 0.5, -0.1, d), rx: 0.035, rz: 0.035 }, { c: V(s * long * 0.5, 1.75, -d * 0.12), rx: 0.03, rz: 0.03 }], DARK_WOOD, { sides: 6, capEnd: true });
+  for (const h of [1.62, 1.12]) b.tube([{ c: V(-long * 0.56, h, 0), rx: 0.026, rz: 0.026 }, { c: V(long * 0.56, h, 0), rx: 0.026, rz: 0.026 }], WOOD, { sides: 6, side: V(0, 1, 0) });
+  for (let i = 0; i < long * 5; i++) {
+    const at = -long * 0.46 + (i / (long * 5 - 1)) * long * 0.92;
+    const h = i % 2 ? 1.6 : 1.1;
+    const l = rng.range(0.24, 0.38);
+    b.tube([{ c: V(at, h, 0), rx: 0.012, rz: 0.012 }, { c: V(at, h - l * 0.45, 0.01), rx: 0.022, rz: 0.05 }, { c: V(at, h - l * 0.85, 0), rx: 0.01, rz: 0.016 }, { c: V(at, h - l, 0), rx: 0.006, rz: 0.05 }], { color: 0x9aa2a8, mat: Mat.steel, gloss: 0.35 }, { sides: 6 });
+  }
+  b.place(null);
+  solids.add({ kind: 'box', x, z, turn, hx: long * 0.55, hz: 0.22, y0: y, y1: y + 1.7, thin: true });
+}
+
+/** Stone lantern beside a path. */
+export function lantern(b: MeshBuilder, solids: Solids, x: number, y: number, z: number): void {
+  const lit: Paint = { color: 0xffc060, mat: Mat.fire, gloss: 0 };
+  b.tube([[0, 0.3], [0.12, 0.28], [0.16, 0.13], [0.85, 0.11], [0.92, 0.26], [1.02, 0.27]].map(([h, r]) => ({ c: V(x, y + h!, z), rx: r!, rz: r! })), STONE, { sides: 8, capEnd: true });
+  b.box(V(x, y + 1.19, z), V(0.13, 0.15, 0.13), lit);
+  for (const s of [1, -1]) for (const t of [1, -1]) b.box(V(x + s * 0.16, y + 1.19, z + t * 0.16), V(0.045, 0.17, 0.045), STONE);
+  b.tube([[1.34, 0.4], [1.42, 0.34], [1.6, 0.1], [1.72, 0.07], [1.78, 0.01]].map(([h, r]) => ({ c: V(x, y + h!, z), rx: r!, rz: r! })), STONE, { sides: 6, capStart: true, capEnd: true });
+  solids.add({ kind: 'round', x, z, r: 0.3, y0: y, y1: y + 1.7, thin: true });
+}
+
+/** Two posts and two beams: the way in to somewhere that matters. */
+export function gate(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number, half: number, h: number, color = 0x9a2f22): void {
+  const paint: Paint = { color, mat: Mat.wood };
+  b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
+  for (const s of [1, -1]) b.tube([{ c: V(s * half * 1.06, -0.3, 0), rx: 0.19, rz: 0.19 }, { c: V(s * half * 0.94, h, 0), rx: 0.15, rz: 0.15 }], paint, { sides: 12 });
+  b.box(V(0, h * 0.8, 0), V(half * 1.12, 0.11, 0.09), paint);
+  for (const s of [1, -1]) b.box(V(s * half * 0.66, h + 0.1, 0), V(half * 0.72, 0.13, 0.15), paint, new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), 0.07 * s));
+  b.box(V(0, h + 0.27, 0), V(half * 1.36, 0.06, 0.2), DARK_WOOD);
+  b.place(null);
+  for (const s of [1, -1]) solids.add({ kind: 'round', x: x + Math.cos(turn) * s * half, z: z - Math.sin(turn) * s * half, r: 0.2, y0: y, y1: y + h, thin: true });
+}

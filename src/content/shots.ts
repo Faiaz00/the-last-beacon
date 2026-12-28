@@ -7,7 +7,7 @@ import { riverAt, smoothRiver, type Obstacle, type RiverPoint } from '../world/w
 import { beacon, fence, FIELD_GRASS, house, landNoise, MAPLE, PAMPAS, PINE, rock } from './kit';
 
 /** Shot 1: the ridge above the coast at sunset. The camera looks along -z, into the sun. */
-function ridge(): SceneDef {
+export function ridge(): SceneDef {
   const n = landNoise(11);
   const crest = (z: number): number => Math.sin(z * 0.021) * 11 + Math.sin(z * 0.05 + 1) * 3;
   const height = (x: number, z: number): number => {
@@ -53,7 +53,7 @@ function ridge(): SceneDef {
 }
 
 /** Shot 3: a duel in the shallows under a full moon. */
-function moonwater(): SceneDef {
+export function moonwater(): SceneDef {
   const n = landNoise(33);
   const height = (x: number, z: number): number => {
     const shore = z + 15 + Math.sin(x * 0.09) * 4 + n(x, z, 24, 3) * 4;
@@ -112,7 +112,7 @@ function moonwater(): SceneDef {
 }
 
 /** Shot 9: the beacon takes, and the valley below wakes up. */
-function beaconHill(): SceneDef {
+export function beaconHill(): SceneDef {
   const n = landNoise(57);
   const height = (x: number, z: number): number => {
     const r = Math.hypot(x, z * 1.05);
@@ -170,7 +170,7 @@ function beaconHill(): SceneDef {
 }
 
 /** Shot 11: a river bend in autumn forest. */
-function riverBend(): SceneDef {
+export function riverBend(): SceneDef {
   const n = landNoise(71);
   const path: RiverPoint[] = smoothRiver([
     { x: 34, z: -62, y: 2.6, w: 3.6 }, { x: 24, z: -44, y: 2.0, w: 3.2 }, { x: 9, z: -31, y: 1.45, w: 2.9 }, { x: -3.5, z: -20, y: 0.95, w: 3.3 },
