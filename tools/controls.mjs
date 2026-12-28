@@ -38,7 +38,7 @@ await page.waitForTimeout(1500);
 check('the beacon lights itself', (await state()).burning);
 await page.keyboard.press('f');
 check('F puts it out', !(await state()).burning);
-await page.keyboard.press('c'); await page.keyboard.press('h');
+await page.keyboard.press('c');
 const fps = await page.evaluate(() => new Promise((done) => {
   let n = 0; const t = performance.now();
   const tick = () => { n++; performance.now() - t > 3000 ? done((n * 1000) / (performance.now() - t)) : requestAnimationFrame(tick); };

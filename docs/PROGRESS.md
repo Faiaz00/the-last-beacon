@@ -1,6 +1,6 @@
 # Progress
 
-**Current milestone:** M2 is built. PLAY STOP 1 is passed: the look is approved and must stay as it is. Next is M3, the duel, which ends at **PLAY STOP 2**.
+**Current state:** the duel (M3) and an open island are built and playable. The look is approved and must stay as it is. The user was away at PLAY STOP 2, so it has not been judged by playing yet.
 
 ## Done
 - **M0:** spec, plan, decisions, project, tests, repository.
@@ -19,6 +19,13 @@
   - The drill yard (`src/content/yard.ts`) is the start page.
   - Losing characters: letters leave his edges from 31 on, he is mostly gaps from 66 on. Blade, face and shadow stay.
   - All 14 characters in `src/actors/cast.ts`. Only Toma and the Swordsman stand in a place so far.
+
+- **M3 and the island:**
+  - Combat rules in `src/combat/`, numbers in `src/content/moves.ts` and `fighters.ts`: three weapons, skills, first cut, stealth, bosses with phases.
+  - Walkable places, map with marks, bag, upgrades, shop, saved journey (`src/game/`, `src/content/`).
+  - Sword block that stays turned to the enemy. Enemies have three attacks: plain, yellow asterisk (parry: harm and 3 s stun), red asterisk (dodge only).
+  - Interface of symbols: `src/ui/hud.ts`, `src/ui/symbols.ts`, emblems in `src/content/emblems.ts`. Stun is shown by the body and stars around the head.
+  - Esc: pause, settings, how to play (`src/ui/menu.ts`).
 
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
@@ -45,12 +52,16 @@ Movement, measured by the tests on the real skeleton, 15 moves, all 14 character
   - `node tools/measure.mjs` checks motion, flicker, shimmer and frame time. Run it alone.
   - `node tools/circle.mjs 1` takes eight views around Toma.
   - `node tools/controls.mjs` presses every key of the look-around build.
+  - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `boss.mjs` fights the three bosses.
 
 ## Next
-1. M3, the duel: combat rules as pure functions with tests, then attacks, enemies, first cut and combat sound. Then PLAY STOP 2.
+1. More detailed armour, piece by piece, for Toma and every fighting enemy in `src/actors/bodies.ts` and `cast.ts`: laced plates, metal edges, knee and shin guards, pouches, cords. Pieces must be large enough to read in the letter grid. Stay inside the budgets of `tests/cast.test.ts`. Idea: each armour upgrade adds visible pieces to Toma.
+2. Bag and upgrades pages in the style of the new interface: chains of level emblems, one detail panel, fewer words. Trim the how-to-play text.
+3. Run `boss.mjs`, `pace.mjs`, `play.mjs`, `island.mjs` and `measure.mjs` against the new attacks and balance the fights.
+4. Add the decisions since M3 to `docs/DECISIONS.md`.
 
 ## Known limits
-- Attack keys do nothing yet except draw the sword: that is M3. The partner in the yard does not move.
+- Combat sound has not been judged by ear.
 - Gamepad code is written but has not been tried with a real gamepad.
 - Shot 3 draws 1.17 million triangles counting shadows, above the 800 thousand planned in `docs/PLAN.md`, but inside the time budget. Far pines there need a cheaper mesh.
 - Close-up faces are good enough to recognise Toma. Speaking faces come with the conversations.

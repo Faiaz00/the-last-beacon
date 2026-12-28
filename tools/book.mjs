@@ -70,7 +70,6 @@ await get(() => {
   play.pilot.target = f.figure; window.foe = f; window.log = [];
   for (const e of ['blow', 'riposte', 'shattered']) fight.events.on(e, (b) => window.log.push(e === 'blow' ? b.outcome : e));
 });
-await page.keyboard.press('h');
 const strike = async () => { await get(() => { const { fight } = window.beacon.play; const p = fight.player; const f = window.foe; if (f.act) return; f.mover.x = p.x + Math.sin(p.mover.heading) * 1.5; f.mover.z = p.z + Math.cos(p.mover.heading) * 1.5; f.order = { move: 'sabreSlash', wait: 0 }; }); };
 await page.mouse.move(800, 450); await page.mouse.down({ button: 'right' });
 let once = false;
