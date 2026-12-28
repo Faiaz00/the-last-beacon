@@ -1,9 +1,9 @@
 // Captures pages on the real GPU. Usage: node tools/capture.mjs name=query [name=query ...]
-// Needs a dev server: npx vite --port 5174 --host 127.0.0.1 (or set BASE to another address).
+// Needs a dev server: npm run dev (or set BASE to another address).
 import { mkdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
-const base = process.env.BASE ?? 'http://127.0.0.1:5174/';
+const base = process.env.BASE ?? 'http://localhost:5173/';
 const [width, height] = (process.env.SIZE ?? '1920x1080').split('x').map(Number);
 mkdirSync('captures', { recursive: true });
 
@@ -20,7 +20,7 @@ await Promise.all(
     page.on('pageerror', (e) => problems.push(e.message));
     try {
       await page.goto(`${base}?${query}`);
-      await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 30000 });
+      await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 15000 });
       await page.screenshot({ path: `captures/${name}.png` });
       console.log(`captures/${name}.png`);
     } catch (e) {

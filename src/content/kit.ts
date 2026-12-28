@@ -27,7 +27,7 @@ export function landNoise(seed: number): (x: number, z: number, size: number, oc
 }
 
 export const FIELD_GRASS = (root: number, tip: number, height = 0.42): GrassLayer[] => [
-  { spacing: 0.13, count: 150, from: 0, to: 13, height, width: 0.055, segments: 2, letters: ["|!|li|!|", "/'|\\,'/|"], root, tip, cover: 'grass', shadow: 1 },
+  { spacing: 0.115, count: 170, from: 0, to: 13, height, width: 0.055, segments: 2, letters: ["|!|li|!|", "/'|\\,'/|"], root, tip, cover: 'grass', shadow: 1 },
   { spacing: 0.34, count: 150, from: 11, to: 36, height: height * 1.2, width: 0.13, segments: 1, letters: ["/\\|v'Y/|"], root, tip, cover: 'grass' },
   { spacing: 0.95, count: 130, from: 32, to: 95, height: height * 1.7, width: 0.36, segments: 1, letters: ["/\\|'v/\\,"], root, tip, cover: 'grass' },
 ];

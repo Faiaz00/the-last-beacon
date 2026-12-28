@@ -75,7 +75,7 @@ export function makePose(name: PoseName, t: number, gust: number): Pose {
         spine: E(0.08, 0.14, 0),
         chest: E(0.03 - 0.015 * breath, 0.16, 0),
         head: E(-0.12, 0.08, 0),
-        ...twoHands(grip, V(0.02 + sway, 0.62, 0.8), V(0, -0.8, 0.62)),
+        ...twoHands(grip, V(-0.3 + sway, 0.74, 0.62), V(-0.55, -0.6, 0.5)),
         footL: { p: V(0.19, 0.085, -0.34), yaw: 0.42, pitch: 0 },
         footR: { p: V(-0.13, 0.085, 0.34), yaw: -0.02, pitch: 0 },
         sheath: SHEATH,
@@ -98,8 +98,8 @@ export function makePose(name: PoseName, t: number, gust: number): Pose {
     }
     case 'sabreReady': {
       const sway = Math.sin(t * 1.25) * 0.02;
-      const grip = V(-0.4, 1.3 + 0.01 * breath, 0.14 + sway);
-      const along = V(-0.12 + sway, 0.9, -0.25);
+      const grip = V(-0.42, 1.36 + 0.01 * breath, 0.16 + sway);
+      const along = V(0.5 + sway, 0.84, -0.12);
       return {
         hips: V(0.0, 0.84 + 0.007 * breath, 0.0),
         hipsTurn: E(0.05, 0.42, 0),
@@ -108,9 +108,9 @@ export function makePose(name: PoseName, t: number, gust: number): Pose {
         head: E(-0.1, -0.14, 0),
         handL: { p: V(0.3 + sway, 1.13, 0.4), grip: V(-0.3, 0.9, 0.2), pole: V(0.8, -0.7, 0) },
         handR: { p: grip.clone().add(V(0.02, -0.02, -0.07)), grip: along.clone().normalize(), pole: V(-0.9, -0.6, -0.4) },
-        footL: { p: V(0.18, 0.085, 0.33), yaw: 0.12, pitch: 0 },
-        footR: { p: V(-0.2, 0.085, -0.3), yaw: -0.62, pitch: 0 },
-        weapon: bladeFrame(grip, along, V(0, 0.2, 1)),
+        footL: { p: V(0.31, 0.085, 0.27), yaw: 0.3, pitch: 0 },
+        footR: { p: V(-0.36, 0.085, -0.2), yaw: -0.75, pitch: 0 },
+        weapon: bladeFrame(grip, along, V(-0.8, 0.5, 0.45)),
         sheath: SHEATH,
       };
     }

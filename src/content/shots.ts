@@ -58,13 +58,13 @@ function moonwater(): SceneDef {
   const height = (x: number, z: number): number => {
     const shore = z + 15 + Math.sin(x * 0.09) * 4 + n(x, z, 24, 3) * 4;
     const back = smooth(0, -16, shore);
-    const bed = -0.13 + n(x, z, 6, 3) * 0.13 - smooth(7, 30, z) * 1.2;
-    const hill = smooth(-14, -150, z) * (26 + 40 * Math.max(0, n(x, z, 90, 4) + 0.15));
-    const far = smooth(180, 700, Math.hypot(x, z)) * 150 * Math.max(0, n(x, z, 520, 5) + 0.12);
+    const bed = -0.09 + n(x, z, 6, 3) * 0.1 - smooth(7, 30, z) * 1.2;
+    const hill = smooth(-14, -150, z) * (7 + 26 * Math.max(0, n(x, z, 90, 4) + 0.1)) * (0.35 + 0.65 * smooth(4, 50, Math.abs(x + 8)));
+    const far = smooth(180, 700, Math.hypot(x, z)) * 95 * Math.max(0, n(x, z, 520, 5) + 0.1);
     return lerp(bed, 0.55 + n(x, z, 11, 3) * 0.7, back) + hill + far;
   };
   return {
-    title: 'Moonlit shallows', seed: 3, mood: 'moon', sun: { height: 27, azimuth: 158 }, clouds: { cover: 0.52, shadow: 0.35 },
+    title: 'Moonlit shallows', seed: 3, mood: 'moon', sun: { height: 12.5, azimuth: 203 }, clouds: { cover: 0.52, shadow: 0.35 },
     fog: [0.0042, 0.013, 0.3, 0.32], wind: { angle: 2.7, strength: 0.75 },
     terrain: {
       height,
@@ -80,17 +80,17 @@ function moonwater(): SceneDef {
     trees: {
       kinds: { pine: PINE },
       spots: (h, rng) => {
-        const out: TreeSpot[] = [{ x: -10, z: -21, kind: 'pine', scale: 1.1 }, { x: -15.5, z: -25, kind: 'pine', scale: 1.25 }, { x: 14, z: -24, kind: 'pine', scale: 1.15 }, { x: 21, z: -28, kind: 'pine' }];
+        const out: TreeSpot[] = [{ x: -20, z: -19, kind: 'pine', scale: 1.1 }, { x: -26, z: -25, kind: 'pine', scale: 1.25 }, { x: 15, z: -20, kind: 'pine', scale: 1.1 }, { x: 23, z: -26, kind: 'pine' }];
         for (let i = 0; i < 55; i++) {
           const x = rng.range(-85, 85);
           const z = rng.range(-110, -34);
-          if (h(x, z) > 1) out.push({ x, z, kind: 'pine', scale: rng.range(0.8, 1.4), far: true });
+          if (h(x, z) > 1 && Math.abs(x + 12) > 16) out.push({ x, z, kind: 'pine', scale: rng.range(0.8, 1.4), far: true });
         }
         return out;
       },
     },
     props: (b, h, rng) => {
-      for (const [x, z, r] of [[-4.2, -5.5, 0.6], [-5.3, -6.2, 0.35], [5.4, -8, 0.9], [6.7, -7, 0.45], [-8, -11, 1.3], [3.2, 5.5, 0.4]] as const) rock(b, x, h(x, z) + r * 0.25, z, r, rng, 0x6b7280, 0.3);
+      for (const [x, z, r] of [[-9.2, -3.5, 0.6], [-10.3, -4.2, 0.35], [5.4, -8, 0.9], [6.7, -7, 0.45], [-15, -9, 1.3], [3.2, 5.5, 0.4]] as const) rock(b, x, h(x, z) + r * 0.25, z, r, rng, 0x6b7280, 0.3);
       for (const [x, z] of [[-6.2, -15.5], [8.6, -16.2]] as const) {
         const y = h(x, z);
         b.tube([{ c: new THREE.Vector3(x, y - 0.3, z), rx: 0.05, rz: 0.05 }, { c: new THREE.Vector3(x, y + 1.75, z), rx: 0.045, rz: 0.045 }], { color: 0x5a4230, mat: Mat.wood }, { sides: 6 });
@@ -118,14 +118,15 @@ function beaconHill(): SceneDef {
     const r = Math.hypot(x, z * 1.05);
     const top = 58 * (1 - smooth(9, 105, r)) + 0;
     const valley = 6 * smooth(20, 120, r) + n(x, z, 46, 4) * 9 * smooth(16, 60, r);
-    const walls = smooth(120, 460, Math.hypot(x, z)) * (70 + 170 * Math.max(0, n(x, z, 420, 5) + 0.18));
+    const slope = smooth(-66, -185, z + n(x, z, 70, 3) * 16) * 47;
+    const walls = slope + smooth(210, 700, Math.hypot(x, z)) * (60 + 190 * Math.max(0, n(x, z, 420, 5) + 0.18));
     const gorge = -10 * Math.exp(-(((x + z * 0.35 - 14) / 16) ** 2)) * smooth(50, 90, r);
     return top + valley + walls + gorge + n(x, z, 7, 2) * 0.35 * smooth(3, 9, r);
   };
-  const homes = [[-26, -74, 0.4], [-14, -82, -0.3], [-34, -88, 0.9], [-3, -92, 0.1], [-22, -99, 0.6], [22, -86, -0.5], [31, -96, 0.3], [10, -104, 1.1], [-44, -72, 0.2]] as const;
+  const homes = [[-62, -146, 0.4], [-48, -153, -0.3], [-74, -158, 0.9], [-36, -148, 0.1], [-54, -166, 0.6], [-24, -159, -0.5], [-41, -172, 0.3], [18, -150, 1.1], [34, -157, 0.2], [48, -149, 0.6], [30, -170, 0.1], [62, -164, -0.4], [6, -166, 0.5]] as const;
   return {
     title: 'The beacon', seed: 9, mood: 'night', sun: { height: 42, azimuth: 60 }, clouds: { cover: 0.5, shadow: 0.3 },
-    fog: [0.0024, 0.006, 6, 0.06], wind: { angle: -0.5, strength: 1.1 },
+    fog: [0.0012, 0.0045, 9, 0.09], wind: { angle: -0.5, strength: 1.1 },
     terrain: {
       height,
       splat: (x, z) => {
@@ -140,12 +141,12 @@ function beaconHill(): SceneDef {
     grass: [...PAMPAS(0x5a4c2a, 0xd8c49a), ...FIELD_GRASS(0x3a3d20, 0xa8a45c, 0.42)],
     trees: {
       kinds: { pine: PINE },
-      spots: (h, rng) => {
+      spots: (_, rng) => {
         const out: TreeSpot[] = [{ x: -10.5, z: -13, kind: 'pine', scale: 1.0 }, { x: 11, z: -15, kind: 'pine', scale: 1.05 }];
-        for (let i = 0; i < 95; i++) {
-          const x = rng.range(-95, 95);
-          const z = rng.range(-122, -28);
-          if (homes.some(([a, b]) => Math.hypot(a - x, b - z) < 8) || h(x, z) > 46) continue;
+        for (let i = 0; i < 130; i++) {
+          const x = rng.range(-125, 125);
+          const z = rng.range(-205, -45);
+          if (homes.some(([a, b]) => Math.hypot(a - x, b - z) < 9) || Math.hypot(x, z) < 45) continue;
           out.push({ x, z, kind: 'pine', scale: rng.range(0.7, 1.25), far: true });
         }
         return out;
@@ -153,16 +154,17 @@ function beaconHill(): SceneDef {
     },
     props: (b, h, rng) => {
       beacon(b, 0, h(0, -6), -6, rng);
-      homes.forEach(([x, z, t], i) => house(b, x, h(x, z), z, t, rng.range(2.6, 3.6), rng.range(1.9, 2.5), i % 3 === 0));
+      homes.forEach(([x, z, t], i) => house(b, x, h(x, z), z, t, rng.range(2.6, 3.6), rng.range(1.9, 2.5), i % 2 === 0));
       fence(b, -5.2, -10, 5.5, -10.6, h, rng);
       for (const [x, z, r] of [[-4.4, -4, 0.5], [4.8, -5, 0.7], [-3.4, 2.5, 0.35]] as const) rock(b, x, h(x, z) + r * 0.2, z, r, rng, 0x857d72, 0.2);
     },
     fires: (h) => [{
-      x: 0, y: h(0, -6) + 1.5, z: -6, radius: 1.25, height: 5.2, letter: 0.3, flames: 620, smoke: 90, embers: 260,
-      light: { power: 11, reach: 210, falloff: 0.006, color: [1, 0.47, 0.13], lift: 0.42 },
+      x: 0, y: h(0, -6) + 1.4, z: -6, radius: 1.3, height: 5.4, letter: 0.3, flames: 620, smoke: 90, embers: 260,
+      light: { power: 8, reach: 430, falloff: 0.00005, color: [1, 0.47, 0.13], lift: 0.42 },
     }],
-    actors: [{ who: 'toma', x: 0.1, z: 1.2, heading: Math.PI, pose: 'lowered' }],
-    camera: { yaw: 0.16, pitch: 0.12, distance: 4.0, fov: 60, side: 0.95, up: 0.35 },
+    igniteAt: 3.2,
+    actors: [{ who: 'toma', x: 0.1, z: 1.9, heading: Math.PI, pose: 'lowered' }],
+    camera: { yaw: 0.2, pitch: 0.2, distance: 4.0, fov: 60, side: 1.05, up: 0.5 },
     look: { exposure: 1.05, saturation: 1.12, bloom: 1.15, shadowTint: [0.86, 0.88, 1.2], lightTint: [1.06, 0.99, 0.9] },
   };
 }
@@ -176,7 +178,7 @@ function riverBend(): SceneDef {
   ], 7);
   const stones: Obstacle[] = [
     { x: -4.6, z: -10.4, r: 0.75 }, { x: -2.6, z: -7.2, r: 0.55 }, { x: 0.6, z: -4.6, r: 0.62 }, { x: -3.0, z: -15.5, r: 0.9 }, { x: 2.0, z: -24.8, r: 0.7 },
-    { x: 5.4, z: -1.3, r: 0.5 }, { x: 9.6, z: 1.9, r: 0.8 }, { x: -5.6, z: -19, r: 0.6 }, { x: 13.4, z: -35, r: 0.9 },
+    { x: 5.4, z: -1.9, r: 0.55 }, { x: 4.6, z: 0.3, r: 0.4 }, { x: 9.6, z: 1.9, r: 0.8 }, { x: 8.2, z: -0.4, r: 0.5 }, { x: -5.6, z: -19, r: 0.6 }, { x: 13.4, z: -35, r: 0.9 },
   ];
   const height = (x: number, z: number): number => {
     const r = riverAt(path, x, z);
@@ -195,7 +197,7 @@ function riverBend(): SceneDef {
         const r = riverAt(path, x, z);
         const b = r.d - r.w;
         const gravel = 1 - smooth(0.5, 1.5, b + n(x, z, 4, 2) * 0.9);
-        return { grass: (1 - gravel) * (0.35 + 0.6 * smooth(-0.12, 0.2, n(x, z, 9, 3))), path: 0, sand: gravel, tall: smooth(0.3, 0.9, b) * smooth(3.2, 1.2, b) * 0.35 * smooth(0.05, 0.25, n(x, z, 6, 2)) };
+        return { grass: (1 - gravel) * (0.62 + 0.38 * smooth(-0.12, 0.2, n(x, z, 9, 3))), path: 0, sand: gravel, tall: smooth(0.3, 0.9, b) * smooth(3.2, 1.2, b) * 0.35 * smooth(0.05, 0.25, n(x, z, 6, 2)) };
       },
       colors: { earth: 0x6b4424, grass: 0x6a6428, path: 0x7a5c3a, sand: 0x8c8474, rock: 0x74706a }, wetLine: -9,
     },

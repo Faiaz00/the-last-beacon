@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLSL_GLOBALS, G } from '../render/globals';
+import { GLSL_GLOBALS, GLSL_GRAIN, G } from '../render/globals';
 import { GLSL_HEAD } from '../render/gl';
 import { Mat } from './table';
 
@@ -139,13 +139,14 @@ layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;
 uniform float uActor, uEmissive;
-${PATTERNS}
+${PATTERNS}${GLSL_GRAIN}
 void main() {
   vec3 n = normalize(gl_FrontFacing ? vNormal : -vNormal);
   int mat = int(vSurf.x + 0.5);
   vec3 c = vColor.rgb;
   float gloss = vSurf.y, cavity = 1.0;
   pattern(mat, vUv, vWorld, n, vSurf.w, c, gloss, cavity);
+  if (uActor < 0.5) c *= marks(abs(n.y) > 0.7 ? vWorld.xz : vec2(vWorld.x + vWorld.z, vWorld.y));
   o0 = vec4(sqrt(clamp(c, 0.0, 1.0)), uEmissive / 8.0);
   o1 = vec4(octEncode(n), float(mat), uActor);
   o2 = vec4(clamp(gloss, 0.0, 1.0), vSurf.z, clamp(cavity, 0.0, 1.0), 1.0);
@@ -174,7 +175,9 @@ void main() {
   vec2 dx = dFdx(l), dy = dFdy(l);
   float high = 1.0 / max(length(vec2(dx.y, dy.y)), 1e-6);
   float wide = 1.0 / max(length(vec2(dx.x, dy.x)), 1e-6);
-  float unit = uScreen.y / 1080.0;
+  /* Faces use smaller, softer letters so eyes and brows stay readable. */
+  bool skin = mat == ${Mat.skin};
+  float unit = uScreen.y / 1080.0 * (skin ? 0.62 : 1.0);
   float level = floor(log2(max(high, wide * 1.4) / (uLetterSize * unit)) + 0.5);
   if (mat == ${Mat.steel} && vSurf.w > 0.5) level = min(level, 0.0);
   float scale = exp2(level);
@@ -203,7 +206,7 @@ void main() {
   /* When a letter turns edge-on it becomes a plain stroke of colour. */
   float edge = smoothstep(1.5, 4.0, wide / scale / unit) * smoothstep(2.0, 5.0, high / scale / unit);
   cover = mix(0.45, smoothstep(0.25, 0.7, cover), edge);
-  vec3 c = lit * mix(0.40, 2.1, cover) + 0.004 * cover;
+  vec3 c = lit * (skin ? mix(0.72, 1.75, cover) : mix(0.34, 2.35, cover)) + 0.004 * cover;
   vec4 fog = fogAt(vWorld);
   o = vec4(mix(c, fog.rgb * mix(0.5, 1.2, cover), fog.a), 1.0);
 }`;
@@ -253,7 +256,7 @@ export function letterMaterial(o: SurfaceOptions, s: LetterSources): THREE.RawSh
   return material(
     LETTER_FRAG,
     o,
-    { uLit: { value: s.lit }, uIds: { value: s.ids }, uRamps: { value: s.ramps }, uBig: { value: s.big }, uLetterSize: { value: 11 } },
+    { uLit: { value: s.lit }, uIds: { value: s.ids }, uRamps: { value: s.ramps }, uBig: { value: s.big }, uLetterSize: { value: 12.5 } },
     o.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
   );
 }

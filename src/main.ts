@@ -4,6 +4,7 @@ import { OrbitCamera } from './camera/orbit';
 import { SHOTS } from './content/shots';
 import { startLoop, STEP } from './core/loop';
 import { buildNoise, NOISE_SIZE } from './core/noise';
+import { Explorer } from './debug/explorer';
 import { createRenderer, showUnsupported } from './render/gl';
 import { G } from './render/globals';
 import { loadFont } from './render/glyphs';
@@ -37,10 +38,10 @@ async function start(): Promise<void> {
   fit();
   addEventListener('resize', fit);
 
-  const shot = Number(query.get('shot') ?? 1);
-  const def = (SHOTS[shot] ?? SHOTS[1]!)();
-  const world = new World(def, pipe, noise);
-  const view = new OrbitCamera(def.camera);
+  const order = Object.keys(SHOTS).map(Number);
+  const still = query.has('still');
+  let world: World;
+  let view: OrbitCamera;
   const focus = new THREE.Vector3();
   const draw = (dt: number): void => {
     const p = world.player.position;
@@ -51,14 +52,27 @@ async function start(): Promise<void> {
   const advance = (seconds: number): void => {
     for (let i = Math.round(seconds / STEP); i > 0; i--) world.step(STEP);
   };
-  window.beacon = { advance, frame: (n = 1) => { for (let i = 0; i < n; i++) draw(STEP); }, world, view, pipe };
+  const explorer = still ? null : new Explorer(canvas, pipe.text, order.map((n) => SHOTS[n]!().title), (i) => open(i));
+  const open = (place: number): void => {
+    world?.dispose();
+    const def = SHOTS[order[place]!]!();
+    world = new World(def, pipe, noise);
+    view = new OrbitCamera(def.camera);
+    pipe.reset();
+    // Every place starts a moment in, so cloth, leaves and water are already moving.
+    advance(Number(query.get('t') ?? (still ? 8 : 2)));
+    explorer?.attach(world, view, place);
+    window.beacon = { advance, frame: (n = 1) => { for (let i = 0; i < n; i++) draw(STEP); }, world, view, pipe };
+  };
+  open(Math.max(0, order.indexOf(Number(query.get('shot') ?? 1))));
 
-  // Every view starts a few seconds in, so cloth, leaves and water are already moving.
-  advance(Number(query.get('t') ?? 8));
-  if (query.has('still')) {
-    window.beacon.frame(3);
+  if (still) {
+    window.beacon!.frame(3);
   } else {
-    startLoop(() => world.step(STEP), (_, dt) => draw(Math.min(dt, 0.05)));
+    startLoop(() => world.step(STEP), (_, dt) => {
+      explorer!.update(Math.min(dt, 0.25));
+      draw(Math.min(dt, 0.05));
+    });
   }
   document.documentElement.dataset.ready = '1';
 }

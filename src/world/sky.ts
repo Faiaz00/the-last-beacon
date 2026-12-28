@@ -28,6 +28,7 @@ function moodAt(height: number): Mood {
 export class Sky {
   cloudX = 0;
   cloudZ = 0;
+  private readonly grey = new THREE.Color();
   constructor(
     readonly mood: MoodName,
     readonly homeHeight: number,
@@ -41,7 +42,7 @@ export class Sky {
     this.cloudZ -= windZ * 7 * dt;
   }
 
-  apply(height: number, azimuth: number): void {
+  apply(height: number, azimuth: number, storm: number): void {
     const away = smooth(2, 14, Math.abs(height - this.homeHeight));
     const m = away > 0 ? blend(MOODS[this.mood], moodAt(height), away) : MOODS[this.mood];
     // Below the horizon the light becomes the moon, high on the same side.
@@ -61,5 +62,15 @@ export class Sky {
     G.uBounce.value.setRGB(...m.bounce);
     G.uFogColor.value.setRGB(...m.fog);
     G.uFog.value.set(...this.fog);
+    if (storm <= 0) return;
+    // Rain and snow bring their own cloud: less sun, softer shadows, closer air.
+    G.uCloud.value.z = lerp(this.cover, 0.3, storm);
+    G.uSunColor.value.multiplyScalar(1 - 0.62 * storm);
+    G.uSunGlow.value.multiplyScalar(1 - 0.7 * storm);
+    G.uFog.value.x *= 1 + 2.2 * storm;
+    for (const c of [G.uSkyTop.value, G.uSkyLow.value, G.uCloudColor.value, G.uFogColor.value]) {
+      this.grey.setScalar(c.r * 0.3 + c.g * 0.55 + c.b * 0.15);
+      c.lerp(this.grey, 0.65 * storm).multiplyScalar(1 - 0.35 * storm);
+    }
   }
 }

@@ -52,13 +52,17 @@ function face(b: MeshBuilder, skin: Paint, o: { beard?: number; scar?: boolean; 
   );
   const dark: Paint = { color: o.brow ?? 0x16110f, mat: Mat.hair };
   for (const s of [1, -1]) {
-    b.tube([{ c: V(0.012 * s, 1.688, 0.103), rx: 0.004, rz: 0.006 }, { c: V(0.034 * s, 1.696, 0.099), rx: 0.004, rz: 0.007 }, { c: V(0.056 * s, 1.69, 0.082), rx: 0.002, rz: 0.004 }], dark, { sides: 5, side: V(0, 1, 0) });
-    b.blob(V(0.032 * s, 1.672, 0.09), V(0.013, 0.0065, 0.009), { color: 0xe6ddd0, mat: Mat.skin, gloss: 0.5 }, 6);
-    b.blob(V(0.031 * s, 1.672, 0.097), V(0.006, 0.0066, 0.004), { color: 0x120c0a, mat: Mat.skin, gloss: 0.9 }, 5);
+    b.tube([{ c: V(0.012 * s, 1.687, 0.105), rx: 0.006, rz: 0.006 }, { c: V(0.034 * s, 1.696, 0.099), rx: 0.0062, rz: 0.007 }, { c: V(0.056 * s, 1.69, 0.082), rx: 0.002, rz: 0.004 }], dark, { sides: 5, side: V(0, 1, 0) });
+    b.blob(V(0.032 * s, 1.672, 0.09), V(0.0145, 0.006, 0.009), { color: 0xb9a48e, mat: Mat.skin, gloss: 0.15 }, 6);
+    b.blob(V(0.031 * s, 1.672, 0.097), V(0.0078, 0.0066, 0.005), { color: 0x120c0a, mat: Mat.skin, gloss: 0.4 }, 5);
+    // Upper lid and the shadow beside the nose.
+    b.tube([{ c: V(0.016 * s, 1.676, 0.099), rx: 0.0022, rz: 0.004 }, { c: V(0.033 * s, 1.6805, 0.099), rx: 0.0028, rz: 0.005 }, { c: V(0.051 * s, 1.674, 0.088), rx: 0.002, rz: 0.004 }], { color: 0x2a1a14, mat: Mat.skin }, { sides: 5, side: V(0, 1, 0) });
+    b.tube([{ c: V(0.02 * s, 1.632, 0.104), rx: 0.0018, rz: 0.002 }, { c: V(0.034 * s, 1.606, 0.092), rx: 0.0022, rz: 0.002 }], { color: 0x8a5439, mat: Mat.skin }, { sides: 4 });
     b.blob(V(0.08 * s, 1.655, 0.0), V(0.011, 0.027, 0.016), skin, 6);
   }
-  b.box(V(0, 1.602, 0.101), V(0.02, 0.0035, 0.006), { color: 0x7d4536, mat: Mat.skin });
-  b.tube([{ c: V(0, 1.44, -0.012), rx: 0.056, rz: 0.058, skin: { bones: [Bone.chest] } }, { c: V(0, 1.5, -0.006), rx: 0.05, rz: 0.053, skin: { bones: [Bone.neck] } }, { c: V(0, 1.585, 0), rx: 0.05, rz: 0.055, skin: { bones: [Bone.head] } }], skin, { sides: 12 });
+  b.box(V(0, 1.602, 0.102), V(0.023, 0.0024, 0.006), { color: 0x5a2c22, mat: Mat.skin });
+  b.box(V(0, 1.594, 0.101), V(0.016, 0.0042, 0.005), { color: 0xa5644c, mat: Mat.skin });
+  b.tube([{ c: V(0, 1.44, -0.012), rx: 0.075, rz: 0.066, skin: { bones: [Bone.chest] } }, { c: V(0, 1.5, -0.006), rx: 0.056, rz: 0.058, skin: { bones: [Bone.neck] } }, { c: V(0, 1.585, 0), rx: 0.054, rz: 0.058, skin: { bones: [Bone.head] } }], skin, { sides: 12 });
   if (o.beard) {
     b.bind(Bone.head);
     b.tube([{ c: V(0, 1.575, 0.075), rx: 0.034, rz: 0.03 }, { c: V(0, 1.54, 0.085), rx: 0.022, rz: 0.02 }, { c: V(0, 1.5, 0.082), rx: 0.004, rz: 0.004 }], { color: o.beard, mat: Mat.hair }, { sides: 8, capStart: true });
@@ -110,11 +114,13 @@ function blade(b: MeshBuilder, o: { length: number; width: number; curve: number
   const steel: Paint = { color: o.metal, mat: Mat.steel, gloss: 1, variant: 1 };
   for (const s of [1, -1]) {
     // u runs from the back of the blade to its edge.
-    b.sheet(3, 22, 1, o.length, (u, v) => {
+    // The far side runs from tip to grip, so both sides face outward.
+    b.sheet(3, 22, 1, o.length, (u, along) => {
+      const v = s > 0 ? along : 1 - along;
       const m = mid(v);
       const w = wide(v);
       const thick = 0.0055 * (u < 0.35 ? 1 : 1 - (u - 0.35) / 0.65) * (v > 0.96 ? 0.4 : 1);
-      return m.add(V(s * thick, 0, (u - 0.5) * w * s * s));
+      return m.add(V(s * thick, 0, (u - 0.5) * w));
     }, steel);
   }
   // Collar, guard, wrapped grip, pommel.
@@ -184,7 +190,7 @@ export function buildToma(): Body {
   const hair: Paint = { color: 0x1d1713, mat: Mat.hair, gloss: 0.35 };
 
   // Under-robe, crossing collar and chest armour.
-  torso(b, [[0.9, 0.17, 0.135], [1.0, 0.158, 0.12], [1.15, 0.168, 0.125], [1.32, 0.195, 0.135], [1.42, 0.165, 0.11], [1.475, 0.09, 0.075, -0.01]], indigo, 22);
+  torso(b, [[0.9, 0.17, 0.135], [1.0, 0.158, 0.12], [1.15, 0.168, 0.125], [1.32, 0.195, 0.135], [1.42, 0.168, 0.112], [1.475, 0.105, 0.082, -0.01], [1.505, 0.072, 0.066, -0.012]], indigo, 22);
   b.bind(Bone.chest);
   for (const s of [1, -1]) {
     b.tube([{ c: V(0.078 * s, 1.5, -0.045), rx: 0.017, rz: 0.012 }, { c: V(0.074 * s, 1.475, 0.045), rx: 0.021, rz: 0.012 }, { c: V(0.012 * s, 1.385, 0.142), rx: 0.022, rz: 0.012 }, { c: V(-0.03 * s, 1.33, 0.15), rx: 0.02, rz: 0.01 }], { color: 0xd8d2c4, mat: Mat.cloth }, { sides: 6, side: V(0, 1, 0) });
@@ -247,9 +253,11 @@ export function buildToma(): Body {
     plate(b, V(out.x * 0.182, 0.985, out.z * 0.152), out, 0.185, 0.3, 0.085, plateP, mix(Bone.hips, side, 0.38), 0.1);
   }
 
-  // Head: hair, loosened topknot, headband.
+  // Head: hair, loosened topknot, headband, a few days of beard and a cut on the cheek.
   face(b, SKIN);
   b.bind(Bone.head);
+  b.blob(V(0, 1.572, 0.03), V(0.055, 0.03, 0.064), { color: 0x7d5540, mat: Mat.skin }, 10);
+  b.tube([{ c: V(0.046, 1.655, 0.094), rx: 0.0018, rz: 0.0018 }, { c: V(0.056, 1.63, 0.086), rx: 0.0024, rz: 0.002 }, { c: V(0.055, 1.612, 0.083), rx: 0.0016, rz: 0.0016 }], { color: 0x8f2f22, mat: Mat.skin }, { sides: 4 });
   b.blob(V(0, 1.69, -0.012), V(0.089, 0.093, 0.1), hair, 14, (n) => (n.z > 0.35 && n.y < 0.45 ? 0.82 : 1) * (1 + 0.035 * Math.sin(n.x * 22 + n.z * 13)));
   for (let i = 0; i < 17; i++) {
     const a = Math.PI + ((i / 16) * 2 - 1) * 2.0;
@@ -261,15 +269,15 @@ export function buildToma(): Body {
   }
   b.tube([{ c: V(0.0, 1.77, -0.045), rx: 0.027, rz: 0.027 }, { c: V(0.008, 1.808, -0.068), rx: 0.017, rz: 0.017 }, { c: V(0.016, 1.835, -0.1), rx: 0.027, rz: 0.022 }, { c: V(0.026, 1.828, -0.145), rx: 0.025, rz: 0.017 }, { c: V(0.03, 1.79, -0.175), rx: 0.005, rz: 0.004 }], hair, { sides: 9, capEnd: true });
   b.tube([{ c: V(0.006, 1.8, -0.062), rx: 0.021, rz: 0.021 }, { c: V(0.01, 1.815, -0.072), rx: 0.021, rz: 0.021 }], { color: 0xd8d2c4, mat: Mat.cloth }, { sides: 8 });
-  b.tube([{ c: V(0, 1.698, -0.008), rx: 0.094, rz: 0.11, dir: V(0, 1, 0.1) }, { c: V(0, 1.716, -0.006), rx: 0.0955, rz: 0.111, dir: V(0, 1, 0.1) }, { c: V(0, 1.735, -0.004), rx: 0.093, rz: 0.108, dir: V(0, 1, 0.1) }], red, { sides: 22 });
+  b.tube([{ c: V(0, 1.709, -0.008), rx: 0.094, rz: 0.11, dir: V(0, 1, 0.1) }, { c: V(0, 1.725, -0.006), rx: 0.0945, rz: 0.11, dir: V(0, 1, 0.1) }, { c: V(0, 1.741, -0.004), rx: 0.091, rz: 0.106, dir: V(0, 1, 0.1) }], red, { sides: 22 });
   b.blob(V(0, 1.708, -0.122), V(0.024, 0.02, 0.016), red, 7);
 
   blade(b, { length: 0.86, width: 0.04, curve: 0.075, grip: 0.27, guard: 0.042, wrap: 0x2a2f45, metal: 0xe4e9f2 });
   sheath(b, 0.9, 0.078, 0.046, { color: 0x241a1a, mat: Mat.armour, gloss: 0.7 }, 0xb08a3c);
 
   const ribbons: RibbonDef[] = [
-    { bone: Bone.head, at: V(0.012, 1.705, -0.13), out: V(0.25, -0.1, -1), length: 0.92, width: 0.055, segments: 13, color: 0xc92a20, light: 1.15 },
-    { bone: Bone.head, at: V(-0.012, 1.7, -0.13), out: V(-0.25, -0.25, -1), length: 0.74, width: 0.052, taper: 0.7, segments: 11, color: 0xb0211a, light: 1.05 },
+    { bone: Bone.head, at: V(0.012, 1.705, -0.13), out: V(0.25, -0.1, -1), length: 0.92, width: 0.042, segments: 13, color: 0xc92a20, light: 1.15 },
+    { bone: Bone.head, at: V(-0.012, 1.7, -0.13), out: V(-0.5, -0.5, -1), length: 0.74, width: 0.038, taper: 0.7, segments: 11, color: 0xb0211a, light: 1.05 },
     { bone: Bone.head, at: V(0.028, 1.815, -0.15), out: V(0.1, -0.3, -1), length: 0.3, width: 0.03, taper: 0.2, segments: 6, color: 0x1d1713, mat: Mat.hair, light: 0.8 },
     { bone: Bone.head, at: V(0.07, 1.68, 0.05), out: V(0.5, -1, 0.2), length: 0.2, width: 0.014, taper: 0.3, segments: 5, color: 0x1d1713, mat: Mat.hair, light: 0.9 },
     { bone: Bone.head, at: V(-0.066, 1.69, 0.058), out: V(-0.5, -1, 0.2), length: 0.23, width: 0.014, taper: 0.3, segments: 5, color: 0x1d1713, mat: Mat.hair, light: 0.9 },
@@ -284,11 +292,11 @@ export function buildToma(): Body {
 export function buildSwordsman(): Body {
   const b = new MeshBuilder();
   const skin: Paint = { color: 0xb87f55, mat: Mat.skin, gloss: 0.06 };
-  const coat: Paint = { color: 0x8a5a2c, mat: Mat.cloth, variant: 1 };
+  const coat: Paint = { color: 0xb87a3c, mat: Mat.cloth, variant: 1 };
   const trim: Paint = { color: 0xcdb68c, mat: Mat.hair };
   const fur: Paint = { color: 0x6b4c30, mat: Mat.hair };
   const leather: Paint = { color: 0x54402c, mat: Mat.wood, gloss: 0.12 };
-  const lamellar: Paint = { color: 0x6a5a48, mat: Mat.armour, gloss: 0.4 };
+  const lamellar: Paint = { color: 0x94805f, mat: Mat.armour, gloss: 0.4 };
 
   // Short coat, lamellar vest over it, wide belt.
   torso(b, [[0.98, 0.172, 0.14], [1.1, 0.176, 0.14], [1.25, 0.198, 0.15], [1.38, 0.196, 0.14], [1.445, 0.13, 0.1], [1.48, 0.085, 0.075]], coat, 24);
@@ -321,7 +329,7 @@ export function buildSwordsman(): Body {
     const thigh = s > 0 ? Bone.thighL : Bone.thighR;
     const shin = s > 0 ? Bone.shinL : Bone.shinR;
     const leg = [at(REST.hip, s), at(REST.knee, s), at(REST.ankle, s)];
-    limb(b, leg, [thigh, shin], [[0.05, 0.1], [0.5, 0.098], [0.95, 0.082], [1.2, 0.072]], { color: 0x4f4335, mat: Mat.cloth }, { sides: 13 });
+    limb(b, leg, [thigh, shin], [[0.05, 0.1], [0.5, 0.098], [0.95, 0.082], [1.2, 0.072]], { color: 0x7a6a50, mat: Mat.cloth }, { sides: 13 });
     limb(b, leg, [thigh, shin], [[1.08, 0.09, 0.094], [1.2, 0.082, 0.088], [1.6, 0.066, 0.076], [1.95, 0.052, 0.062]], leather, { sides: 13 });
     limb(b, leg, [thigh, shin], [[1.05, 0.098, 0.102], [1.14, 0.096, 0.1]], fur, { sides: 13 });
     foot(b, s, { color: 0x2c211a, mat: Mat.wood }, leather, true);

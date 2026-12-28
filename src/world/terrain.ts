@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../core/math';
 import { Mat } from '../materials/table';
 import type { DrawList } from '../render/drawlist';
-import { G, GLSL_GLOBALS } from '../render/globals';
+import { G, GLSL_GLOBALS, GLSL_GRAIN } from '../render/globals';
 import { GLSL_HEAD } from '../render/gl';
 import { SHADOW_FRAG } from '../materials/surface';
 
@@ -86,15 +86,6 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }`;
 
-/** World-fixed grain whose size follows distance, so it always covers about two cells. */
-export const GLSL_GRAIN = /* glsl */ `
-float grain(vec2 p) {
-  float px = max(length(dFdx(p)), length(dFdy(p)));
-  float l = log2(max(px * 5.0, 1e-4));
-  float a = exp2(floor(l)), f = fract(l);
-  float n0 = texture(uNoise, p / (a * 28.0)).b, n1 = texture(uNoise, p / (a * 56.0)).b;
-  return mix(n0, n1, f);
-}`;
 
 const FRAG = /* glsl */ `${GLSL_HEAD}${GLSL_GLOBALS}${GLSL_TERRAIN}${GLSL_GRAIN}
 in vec3 vWorld;
@@ -112,7 +103,7 @@ void main() {
   vec4 s = splatAt(xz);
   float inside = step(max(abs(xz.x), abs(xz.y)), ${(NEAR_SIZE / 2 - 1).toFixed(1)});
   float broad = texture(uNoise, xz / 47.0).g, wide = texture(uNoise, xz / 230.0).r;
-  float g = grain(xz);
+  float g = marks(xz);
   float grassy = mix(0.85, max(s.r, s.a), inside);
   vec3 c = mix(uEarth, uGrass, grassy);
   c = mix(c, uPath, s.g * inside);
@@ -135,7 +126,7 @@ void main() {
   float snow = uSnow * smoothstep(0.62, 0.8, n.y) * smoothstep(0.25, 0.45, broad + uSnow * 0.35);
   if (snow > 0.5) mat = ${Mat.snow};
   c = mix(c, vec3(0.78, 0.82, 0.9), snow);
-  c *= 0.55 + 0.9 * g;
+  c *= g;
   o0 = vec4(sqrt(clamp(c, 0.0, 1.0)), 0.0);
   o1 = vec4(octEncode(n), float(mat), 0.0);
   o2 = vec4(gloss, mat == ${Mat.grass} ? 0.25 : 0.0, cavity, 1.0);

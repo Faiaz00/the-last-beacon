@@ -3,10 +3,10 @@ import { clamp, lerp, nearestOnSegment, smooth } from '../core/math';
 import type { Rng } from '../core/rng';
 import { Mat } from '../materials/table';
 import type { DrawList } from '../render/drawlist';
-import { G, GLSL_GLOBALS } from '../render/globals';
+import { G, GLSL_GLOBALS, GLSL_GRAIN } from '../render/globals';
 import { GLSL_HEAD } from '../render/gl';
 import { code, freeLetterMaterials, stripGeometry } from './letters';
-import { GLSL_GRAIN, GLSL_TERRAIN, type Terrain } from './terrain';
+import { GLSL_TERRAIN, type Terrain } from './terrain';
 
 export interface RiverPoint {
   x: number;
@@ -40,6 +40,8 @@ export interface WaterDef {
 }
 
 const RES = 192;
+/** Surface heights baked for fast lookups. */
+const LEVEL_RES = 512;
 
 /** Nearest place on a river: distance, surface height, half width and direction. */
 export function riverAt(points: RiverPoint[], x: number, z: number): { d: number; y: number; w: number; side: number; dx: number; dz: number } {
@@ -184,9 +186,11 @@ export class Water {
   private aPos!: THREE.InstancedBufferAttribute;
   private aInfo!: THREE.InstancedBufferAttribute;
   private ringNext = 0;
+  private readonly levels = new Float32Array(LEVEL_RES * LEVEL_RES);
 
   constructor(readonly def: WaterDef, private readonly terrain: Terrain, private readonly rng: Rng, big: THREE.Texture, list: DrawList) {
     this.solve();
+    if (def.river) this.bakeLevels(def.river);
     const tex = new THREE.DataTexture(new Float32Array(this.flow), RES, RES, THREE.RGBAFormat, THREE.FloatType);
     tex.minFilter = tex.magFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
@@ -207,11 +211,21 @@ export class Water {
   }
 
   levelAt(x: number, z: number): number {
-    if (this.def.river) {
-      const r = riverAt(this.def.river, x, z);
-      return r.d < r.w + 1.5 ? r.y : -Infinity;
+    if (!this.def.river) return this.def.level ?? -Infinity;
+    const a = this.area;
+    const i = Math.floor(((x - a.x) / a.z) * LEVEL_RES);
+    const j = Math.floor(((z - a.y) / a.w) * LEVEL_RES);
+    return i < 0 || j < 0 || i >= LEVEL_RES || j >= LEVEL_RES ? -Infinity : this.levels[j * LEVEL_RES + i]!;
+  }
+
+  private bakeLevels(river: RiverPoint[]): void {
+    const a = this.area;
+    for (let j = 0; j < LEVEL_RES; j++) {
+      for (let i = 0; i < LEVEL_RES; i++) {
+        const r = riverAt(river, a.x + ((i + 0.5) / LEVEL_RES) * a.z, a.y + ((j + 0.5) / LEVEL_RES) * a.w);
+        this.levels[j * LEVEL_RES + i] = r.d < r.w + 1.5 ? r.y : -Infinity;
+      }
     }
-    return this.def.level ?? -Infinity;
   }
 
   flowAt(x: number, z: number): { x: number; z: number; foam: number } {
@@ -430,7 +444,7 @@ export class Water {
       const f = this.flowAt(s.x, s.z);
       s.x += f.x * dt;
       s.z += f.z * dt;
-      const gap = s.foam ? 0.2 : 0.105;
+      const gap = s.foam ? 0.2 : 0.15;
       if (Math.hypot(s.x - s.trail[0]!, s.z - s.trail[1]!) >= gap) {
         s.trail.copyWithin(2, 0, TRAIL * 2);
         s.trail[0] = s.x;

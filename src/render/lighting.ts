@@ -119,7 +119,7 @@ float lampShadow(int lamp, vec3 wp, vec3 n) {
     vec2 t = clamp(uv + DISC[i] * 0.006, 0.003, 0.997);
     lit += step(ref, textureLod(uLampMap, (t + vec2(face, lamp)) / vec2(6.0, ${SHADOW_LAMPS}.0), 0.0).r);
   }
-  return lit / 6.0;
+  return mix(lit / 6.0, 1.0, smoothstep(26.0, 46.0, length(v)));
 }
 
 /* Six clear levels, so round forms show planes instead of a blurry gradient. */
@@ -193,7 +193,10 @@ void main() {
   if (actor) {
     float edge = pow(1.0 - max(dot(-view, n), 0.0), 2.5);
     float side = smoothstep(-0.25, 0.55, dot(n, rimDir));
-    c += rimLight * edge * side * (0.10 + 0.5 * albedo) * 1.5;
+    c += rimLight * edge * side * (0.14 + 0.6 * albedo) * 2.0;
+    /* A little extra sky light so people never sink into the dark. */
+    c += albedo * sky * (0.55 + 0.45 * n.y);
+    if (mat == ${Mat.steel}) c += albedo * rimLight * 0.3;
   }
   c += albedo * emissive;
   o = vec4(max(c, 0.0), emissive);
@@ -272,7 +275,7 @@ void main() {
     haze = fog.a;
     lit.rgb = mix(lit.rgb, fog.rgb, fog.a * (1.0 - min(lit.a * 0.2, 0.7)));
   }
-  lit.rgb += texture(uShafts, vUv).rgb;
+  lit.rgb += lampGlow(normalize(worldFromDepth(uv, 0.9) - uCamPos), z) + texture(uShafts, vUv).rgb;
   oColor = vec4(lit.rgb, z);
   oInfo = vec4(float(mat) / 255.0, id.w * (dmin < 1.0 ? 1.0 : 0.0) / 255.0, clamp(lit.a / 8.0, 0.0, 1.0), haze);
 }`;

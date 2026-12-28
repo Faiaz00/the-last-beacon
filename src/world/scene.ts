@@ -35,6 +35,8 @@ export interface SceneDef {
   props?: (b: MeshBuilder, height: (x: number, z: number) => number, rng: Rng) => void;
   /** Burning props: emissive meshes inside flames. */
   fires?: (height: (x: number, z: number) => number) => (FireDef & { light: { power: number; reach: number; falloff: number; color: [number, number, number]; lift: number } })[];
+  /** Seconds after arriving when the fires catch. */
+  igniteAt?: number;
   birds?: { x: number; y: number; z: number; count: number }[];
   fireflies?: { x: number; z: number; radius: number; count: number }[];
   weather?: WeatherKind;
@@ -59,12 +61,16 @@ export class World {
   private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number] }[];
   private readonly lampColor = new THREE.Color();
   private stepRing = 0;
+  private fireLevel: number;
+  burning: boolean;
 
   constructor(readonly def: SceneDef, private readonly pipe: Pipeline, noise: Uint8Array) {
     const rng = new Rng(def.seed);
     const { list } = this;
     const big = pipe.glyphs.big;
     this.sun = { ...def.sun };
+    this.burning = def.igniteAt === undefined;
+    this.fireLevel = this.burning ? 1 : 0;
     this.wind = new Wind(noise, def.wind.angle, def.wind.strength);
     this.sky = new Sky(def.mood, def.sun.height, def.clouds.cover, def.clouds.shadow, def.fog);
     this.terrain = new Terrain(def.terrain, list);
@@ -99,12 +105,16 @@ export class World {
     L.exposure.value = def.look?.exposure ?? 1.15;
     L.shafts.value = def.look?.shafts ?? 0;
     L.saturation.value = def.look?.saturation ?? 1.12;
-    L.ink.value = def.look?.ink ?? 2.0;
-    L.paper.value = def.look?.paper ?? 0.24;
+    L.ink.value = def.look?.ink ?? 1.9;
+    L.paper.value = def.look?.paper ?? 0.36;
     L.bloom.value = def.look?.bloom ?? 1;
     L.shadowTint.value.set(...(def.look?.shadowTint ?? [0.94, 0.98, 1.08]));
     L.lightTint.value.set(...(def.look?.lightTint ?? [1.03, 1.0, 0.95]));
     this.step(0);
+  }
+
+  get hasFire(): boolean {
+    return this.fires.length > 0;
   }
 
   get player(): Actor {
@@ -112,7 +122,11 @@ export class World {
   }
 
   step(dt: number): void {
+    const before = this.time;
     this.time += dt;
+    const { igniteAt } = this.def;
+    if (igniteAt !== undefined && before < igniteAt && this.time >= igniteAt) this.burning = true;
+    this.fireLevel += ((this.burning ? 1 : 0) - this.fireLevel) * Math.min(1, dt * 1.5);
     this.wind.step(dt);
     this.sky.step(dt, this.wind.dirX, this.wind.dirZ);
     for (const a of this.actors) a.step(dt, this.time);
@@ -133,7 +147,7 @@ export class World {
   publish(camera: THREE.PerspectiveCamera): void {
     G.uTime.value = this.time;
     this.wind.publish();
-    this.sky.apply(this.sun.height, this.sun.azimuth);
+    this.sky.apply(this.sun.height, this.sun.azimuth, this.weather.storm);
     this.terrain.follow(camera.position.x, camera.position.z);
     this.grass.follow(camera);
     this.water?.follow(this.player.position.x, this.player.position.z);
@@ -145,15 +159,12 @@ export class World {
     this.fires.forEach(({ def, fire }, i) => {
       const { light } = def;
       const flicker = 0.86 + 0.08 * Math.sin(t * 11.3 + i * 3) + 0.06 * Math.sin(t * 17.9 + i) + 0.05 * Math.sin(t * 5.1 + i * 5);
-      const w = fire.power.value.w;
+      const w = this.fireLevel < 0.01 ? 0 : this.fireLevel;
+      fire.power.value.x = def.height * (0.25 + 0.75 * w);
+      fire.power.value.w = w;
       const sway = Math.sin(t * 8.3 + i) * def.radius * 0.18;
       setLamp(i, def.x + sway, def.y + def.height * light.lift, def.z + Math.cos(t * 7.1 + i) * def.radius * 0.18, light.reach, this.lampColor.setRGB(...light.color), light.power * flicker * w, light.falloff);
     });
-  }
-
-  /** Fires follow this from 0 (out) to 1 (burning). */
-  setFire(power: number): void {
-    for (const f of this.fires) f.fire.power.value.w = power;
   }
 
   dispose(): void {

@@ -14,6 +14,9 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 | 5 | The draw call and triangle limits do not say whether shadows count | They cover the main view. Shadow maps get their own equal budget | approved |
 
 | 16 | The spec draws all surfaces on one fixed screen grid. The user's visual reference ([REFERENCE.md](REFERENCE.md)) fixes the letters to the figure's body, which reads as more solid and does not crawl | Use three kinds of letters. **Surface letters**, fixed to the mesh and drawn at screen resolution, for people, weapons and key props. **Free letters** for grass, needles and leaves. **Grid letters**, as in SPEC 4.2, for terrain, rock, buildings, water, sky and anything too far away for its letters to be readable. Toma then loses whole letters from his body, which replaces the method in decision 2. Prove it beside the grid-only version at the start of M1 and keep the better one | approved |
+| 17 | Flat areas such as sky, sand and distant hills pick the same character in every cell and turn into an even dot pattern | Every surface carries broad and fine marks fixed to the world, sized by distance. The sky has brush strokes that travel with the clouds | done in M1 |
+| 18 | A true mirror hides shadows, so fighters would cast none on water | Shadows darken the reflection by half | done in M1 |
+| 19 | The hill's own shadow would keep the beacon's light out of the valley | Lamp shadows fade out between 26 and 46 m from the fire | done in M1 |
 
 ## Combat and controls
 

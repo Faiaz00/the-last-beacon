@@ -131,6 +131,22 @@ float sunShadowFast(vec3 wp) {
   return c < 0 ? 1.0 : shadowTap(c, q.xy, q.z - 0.0008);
 }
 
+/* One tap of a lamp's shadow cube, for letters lit in the vertex shader. */
+float lampShadowFast(int lamp, vec3 wp) {
+  if (lamp >= ${SHADOW_LAMPS}) return 1.0;
+  vec3 v = wp - uLampPos[lamp].xyz, a = abs(v);
+  int axis = a.x > a.y && a.x > a.z ? 0 : (a.y > a.z ? 1 : 2);
+  float s = v[axis] > 0.0 ? 1.0 : -1.0;
+  vec3 f = vec3(0.0); f[axis] = s;
+  vec3 up = axis == 1 ? vec3(0, 0, 1) : vec3(0, 1, 0);
+  float z = a[axis], far = uLampPos[lamp].w;
+  vec2 uv = clamp(vec2(dot(v, cross(f, up)), dot(v, up)) / z * 0.5 + 0.5, 0.003, 0.997);
+  float ref = (far / (far - ${LAMP_NEAR})) * (1.0 - ${LAMP_NEAR} / (z * 0.97 - 0.05));
+  float lit = step(ref, textureLod(uLampMap, (uv + vec2(axis * 2 + (s > 0.0 ? 0 : 1), lamp)) / vec2(6.0, float(${SHADOW_LAMPS})), 0.0).r);
+  /* A great fire also lights the haze around it, so far slopes are never fully cut off. */
+  return mix(lit, 1.0, smoothstep(26.0, 46.0, length(v)));
+}
+
 vec3 skyGradient(vec3 d) {
   float h = max(d.y, 0.0);
   vec3 c = mix(uSkyLow, uSkyTop, 1.0 - exp(-h * uSkyParams.w));
@@ -153,13 +169,39 @@ vec3 skyColor(vec3 d, bool detail) {
     if (detail) {
       float disc = smoothstep(uSkyParams.x, uSkyParams.x + 0.0006, dot(d, uSunDir));
       c += uSunGlow * uSkyParams.y * disc;
-      vec2 cell = floor(vec2(atan(d.z, d.x) * 70.0, d.y * 80.0));
-      float star = step(0.985, hash21(cell)) * uSkyParams.z * smoothstep(0.05, 0.4, d.y);
-      c += star * (0.6 + 0.4 * sin(uTime * (1.0 + hash21(cell + 7.0) * 2.0) + cell.x));
+      /* Stars are single points that twinkle and never fill more than one character. */
+      vec2 sp = vec2(atan(d.z, d.x) * 34.0, d.y * 36.0), cell = floor(sp);
+      vec2 at = 0.2 + 0.6 * hash22(cell);
+      float star = step(0.80, hash21(cell)) * smoothstep(0.075, 0.03, length(sp - cell - at));
+      c += star * uSkyParams.z * smoothstep(0.03, 0.3, d.y) * (0.5 + 1.2 * hash21(cell + 3.0)) * (0.7 + 0.3 * sin(uTime * (1.0 + hash21(cell + 7.0) * 2.0) + cell.x));
     }
     c = mix(c, cloud, dens * fade * 0.92);
+    if (detail) {
+      /* Long brush strokes that travel with the clouds, so the sky is never an even tone. */
+      vec2 flow = normalize(uWind.xy + 1e-4);
+      vec2 b = vec2(dot(p, flow), dot(p, vec2(-flow.y, flow.x))) + vec2(uCloud.x * flow.x + uCloud.y * flow.y, 0.0) * 0.011;
+      float far = log2(1.0 / (d.y + 0.14));
+      float k = exp2(floor(far)), f = fract(far);
+      vec2 lo = b / k, hi = b / (k * 2.0);
+      float s0 = textureLod(uNoise, lo * vec2(0.16, 0.7), 0.0).g, s1 = textureLod(uNoise, hi * vec2(0.16, 0.7), 0.0).g;
+      float stroke = mix(s0, s1, f) * 0.62 + 0.38 * textureLod(uNoise, vec2(atan(d.z, d.x) * 0.55 + uCloud.x * 0.0007, d.y * 2.6), 0.0).g;
+      float fine = mix(textureLod(uNoise, lo * vec2(0.8, 2.6), 0.0).b, textureLod(uNoise, hi * vec2(0.8, 2.6), 0.0).b, f);
+      c *= (0.5 + 1.0 * smoothstep(0.3, 0.72, stroke)) * (0.4 + 1.2 * smoothstep(0.3, 0.7, fine));
+    }
   }
   return c;
+}
+
+/* Warm air around a fire, seen along a view ray that ends at reach. */
+vec3 lampGlow(vec3 dir, float reach) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < uLampCount; i++) {
+    vec3 l = uLampPos[i].xyz - uCamPos;
+    float size = uLampPos[i].w * 0.03;
+    vec3 near = l - dir * clamp(dot(l, dir), 0.0, reach);
+    sum += uLampColor[i].rgb * exp(-length(near) / size);
+  }
+  return sum * 0.022;
 }
 
 /* rgb: haze colour, a: amount. */
@@ -188,3 +230,15 @@ float deviceDepth(float z) {
   return ((f + n) / (f - n) - 2.0 * f * n / ((f - n) * z)) * 0.5 + 0.5;
 }
 `;
+
+/** World-fixed grain whose size follows distance, so its marks always span a few cells. */
+export const GLSL_GRAIN = /* glsl */ `
+float grain(vec2 p, float size) {
+  float px = max(length(dFdx(p)), length(dFdy(p)));
+  float l = log2(max(px * 5.0, 1e-4));
+  float a = exp2(floor(l)), f = fract(l);
+  float n0 = texture(uNoise, p / (a * size)).b, n1 = texture(uNoise, p / (a * size * 2.0)).b;
+  return smoothstep(0.3, 0.7, mix(n0, n1, f));
+}
+/* Broad marks of a few cells times fine ones inside each cell, so flat ground never repeats one character. */
+float marks(vec2 p) { return (0.45 + 1.1 * grain(p, 76.0)) * (0.35 + 1.3 * grain(p + 3.7, 34.0)); }`;

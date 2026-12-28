@@ -148,7 +148,7 @@ void letter() {
     float f = clamp(1.0 - d2 / (reach * reach), 0.0, 1.0);
     light += uLampColor[i].rgb * f * f / (1.0 + d2 * uLampColor[i].w) * 0.6;
   }
-  vInk = vec4(light * 0.9, smoothstep(1.0, 2.5, d) * smoothstep(14.0, 8.0, d) * 0.62);
+  vInk = vec4(light * 1.7, smoothstep(1.0, 2.5, d) * smoothstep(14.0, 8.0, d) * 0.62);
 }`;
 
 const SNOW = /* glsl */ `${HEAD}
@@ -213,6 +213,11 @@ export class Weather {
       this.rain.value.x = kind === 'rain' ? 1 : 0;
       this.snow.value.x = kind === 'snow' ? 1 : 0;
     }
+  }
+
+  /** How much of the sky the weather covers. */
+  get storm(): number {
+    return Math.max(this.rain.value.x, this.snow.value.x);
   }
 
   get wet(): number {

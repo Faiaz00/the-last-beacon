@@ -88,8 +88,8 @@ tests/  tools/  docs/
 | Free glyphs | Screen | Embers, leaves, rain and sparks, tested against scene depth |
 | Post | Screen | Bloom, shafts, grade, vignette, grain |
 
-- Three.js handles the scene graph, skinning, instancing and culling. Lighting and shadows use our own shared shader, because stepped light, cool shadows, rim and multiple outputs do not fit its built-in materials.
-- The lookup texture has **18 layers**: one per material (16), one for outlines, one with all 95 characters. It is generated on the GPU at startup, so load time stays short.
+- Three.js handles the scene graph, instancing and culling. Skinning uses our own bone matrices, because each pass needs them in its own shader. Lighting and shadows use our own shared shader, because stepped light, cool shadows, rim and multiple outputs do not fit its built-in materials.
+- The lookup texture has **20 layers**: one per material (17 with sky and fire), one for outlines, one with all 95 characters, one for far haze. It is generated on the GPU at startup, so load time stays short.
 - The character grid can be read back as text. Tests compare real cells instead of guessing from pixels.
 
 ## 4. Content map

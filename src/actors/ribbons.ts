@@ -94,12 +94,12 @@ export class Ribbons {
         const o = r.old[i]!;
         this.tmp.copy(p).sub(o).multiplyScalar(0.965);
         o.copy(p);
-        const flap = Math.sin(time * (7 + 4 * gust) - i * 0.95 + ri * 1.9);
-        const push = r.def.light * (2.5 + 15 * gust);
+        const flap = Math.sin(time * (6.5 + ri * 0.7) - i * 0.95 + ri * 1.9) + 0.5 * Math.sin(time * 3.1 - i * 0.5 + ri * 2.7);
+        const push = r.def.light * (2.5 + 11 * gust);
         p.add(this.tmp);
-        p.x += (this.wind.dirX * push - this.wind.dirZ * flap * r.def.light * (2 + 7 * gust)) * dt * dt;
-        p.z += (this.wind.dirZ * push + this.wind.dirX * flap * r.def.light * (2 + 7 * gust)) * dt * dt;
-        p.y += (-9.8 + flap * r.def.light * 3.5 * gust + r.def.light * 5 * gust) * dt * dt;
+        p.x += (this.wind.dirX * push - this.wind.dirZ * flap * r.def.light * (9 + 22 * gust)) * dt * dt;
+        p.z += (this.wind.dirZ * push + this.wind.dirX * flap * r.def.light * (9 + 22 * gust)) * dt * dt;
+        p.y += (-9.8 + flap * r.def.light * 13 * gust + r.def.light * 5 * gust) * dt * dt;
       }
       for (let it = 0; it < 6; it++) {
         for (let i = 1; i < r.p.length; i++) {

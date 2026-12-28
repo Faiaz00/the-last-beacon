@@ -99,7 +99,7 @@ void letter() {
     vec3 l = uLampPos[i].xyz - p;
     float d2 = dot(l, l), reach = uLampPos[i].w;
     float f = clamp(1.0 - d2 / (reach * reach), 0.0, 1.0);
-    light += uLampColor[i].rgb * f * f / (1.0 + d2 * uLampColor[i].w) * (0.35 + 0.65 * max(dot(n, normalize(l)), 0.0));
+    light += uLampColor[i].rgb * f * f / (1.0 + d2 * uLampColor[i].w) * (0.35 + 0.65 * max(dot(n, normalize(l)), 0.0)) * lampShadowFast(i, p + normalize(l) * 0.6);
   }
   vec4 fog = fogAt(p);
   vec3 c = aTint.rgb * (0.65 + 0.7 * fract(r * 5.1)) * light * 1.7;
@@ -149,7 +149,7 @@ function growTree(kind: TreeKind, rng: Rng, simple: boolean): Shape {
   const top = trunkAt(1);
   clumps.push({ c: top, r: new THREE.Vector3(1, kind.pads ? 0.35 : 0.8, 1).multiplyScalar(kind.spread * 0.45), sway: 1 });
   // Dark inner masses give the crown weight behind the loose leaves.
-  const inner = new THREE.Color().setHex(kind.leaves[0]!, THREE.SRGBColorSpace).multiplyScalar(simple ? 0.7 : 0.32).getHex(THREE.SRGBColorSpace);
+  const inner = new THREE.Color().setHex(kind.leaves[0]!, THREE.SRGBColorSpace).multiplyScalar(simple ? 0.8 : 0.62).getHex(THREE.SRGBColorSpace);
   for (const c of clumps) {
     b.blob(c.c, c.r.clone().multiplyScalar(simple ? 1 : 0.74), { color: inner, mat: Mat.leaves, through: 0.5 }, simple ? 4 : 5, (n) => 1 + 0.16 * Math.sin(n.x * 5 + c.c.x) * Math.cos(n.z * 6 + c.c.z), false, c.sway);
   }

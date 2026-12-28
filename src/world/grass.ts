@@ -91,7 +91,7 @@ void letter() {
     vec3 l = uLampPos[i].xyz - mid;
     float d2 = dot(l, l), reach = uLampPos[i].w;
     float f = clamp(1.0 - d2 / (reach * reach), 0.0, 1.0);
-    light += uLampColor[i].rgb * f * f / (1.0 + d2 * uLampColor[i].w) * (0.3 + 0.7 * t);
+    light += uLampColor[i].rgb * f * f / (1.0 + d2 * uLampColor[i].w) * (0.3 + 0.7 * t) * 0.32 * lampShadowFast(i, mid);
   }
   vec4 fog = fogAt(mid);
   c = mix(c * light * 1.55, fog.rgb, fog.a);

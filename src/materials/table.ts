@@ -42,7 +42,7 @@ export const FAMILIES: readonly string[] = [
   /* rock     */ '%#0Q8o:.',
   /* bark     */ '=)(]|:;',
   /* leaves   */ '&8@%*:,',
-  /* grass    */ "/\\,'|;.",
+  /* grass    */ "/\\,'v;^`",
   /* ground   */ '.,-_~:',
   /* water    */ '~-_=.',
   /* snow     */ '.\'*":',
