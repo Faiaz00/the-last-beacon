@@ -1,0 +1,161 @@
+import * as THREE from 'three';
+import { Mat, type MatId } from '../materials/table';
+import type { Wind } from '../world/wind';
+import type { Skeleton } from './skeleton';
+
+export interface RibbonDef {
+  bone: number;
+  /** Anchor in the rest space of the body. */
+  at: THREE.Vector3;
+  /** Direction the ribbon leaves in, rest space. */
+  out: THREE.Vector3;
+  length: number;
+  width: number;
+  /** Width at the end as a share of the start. */
+  taper?: number;
+  segments: number;
+  color: number;
+  mat?: MatId;
+  /** How strongly the wind takes it. */
+  light: number;
+}
+
+interface Ribbon {
+  def: RibbonDef;
+  p: THREE.Vector3[];
+  old: THREE.Vector3[];
+  first: number;
+}
+
+/** Headband tails, cords, hair and sash ends: simple ropes driven by wind and motion. */
+export class Ribbons {
+  readonly geometry = new THREE.BufferGeometry();
+  private readonly ropes: Ribbon[] = [];
+  private readonly pos: Float32Array;
+  private readonly nor: Float32Array;
+  private readonly anchor = new THREE.Vector3();
+  private readonly dir = new THREE.Vector3();
+  private readonly tmp = new THREE.Vector3();
+  private settled = false;
+
+  constructor(defs: RibbonDef[], private readonly skeleton: Skeleton, private readonly wind: Wind) {
+    let verts = 0;
+    const uv: number[] = [];
+    const col: number[] = [];
+    const surf: number[] = [];
+    const idx: number[] = [];
+    const c = new THREE.Color();
+    for (const def of defs) {
+      const n = def.segments + 1;
+      c.setHex(def.color, THREE.SRGBColorSpace);
+      for (let i = 0; i < n; i++) {
+        const w = def.width * (1 + ((def.taper ?? 1) - 1) * (i / def.segments));
+        for (const s of [-0.5, 0.5]) {
+          uv.push(s * w, -(i / def.segments) * def.length);
+          col.push(c.r, c.g, c.b, 0);
+          surf.push(def.mat ?? Mat.cloth, 0, 0.35, 0);
+        }
+        if (i > 0) {
+          const a = verts + i * 2;
+          idx.push(a - 2, a, a - 1, a - 1, a, a + 1);
+        }
+      }
+      this.ropes.push({ def, p: Array.from({ length: n }, () => new THREE.Vector3()), old: Array.from({ length: n }, () => new THREE.Vector3()), first: verts });
+      verts += n * 2;
+    }
+    this.pos = new Float32Array(verts * 3);
+    this.nor = new Float32Array(verts * 3);
+    const g = this.geometry;
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.nor, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 4));
+    g.setAttribute('aSurf', new THREE.Float32BufferAttribute(surf, 4));
+    g.setIndex(idx);
+  }
+
+  step(dt: number, time: number, body: { x: number; z: number; ground: number }): void {
+    this.ropes.forEach((r, ri) => {
+      const m = this.skeleton.matrices[r.def.bone]!;
+      this.anchor.copy(r.def.at).applyMatrix4(m);
+      this.dir.copy(r.def.out).transformDirection(m);
+      const link = r.def.length / r.def.segments;
+      if (!this.settled) {
+        r.p.forEach((p, i) => {
+          p.copy(this.anchor).addScaledVector(this.dir, i * link);
+          r.old[i]!.copy(p);
+        });
+      }
+      r.p[0]!.copy(this.anchor);
+      r.p[1]!.copy(this.anchor).addScaledVector(this.dir, link);
+      const gust = this.wind.gustAt(this.anchor.x, this.anchor.z);
+      for (let i = 2; i < r.p.length; i++) {
+        const p = r.p[i]!;
+        const o = r.old[i]!;
+        this.tmp.copy(p).sub(o).multiplyScalar(0.965);
+        o.copy(p);
+        const flap = Math.sin(time * (7 + 4 * gust) - i * 0.95 + ri * 1.9);
+        const push = r.def.light * (2.5 + 15 * gust);
+        p.add(this.tmp);
+        p.x += (this.wind.dirX * push - this.wind.dirZ * flap * r.def.light * (2 + 7 * gust)) * dt * dt;
+        p.z += (this.wind.dirZ * push + this.wind.dirX * flap * r.def.light * (2 + 7 * gust)) * dt * dt;
+        p.y += (-9.8 + flap * r.def.light * 3.5 * gust + r.def.light * 5 * gust) * dt * dt;
+      }
+      for (let it = 0; it < 6; it++) {
+        for (let i = 1; i < r.p.length; i++) {
+          const a = r.p[i - 1]!;
+          const b = r.p[i]!;
+          this.tmp.copy(b).sub(a);
+          const l = this.tmp.length() || 1e-6;
+          const k = (l - link) / l;
+          if (i <= 2) b.addScaledVector(this.tmp, -k);
+          else {
+            a.addScaledVector(this.tmp, k * 0.5);
+            b.addScaledVector(this.tmp, -k * 0.5);
+          }
+        }
+        // Stay outside the body and above the ground.
+        for (let i = 2; i < r.p.length; i++) {
+          const p = r.p[i]!;
+          const dx = p.x - body.x;
+          const dz = p.z - body.z;
+          const d = Math.hypot(dx, dz) || 1e-4;
+          const keep = p.y - body.ground > 1.5 ? 0.11 : 0.19;
+          if (d < keep) {
+            p.x = body.x + (dx / d) * keep;
+            p.z = body.z + (dz / d) * keep;
+          }
+          p.y = Math.max(p.y, body.ground + 0.02);
+        }
+      }
+    });
+    this.settled = true;
+  }
+
+  publish(): void {
+    const side = new THREE.Vector3();
+    const t = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    for (const r of this.ropes) {
+      const m = this.skeleton.matrices[r.def.bone]!;
+      for (let i = 0; i < r.p.length; i++) {
+        t.copy(r.p[Math.min(i + 1, r.p.length - 1)]!).sub(r.p[Math.max(i - 1, 0)]!).normalize();
+        side.set(0, 1, 0).cross(t);
+        if (side.lengthSq() < 0.02) side.set(1, 0, 0).transformDirection(m);
+        // Twists a little along its length, like real cloth.
+        side.normalize();
+        n.copy(t).cross(side).normalize();
+        const roll = Math.min(1, i * 0.25) * 1.1;
+        side.multiplyScalar(Math.cos(roll)).addScaledVector(n, Math.sin(roll)).normalize();
+        n.copy(t).cross(side).normalize();
+        const w = r.def.width * (1 + ((r.def.taper ?? 1) - 1) * (i / r.def.segments)) * 0.5;
+        const o = (r.first + i * 2) * 3;
+        const p = r.p[i]!;
+        this.pos.set([p.x - side.x * w, p.y - side.y * w, p.z - side.z * w, p.x + side.x * w, p.y + side.y * w, p.z + side.z * w], o);
+        this.nor.set([n.x, n.y, n.z, n.x, n.y, n.z], o);
+      }
+    }
+    this.geometry.attributes.position!.needsUpdate = true;
+    this.geometry.attributes.normal!.needsUpdate = true;
+  }
+}

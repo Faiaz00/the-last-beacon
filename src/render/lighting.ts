@@ -205,7 +205,6 @@ in vec2 vUv;
 layout(location = 0) out vec4 oColor;
 layout(location = 1) out vec4 oInfo;
 uniform sampler2D uDepth, uG0, uG1, uG2, uLit, uShafts;
-uniform float uWaterClear;
 
 vec3 waterColor(vec3 base, vec3 wp, vec3 n, float shallow) {
   vec3 view = normalize(wp - uCamPos);
@@ -264,8 +263,10 @@ void main() {
     z = linearDepth(dmin);
     if (mat == ${Mat.water}) {
       vec4 g2 = texelFetch(uG2, nearest, 0);
-      lit.rgb = waterColor(lit.rgb, wp, octDecode(id.xy), g2.g);
-      lit.rgb += g2.b * (uSunColor * 0.55 + uAmbient);
+      /* Shadows must read on water too, although a true mirror would hide them. */
+      float shade = sunShadowFast(wp);
+      lit.rgb = waterColor(lit.rgb, wp, octDecode(id.xy), g2.g) * mix(0.5, 1.0, shade);
+      lit.rgb += g2.b * (uSunColor * 0.5 * shade + uAmbient * 0.9);
     }
     vec4 fog = fogAt(wp);
     haze = fog.a;

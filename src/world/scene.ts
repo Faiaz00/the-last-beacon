@@ -1,0 +1,162 @@
+import * as THREE from 'three';
+import { Actor } from '../actors/actor';
+import { buildSwordsman, buildToma } from '../actors/bodies';
+import { MeshBuilder } from '../actors/builder';
+import type { PoseName } from '../actors/poses';
+import type { MoodName } from '../content/palettes';
+import { Rng } from '../core/rng';
+import { surfaceMaterials } from '../materials/surface';
+import { DrawList } from '../render/drawlist';
+import { G } from '../render/globals';
+import type { Pipeline } from '../render/pipeline';
+import { DriftingLeaves } from './drift';
+import { Grass, type GrassLayer } from './grass';
+import { addBirds, addFireflies, Fire, setLamp, Weather, type FireDef, type WeatherKind } from './particles';
+import { Sky } from './sky';
+import { Terrain, type TerrainDef } from './terrain';
+import { Trees, type TreeKind, type TreeSpot } from './trees';
+import { Water, type WaterDef } from './water';
+import { Wind } from './wind';
+
+export interface SceneDef {
+  title: string;
+  seed: number;
+  mood: MoodName;
+  sun: { height: number; azimuth: number };
+  clouds: { cover: number; shadow: number };
+  /** Haze density, mist density, mist base height, mist falloff. */
+  fog: [number, number, number, number];
+  wind: { angle: number; strength: number };
+  terrain: TerrainDef;
+  grass: GrassLayer[];
+  water?: WaterDef;
+  trees?: { kinds: Record<string, TreeKind>; spots: (height: (x: number, z: number) => number, rng: Rng) => TreeSpot[] };
+  leaves?: { count: number; size: number };
+  props?: (b: MeshBuilder, height: (x: number, z: number) => number, rng: Rng) => void;
+  /** Burning props: emissive meshes inside flames. */
+  fires?: (height: (x: number, z: number) => number) => (FireDef & { light: { power: number; reach: number; falloff: number; color: [number, number, number]; lift: number } })[];
+  birds?: { x: number; y: number; z: number; count: number }[];
+  fireflies?: { x: number; z: number; radius: number; count: number }[];
+  weather?: WeatherKind;
+  actors: { who: 'toma' | 'swordsman'; x: number; z: number; heading: number; pose: PoseName }[];
+  camera: { yaw: number; pitch: number; distance: number; fov: number; side: number; up: number };
+  look?: Partial<{ exposure: number; shafts: number; saturation: number; ink: number; paper: number; shadowTint: [number, number, number]; lightTint: [number, number, number]; bloom: number }>;
+}
+
+/** Everything alive in one place. Steps at 60 Hz and publishes to the renderer. */
+export class World {
+  readonly list = new DrawList();
+  readonly wind: Wind;
+  readonly sky: Sky;
+  readonly terrain: Terrain;
+  readonly water: Water | null;
+  readonly weather: Weather;
+  readonly actors: Actor[];
+  readonly sun: { height: number; azimuth: number };
+  time = 0;
+  private readonly grass: Grass;
+  private readonly leaves: DriftingLeaves | null;
+  private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number] }[];
+  private readonly lampColor = new THREE.Color();
+  private stepRing = 0;
+
+  constructor(readonly def: SceneDef, private readonly pipe: Pipeline, noise: Uint8Array) {
+    const rng = new Rng(def.seed);
+    const { list } = this;
+    const big = pipe.glyphs.big;
+    this.sun = { ...def.sun };
+    this.wind = new Wind(noise, def.wind.angle, def.wind.strength);
+    this.sky = new Sky(def.mood, def.sun.height, def.clouds.cover, def.clouds.shadow, def.fog);
+    this.terrain = new Terrain(def.terrain, list);
+    const height = (x: number, z: number): number => this.terrain.height(x, z);
+
+    if (def.props) {
+      const b = new MeshBuilder();
+      def.props(b, height, rng);
+      if (b.triangles) list.add({ mesh: new THREE.Mesh(b.build()), ...surfaceMaterials({ doubleSided: true }) });
+    }
+    this.water = def.water ? new Water(def.water, this.terrain, rng, big, list) : null;
+    this.grass = new Grass(def.grass, this.terrain, big, list);
+    const trees = def.trees ? new Trees(def.trees.kinds, def.trees.spots(height, rng), this.terrain, rng, big, list) : null;
+    this.leaves = def.leaves && trees ? new DriftingLeaves(def.leaves.count, def.leaves.size, trees.sources, this.terrain, this.water, this.wind, rng, big, list) : null;
+
+    this.actors = def.actors.map((a, i) => {
+      const actor = new Actor(i + 1, a.who === 'toma' ? buildToma() : buildSwordsman(), pipe, this.terrain, this.wind, list);
+      actor.position.set(a.x, 0, a.z);
+      actor.heading = a.heading;
+      actor.pose = a.pose;
+      return actor;
+    });
+    G.uActorCount.value = this.actors.length;
+    G.uLampCount.value = 0;
+    this.fires = (def.fires?.(height) ?? []).map((d) => ({ fire: new Fire(d, rng, big, list), def: d }));
+    for (const b of def.birds ?? []) addBirds(b.x, b.y, b.z, b.count, rng, big, list);
+    for (const f of def.fireflies ?? []) addFireflies(f.x, height(f.x, f.z) + 1, f.z, f.radius, f.count, rng, big, list);
+    this.weather = new Weather(rng, this.terrain, def.water?.level ?? -1e4, big, list);
+    if (def.weather) this.weather.set(def.weather, true);
+
+    const L = pipe.look;
+    L.exposure.value = def.look?.exposure ?? 1.15;
+    L.shafts.value = def.look?.shafts ?? 0;
+    L.saturation.value = def.look?.saturation ?? 1.12;
+    L.ink.value = def.look?.ink ?? 2.0;
+    L.paper.value = def.look?.paper ?? 0.24;
+    L.bloom.value = def.look?.bloom ?? 1;
+    L.shadowTint.value.set(...(def.look?.shadowTint ?? [0.94, 0.98, 1.08]));
+    L.lightTint.value.set(...(def.look?.lightTint ?? [1.03, 1.0, 0.95]));
+    this.step(0);
+  }
+
+  get player(): Actor {
+    return this.actors[0]!;
+  }
+
+  step(dt: number): void {
+    this.time += dt;
+    this.wind.step(dt);
+    this.sky.step(dt, this.wind.dirX, this.wind.dirZ);
+    for (const a of this.actors) a.step(dt, this.time);
+    this.water?.step(dt);
+    this.leaves?.step(dt, this.time);
+    this.weather.step(dt);
+    this.stepRing += dt;
+    if (this.water && this.stepRing > 1.1) {
+      // Standing in water always sends out rings.
+      this.stepRing = 0;
+      for (const a of this.actors) {
+        const p = a.position;
+        if (this.water.levelAt(p.x, p.z) > p.y + 0.03) this.water.splash(p.x, p.z, 0.8);
+      }
+    }
+  }
+
+  publish(camera: THREE.PerspectiveCamera): void {
+    G.uTime.value = this.time;
+    this.wind.publish();
+    this.sky.apply(this.sun.height, this.sun.azimuth);
+    this.terrain.follow(camera.position.x, camera.position.z);
+    this.grass.follow(camera);
+    this.water?.follow(this.player.position.x, this.player.position.z);
+    this.water?.publish();
+    this.leaves?.publish();
+    this.actors.forEach((a, i) => a.publish(i));
+    this.pipe.look.wet.value = this.weather.wet;
+    const t = this.time;
+    this.fires.forEach(({ def, fire }, i) => {
+      const { light } = def;
+      const flicker = 0.86 + 0.08 * Math.sin(t * 11.3 + i * 3) + 0.06 * Math.sin(t * 17.9 + i) + 0.05 * Math.sin(t * 5.1 + i * 5);
+      const w = fire.power.value.w;
+      const sway = Math.sin(t * 8.3 + i) * def.radius * 0.18;
+      setLamp(i, def.x + sway, def.y + def.height * light.lift, def.z + Math.cos(t * 7.1 + i) * def.radius * 0.18, light.reach, this.lampColor.setRGB(...light.color), light.power * flicker * w, light.falloff);
+    });
+  }
+
+  /** Fires follow this from 0 (out) to 1 (burning). */
+  setFire(power: number): void {
+    for (const f of this.fires) f.fire.power.value.w = power;
+  }
+
+  dispose(): void {
+    this.list.dispose();
+  }
+}

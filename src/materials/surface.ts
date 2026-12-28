@@ -34,6 +34,16 @@ void main() {
 #endif
   vec4 wp = m * vec4(position, 1.0);
   vec3 n = normalize(mat3(m) * normal);
+#ifdef SKINNED
+  /* Loose cloth: aColor.a says how freely this point moves. */
+  float loose = aColor.a;
+  if (loose > 0.0) {
+    float g = gustAt(wp.xz);
+    float wave = sin(uTime * (4.5 + 3.0 * g) - wp.y * 9.0 + dot(wp.xz, uWind.xy) * 7.0);
+    wp.xz += uWind.xy * loose * (0.05 * g + (0.02 + 0.045 * g) * wave);
+    wp.xyz += n * loose * 0.018 * sin(uTime * 3.1 + wp.y * 14.0 + position.x * 20.0);
+  }
+#endif
 #ifdef SWAY
   /* Trees: aColor.a holds how far up and out this vertex is. */
   float phase = dot(m[3].xz, vec2(0.37, 0.73));
@@ -160,7 +170,7 @@ uniform float uActor, uLetterSize;
 void main() {
   int mat = int(vSurf.x + 0.5);
   vec2 l = vUv / vec2(${LETTER_W}, ${LETTER_H});
-  if (mat == ${Mat.steel} && vSurf.w > 0.5) l = vec2(vUv.x * 2.0, vUv.y / ${LETTER_H});
+  if (mat == ${Mat.steel} && vSurf.w > 0.5) l = vec2(vUv.x + 0.5, vUv.y / ${LETTER_H});
   vec2 dx = dFdx(l), dy = dFdy(l);
   float high = 1.0 / max(length(vec2(dx.y, dy.y)), 1e-6);
   float wide = 1.0 / max(length(vec2(dx.x, dy.x)), 1e-6);

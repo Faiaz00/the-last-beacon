@@ -1,0 +1,169 @@
+import * as THREE from 'three';
+
+export const Bone = {
+  hips: 0, spine: 1, chest: 2, neck: 3, head: 4,
+  clavL: 5, armL: 6, foreL: 7, handL: 8,
+  clavR: 9, armR: 10, foreR: 11, handR: 12,
+  thighL: 13, shinL: 14, footL: 15,
+  thighR: 16, shinR: 17, footR: 18,
+  weapon: 19, sheath: 20,
+} as const;
+export type BoneName = keyof typeof Bone;
+export const BONE_COUNT = 21;
+
+const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+
+/** Rest positions. The body faces +z, so its left side is +x. */
+export const REST = {
+  hips: V(0, 0.96, 0), spine: V(0, 1.08, 0), chest: V(0, 1.26, 0), neck: V(0, 1.47, -0.005), head: V(0, 1.56, 0.0),
+  shoulder: V(0.205, 1.42, 0), elbow: V(0.292, 1.145, 0), wrist: V(0.366, 0.905, 0),
+  hip: V(0.1, 0.93, 0), knee: V(0.108, 0.5, 0.012), ankle: V(0.108, 0.085, -0.005),
+};
+export const UPPER_ARM = REST.shoulder.distanceTo(REST.elbow);
+export const FOREARM = REST.elbow.distanceTo(REST.wrist);
+export const THIGH = REST.hip.distanceTo(REST.knee);
+export const SHIN = REST.knee.distanceTo(REST.ankle);
+
+const mirror = (v: THREE.Vector3, s: number): THREE.Vector3 => V(v.x * s, v.y, v.z);
+
+/** Frame with y pointing from `to` back to `from`, and x as the hinge. */
+function limbFrame(from: THREE.Vector3, to: THREE.Vector3, hinge: THREE.Vector3): THREE.Matrix4 {
+  const y = from.clone().sub(to).normalize();
+  const x = hinge.clone().addScaledVector(y, -hinge.dot(y)).normalize();
+  const z = x.clone().cross(y);
+  return new THREE.Matrix4().makeBasis(x, y, z).setPosition(from);
+}
+
+/** Elbow or knee position for a limb of two parts. */
+export function solveLimb(root: THREE.Vector3, target: THREE.Vector3, a: number, b: number, pole: THREE.Vector3): { joint: THREE.Vector3; end: THREE.Vector3 } {
+  const dir = target.clone().sub(root);
+  const d = THREE.MathUtils.clamp(dir.length(), Math.abs(a - b) + 0.01, a + b - 0.002);
+  dir.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d);
+  const out = Math.sqrt(Math.max(0, a * a - along * along));
+  const side = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
+  return { joint: root.clone().addScaledVector(dir, along).addScaledVector(side, out), end: root.clone().addScaledVector(dir, d) };
+}
+
+export interface HandTarget {
+  p: THREE.Vector3;
+  /** Direction the closed fist's grip points along. */
+  grip: THREE.Vector3;
+  /** Where the elbow wants to go. */
+  pole: THREE.Vector3;
+}
+export interface FootTarget {
+  p: THREE.Vector3;
+  yaw: number;
+  pitch: number;
+  pole?: THREE.Vector3;
+}
+
+/** A full pose in the space of the character, before it is placed in the world. */
+export interface Pose {
+  hips: THREE.Vector3;
+  hipsTurn: THREE.Euler;
+  spine: THREE.Euler;
+  chest: THREE.Euler;
+  head: THREE.Euler;
+  /** null lets the arm hang. */
+  handL: HandTarget | null;
+  handR: HandTarget | null;
+  footL: FootTarget;
+  footR: FootTarget;
+  /** null keeps the blade in its sheath. */
+  weapon: THREE.Matrix4 | null;
+  sheath: THREE.Matrix4;
+}
+
+/** World matrices relative to the rest pose, ready for skinning. */
+export class Skeleton {
+  readonly matrices = Array.from({ length: 32 }, () => new THREE.Matrix4());
+  /** World frame of each bone, for attaching ropes and effects. */
+  readonly frames = Array.from({ length: BONE_COUNT }, () => new THREE.Matrix4());
+  private readonly restInverse: THREE.Matrix4[] = [];
+  private readonly rest: THREE.Matrix4[];
+
+  constructor() {
+    const at = (v: THREE.Vector3): THREE.Matrix4 => new THREE.Matrix4().setPosition(v);
+    const arm = (s: number): THREE.Matrix4[] => {
+      const [a, b, c] = [mirror(REST.shoulder, s), mirror(REST.elbow, s), mirror(REST.wrist, s)];
+      const x = V(1, 0, 0);
+      return [at(V(0.05 * s, 1.42, 0)), limbFrame(a, b, x), limbFrame(b, c, x), limbFrame(c, c.clone().add(c.clone().sub(b)), x)];
+    };
+    const leg = (s: number): THREE.Matrix4[] => {
+      const [a, b, c] = [mirror(REST.hip, s), mirror(REST.knee, s), mirror(REST.ankle, s)];
+      return [limbFrame(a, b, V(1, 0, 0)), limbFrame(b, c, V(1, 0, 0)), at(c)];
+    };
+    this.rest = [
+      at(REST.hips), at(REST.spine), at(REST.chest), at(REST.neck), at(REST.head),
+      ...arm(1), ...arm(-1), ...leg(1), ...leg(-1), new THREE.Matrix4(), new THREE.Matrix4(),
+    ];
+    this.restInverse = this.rest.map((m) => m.clone().invert());
+  }
+
+  apply(pose: Pose, world: THREE.Matrix4): void {
+    const f = this.frames;
+    const chain = (parent: THREE.Matrix4 | null, i: number, turn: THREE.Euler, from: THREE.Vector3): THREE.Matrix4 => {
+      const offset = this.rest[i]!.clone().setPosition(V(0, 0, 0).setFromMatrixPosition(this.rest[i]!).sub(from));
+      const local = offset.multiply(new THREE.Matrix4().makeRotationFromEuler(turn));
+      return f[i]!.copy(parent ? parent.clone().multiply(local) : local);
+    };
+    f[Bone.hips]!.makeRotationFromEuler(pose.hipsTurn).setPosition(pose.hips);
+    chain(f[Bone.hips]!, Bone.spine, pose.spine, REST.hips);
+    chain(f[Bone.spine]!, Bone.chest, pose.chest, REST.spine);
+    const half = new THREE.Euler(pose.head.x * 0.4, pose.head.y * 0.4, pose.head.z * 0.4);
+    const rest = new THREE.Euler(pose.head.x * 0.6, pose.head.y * 0.6, pose.head.z * 0.6);
+    chain(f[Bone.chest]!, Bone.neck, half, REST.chest);
+    chain(f[Bone.neck]!, Bone.head, rest, REST.neck);
+
+    const chest = f[Bone.chest]!;
+    const hips = f[Bone.hips]!;
+    for (const s of [1, -1]) {
+      const [clav, up, fore, hand] = s > 0
+        ? [Bone.clavL, Bone.armL, Bone.foreL, Bone.handL]
+        : [Bone.clavR, Bone.armR, Bone.foreR, Bone.handR];
+      const target = s > 0 ? pose.handL : pose.handR;
+      const local = (v: THREE.Vector3): THREE.Vector3 => mirror(v, s).sub(REST.chest).applyMatrix4(chest);
+      f[clav]!.copy(chest).multiply(new THREE.Matrix4().setPosition(V(0.05 * s, 1.42, 0).sub(REST.chest)));
+      const root = local(REST.shoulder);
+      const goal = target?.p ?? local(V(0.33, 0.93, 0.1));
+      const pole = target?.pole ?? V(0.35 * s, -0.1, -1).transformDirection(chest);
+      // The shoulder reaches a little when the hand is far away.
+      const reach = goal.clone().sub(root);
+      const over = Math.max(0, reach.length() - (UPPER_ARM + FOREARM) * 0.96);
+      root.addScaledVector(reach.normalize(), Math.min(0.09, over));
+      const { joint, end } = solveLimb(root, goal, UPPER_ARM, FOREARM, pole);
+      const u = joint.clone().sub(root).normalize();
+      const v = end.clone().sub(joint).normalize();
+      const hinge = u.clone().cross(v).negate();
+      if (hinge.lengthSq() < 1e-6) hinge.set(1, 0, 0).transformDirection(chest);
+      f[up]!.copy(limbFrame(root, joint, hinge));
+      f[fore]!.copy(limbFrame(joint, end, hinge));
+      const grip = target?.grip ?? V(0, 0, 1).transformDirection(chest);
+      const y = v.clone().negate();
+      const z = grip.clone().addScaledVector(y, -grip.dot(y)).normalize();
+      f[hand]!.makeBasis(y.clone().cross(z), y, z).setPosition(end);
+    }
+    for (const s of [1, -1]) {
+      const [thigh, shin, foot] = s > 0 ? [Bone.thighL, Bone.shinL, Bone.footL] : [Bone.thighR, Bone.shinR, Bone.footR];
+      const t = s > 0 ? pose.footL : pose.footR;
+      const root = mirror(REST.hip, s).sub(REST.hips).applyMatrix4(hips);
+      const fwd = V(Math.sin(t.yaw), 0, Math.cos(t.yaw));
+      const { joint, end } = solveLimb(root, t.p, THIGH, SHIN, t.pole ?? fwd);
+      const u = joint.clone().sub(root).normalize();
+      const v = end.clone().sub(joint).normalize();
+      const hinge = u.clone().cross(v);
+      if (hinge.lengthSq() < 1e-6) hinge.set(Math.cos(t.yaw), 0, -Math.sin(t.yaw));
+      f[thigh]!.copy(limbFrame(root, joint, hinge));
+      f[shin]!.copy(limbFrame(joint, end, hinge));
+      f[foot]!.makeRotationFromEuler(new THREE.Euler(t.pitch, t.yaw, 0, 'YXZ')).setPosition(end);
+    }
+    f[Bone.sheath]!.copy(hips).multiply(pose.sheath);
+    f[Bone.weapon]!.copy(pose.weapon ?? f[Bone.sheath]!);
+    for (let i = 0; i < BONE_COUNT; i++) {
+      f[i]!.premultiply(world);
+      this.matrices[i]!.multiplyMatrices(f[i]!, this.restInverse[i]!);
+    }
+  }
+}
