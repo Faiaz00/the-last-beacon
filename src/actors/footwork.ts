@@ -28,6 +28,8 @@ export interface Walker {
   /** Shorter steps for guard and crouch. */
   small: number;
   floor(x: number, z: number): number;
+  /** During an attack the feet step by themselves to where the body will end up. */
+  step?: { x: number; z: number; quick: number };
 }
 
 export interface Step { x: number; y: number; z: number; force: number }
@@ -87,7 +89,7 @@ export class Footwork {
     const released = this.free;
     this.free = false;
     const was = this.walking;
-    this.walking = v > (was ? 0.18 : 0.3);
+    this.walking = !w.step && v > (was ? 0.18 : 0.3);
     this.gait += ((this.walking ? 1 : 0) - this.gait) * (1 - Math.exp(-(this.walking ? 16 : 11) * dt));
     const stride = (0.49 + 0.485 * v) * w.small;
     this.duty = Math.min(0.62, STANCE_TRAVEL / stride);
@@ -148,7 +150,7 @@ export class Footwork {
       }
       const u = (this.phase + f.side * 0.5) % 1;
       const late = this.walking && u < duty && u < 0.3;
-      f.p = Math.min(1, f.p + (dt / (f.drop ? DROP : this.walking ? swing : 0.27)) * (late ? 2 : 1));
+      f.p = Math.min(1, f.p + (dt / (f.drop ? DROP : this.walking ? swing : w.step?.quick ?? 0.27)) * (late ? 2 : 1));
       const left = ((1 - f.p) * (f.drop ? DROP : swing) + (duty * stride) / Math.max(v, 0.3) / 2) * this.gait;
       const to = f.drop && !this.walking ? new THREE.Vector3(f.from.x, w.floor(f.from.x, f.from.z) + ANKLE * w.scale, f.from.z) : this.aim(f, w, left, new THREE.Vector3());
       const e = f.p * f.p * (3 - 2 * f.p);
@@ -220,6 +222,10 @@ export class Footwork {
     if (l > most) {
       dx *= most / l;
       dz *= most / l;
+    }
+    if (w.step) {
+      dx += w.step.x;
+      dz += w.step.z;
     }
     out.x = w.x + (h.x * k * c + z * s) * w.scale + dx;
     out.z = w.z + (-h.x * k * s + z * c) * w.scale + dz;

@@ -1,0 +1,350 @@
+import * as THREE from 'three';
+import type { Figure } from '../actors/actor';
+import { wrap } from '../actors/mover';
+import { Bone } from '../actors/skeleton';
+import type { ItemName } from '../content/items';
+import type { Arms } from '../content/weapons';
+import { DIFFICULTY, KINDS, type KindName } from '../content/fighters';
+import { COMBAT, type Tell } from '../content/moves';
+import { Events } from '../core/events';
+import { Rng } from '../core/rng';
+import { Fighter } from './fighter';
+import { judge, pauseFor, segmentGap, suits, toll, type Outcome } from './rules';
+
+export interface Blow {
+  from: Fighter;
+  to: Fighter;
+  outcome: Exclude<Outcome, 'none' | 'dodge'>;
+  heavy: boolean;
+  move: string;
+  /** Where steel met, and which way it was going. */
+  at: THREE.Vector3;
+  way: THREE.Vector3;
+  suited: boolean;
+  /** Struck before he knew, or while he could not defend himself. */
+  unseen: boolean;
+  crit: boolean;
+  health: number;
+}
+/** What a fight needs to know about the place it is in. */
+export interface Ground {
+  height(x: number, z: number): number;
+  /** Nothing solid between two points at eye height. */
+  open(ax: number, az: number, bx: number, bz: number): boolean;
+  /** Standing in tall grass, 0 to 1. */
+  hides(x: number, z: number): number;
+}
+const PLAIN: Ground = { height: () => 0, open: () => true, hides: () => 0 };
+export type FightEvents = {
+  begin: { who: Fighter; move: string };
+  swing: { who: Fighter; move: string };
+  tell: { who: Fighter; tell: Tell };
+  blow: Blow;
+  broken: { who: Fighter };
+  dead: { who: Fighter; by: Fighter | null };
+  charged: { who: Fighter };
+  flow: { who: Fighter };
+  skill: { who: Fighter; name: string };
+  heal: { who: Fighter; item: ItemName | null };
+  swap: { who: Fighter; arms: Arms };
+  phase: { who: Fighter; stage: number; line: string };
+  wake: { who: Fighter };
+};
+
+const SUBSTEPS = 4;
+
+/** Everyone who fights in one place, and what happens when their blades meet bodies. */
+export class Fight {
+  readonly events = new Events<FightEvents>();
+  readonly fighters: Fighter[] = [];
+  readonly rng: Rng;
+  /** Time runs slower for a moment: share of normal speed. */
+  private slow = { rate: 1, left: 0 };
+  time = 0;
+  /** Frames since anyone on the other side began an attack. */
+  sinceAttack = 999;
+  private readonly minds: { think(): void }[] = [];
+  private readonly a = new THREE.Vector3();
+  private readonly b = new THREE.Vector3();
+  private readonly at = new THREE.Vector3();
+  private readonly tmp = new THREE.Vector3();
+
+  constructor(seed: number, readonly place: Ground = PLAIN) {
+    this.rng = new Rng(seed);
+    this.events.on('begin', ({ who }) => {
+      if (who.team === 1) this.sinceAttack = 0;
+    });
+  }
+
+  add(figure: Figure, kind: KindName, team: 0 | 1): Fighter {
+    const f = new Fighter(figure, KINDS[kind], team, this);
+    this.fighters.push(f);
+    return f;
+  }
+  steer(mind: { think(): void }): void {
+    this.minds.push(mind);
+  }
+
+  get player(): Fighter {
+    return this.fighters[0]!;
+  }
+  foes(of: Fighter): Fighter[] {
+    return this.fighters.filter((f) => f.team !== of.team && !f.dead && !f.away);
+  }
+  get rate(): number {
+    return this.slow.left > 0 ? this.slow.rate : 1;
+  }
+  slowDown([rate, frames]: readonly [number, number]): void {
+    if (this.slow.left > 0 && this.slow.rate < rate) return;
+    this.slow = { rate, left: frames };
+  }
+
+  /** Enemies who know he is here. */
+  hunters(): Fighter[] {
+    return this.fighters.filter((f) => f.team === 1 && !f.dead && !f.away && f.aware);
+  }
+  /** Blows of the player that reached a body, by weapon, so clever enemies can learn. */
+  readonly tally = { sword: 0, daggers: 0, nunchucks: 0 };
+  /** The weapon he leans on, once it is clear. */
+  get habit(): Arms | null {
+    const t = this.tally;
+    const sum = t.sword + t.daggers + t.nunchucks;
+    const [top] = (Object.keys(t) as Arms[]).sort((a, b) => t[b] - t[a]);
+    return sum >= 6 && t[top!] > sum * 0.6 ? top! : null;
+  }
+
+  /** Whether an enemy may start an attack now, so there is always a gap to answer. */
+  mayAttack(me: Fighter): boolean {
+    const p = this.player;
+    if (p.dead || p.bound || p.act?.name === 'finisher' || p.act?.name === 'firstCut') return false;
+    if (p.act?.kind === 'knock' && p.act.frame < 24) return false;
+    const busy = this.fighters.filter((f) => f !== me && f.team === 1 && f.attacking && f.act!.frame <= f.act!.move!.windup + f.act!.move!.active).length;
+    return busy < DIFFICULTY.attackers && (busy === 0 || this.sinceAttack > DIFFICULTY.gap);
+  }
+
+  step(dt: number, time: number): void {
+    this.time = time;
+    if (this.slow.left > 0) this.slow.left--;
+    this.sinceAttack++;
+    for (const m of this.minds) m.think();
+    for (const f of this.fighters) f.step(dt, time);
+    this.finishers();
+    this.apart();
+    for (const f of this.fighters) if (f.live && f.pause === 0) this.sweep(f);
+  }
+
+  /** The two cuts of a finisher land at fixed moments. */
+  private finishers(): void {
+    for (const f of this.fighters) {
+      const a = f.act;
+      if (a?.name !== 'finisher' || !a.target || f.pause > 0) continue;
+      const o = a.target;
+      if (a.frame !== 19 && a.frame !== 51) continue;
+      if (a.struck.has(o) && a.frame === 19) continue;
+      a.struck.add(o);
+      const at = this.at.set(o.x, o.mover.y + (a.frame === 19 ? 1.1 : 0.8), o.z).clone();
+      f.pause = o.pause = a.frame === 19 ? 5 : 11;
+      a.frame++;
+      this.events.emit('blow', { from: f, to: o, outcome: 'hit', heavy: true, move: 'finisher', at, way: this.wayOf(f), suited: false, unseen: false, crit: true, health: a.frame > 40 ? o.kind.health : 0 });
+      if (o.act!.frame < 60 && a.frame > 40) {
+        f.resolve = Math.min(COMBAT.resolve, f.resolve + 1);
+        this.events.emit('dead', { who: o, by: f });
+        this.afterDeath(f);
+      }
+    }
+  }
+
+  private wayOf(f: Fighter): THREE.Vector3 {
+    const b = f.blades[f.act?.move?.blades?.[0] ?? 0]!;
+    const w = b.edge[1].clone().sub(b.was[1]);
+    return w.lengthSq() > 1e-6 ? w.normalize() : w.set(Math.sin(f.mover.heading), 0, Math.cos(f.mover.heading));
+  }
+
+  /** Bodies take up room. */
+  private apart(): void {
+    const list = this.fighters;
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i]!;
+        const b = list[j]!;
+        if (a.dead || b.dead || a.away || b.away || a.mover.drive.ghost || b.mover.drive.ghost || a.act?.name === 'finisher') continue;
+        if (a.mover.mode === 'climb' || b.mover.mode === 'climb' || Math.abs(a.mover.y - b.mover.y) > 1.5) continue;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const d = Math.hypot(dx, dz) || 1e-3;
+        const gap = 0.36 * (a.figure.manner.scale * (a.figure.manner.wide ?? 1) + b.figure.manner.scale * (b.figure.manner.wide ?? 1));
+        if (d >= gap) continue;
+        const k = ((gap - d) / d) * 0.25;
+        a.mover.x -= dx * k;
+        a.mover.z -= dz * k;
+        b.mover.x += dx * k;
+        b.mover.z += dz * k;
+      }
+    }
+  }
+
+  /** Shortest distance between a moving blade and a body, over the last step. */
+  private gap(f: Fighter, o: Fighter): number {
+    const s = o.figure.skeleton.frames;
+    const head = this.tmp.setFromMatrixPosition(s[Bone.head]!).clone();
+    const hips = this.tmp.setFromMatrixPosition(s[Bone.hips]!).clone();
+    const foot = this.tmp.setFromMatrixPosition(s[Bone.footL]!).add(new THREE.Vector3().setFromMatrixPosition(s[Bone.footR]!)).multiplyScalar(0.5).clone();
+    let best = Infinity;
+    const p = new THREE.Vector3();
+    for (const n of f.act!.move!.blades ?? [0]) for (let i = 1; i <= SUBSTEPS; i++) {
+      const k = i / SUBSTEPS;
+      const t = f.blades[n]!;
+      this.a.lerpVectors(t.was[0], t.edge[0], k);
+      this.b.lerpVectors(t.was[1], t.edge[1], k);
+      for (const [c, d] of [[head, hips], [hips, foot]] as const) {
+        const g = segmentGap(this.a, this.b, c, d, p);
+        if (g < best) {
+          best = g;
+          this.at.copy(p);
+        }
+      }
+    }
+    return best;
+  }
+
+  private sweep(f: Fighter): void {
+    const act = f.act!;
+    const move = act.move!;
+    if (act.name === 'finisher') return;
+    const again = f.beat > 0 ? move.again![f.beat - 1]! : null;
+    for (const o of this.fighters) {
+      if (o.team === f.team || o.dead || o.away || act.struck.has(o)) continue;
+      const size = o.figure.manner.scale * (o.figure.manner.wide ?? 1);
+      const room = (0.19 * size + 0.06);
+      const dashing = o.mover.mode === 'dodge';
+      const gap = move.radius ? (f.reach(o) <= move.radius && Math.abs(o.mover.y - f.mover.y) < 1.4 ? 0 : Infinity) : this.gap(f, o);
+      if (move.radius) this.at.set(o.x, o.mover.y + 1.1, o.z);
+      // A dodge that only just escaped still counts as a narrow one.
+      if (gap > room + (dashing ? 0.75 : 0)) continue;
+      const s = o.stance(f);
+      const outcome = judge(move.tell, s);
+      if (outcome === 'none') continue;
+      if (gap > room && outcome !== 'perfectDodge') continue;
+      act.struck.add(o);
+      if (outcome === 'dodge') continue;
+      this.land(f, o, outcome, again ? { ...move, health: again.health, posture: again.posture } : move);
+    }
+  }
+
+  private land(f: Fighter, o: Fighter, outcome: Exclude<Outcome, 'none' | 'dodge'>, move: NonNullable<NonNullable<Fighter['act']>['move']>): void {
+    const act = f.act!;
+    const suited = f.team === 0 && f.arms === 'sword' && suits(f.mover.guard, o.kind.weak);
+    const t = toll(outcome, move, suited);
+    const unseen = !o.aware;
+    const crit = act.crit && o.broken;
+    if (unseen || crit) {
+      const k = unseen ? COMBAT.unseen.factor : COMBAT.crit;
+      t.health *= k;
+      t.posture *= k;
+    }
+    const heavy = !!move.heavy || crit;
+    const pause = pauseFor(outcome, heavy);
+    const dx = o.x - f.x;
+    const dz = o.z - f.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const [x, z] = move.through && f.beat === 0 ? [Math.sin(act.aim), Math.cos(act.aim)] : [dx / d, dz / d];
+    // A person reels to the side the blade was travelling to.
+    const way = this.wayOf(f);
+    const h = o.mover.heading;
+    const side = way.x * Math.cos(h) - way.z * Math.sin(h) >= 0 ? 1 : -1;
+    const blow: Blow = { from: f, to: o, outcome, heavy, move: act.name, at: this.at.clone(), way, suited, unseen, crit, health: outcome === 'hit' ? t.health : 0 };
+    f.pause = Math.max(f.pause, pause);
+    o.pause = Math.max(o.pause, pause);
+    o.resolve = Math.min(COMBAT.resolve, o.resolve + t.resolve);
+    this.events.emit('blow', blow);
+
+    if (outcome === 'perfectDodge') {
+      o.side = COMBAT.dodge.counterFrames;
+      this.slowDown(COMBAT.slow.dodge);
+      return;
+    }
+    if (outcome === 'parry' || outcome === 'perfect') {
+      const perfect = outcome === 'perfect';
+      o.parryAge = 999;
+      o.suffer('deflect', perfect ? 16 : 12, 0, 0, 0, side);
+      if (perfect) {
+        o.counter = COMBAT.parry.counterFrames;
+        this.slowDown(COMBAT.slow.perfect);
+      }
+      f.sinceLoss = 0;
+      f.posture -= t.back;
+      if (f.posture <= 0) this.crack(f, -x, -z);
+      else if (!move.firm) f.suffer('recoil', perfect ? COMBAT.parry.perfectRecoil : COMBAT.parry.recoil, -x, -z, 0.35, side);
+      return;
+    }
+    act.landed = act.landed || outcome === 'hit';
+    if (f.team === 0 && outcome === 'hit') this.tally[f.arms]++;
+    o.sinceLoss = 0;
+    o.posture = Math.max(0, o.posture - t.posture);
+    if (outcome === 'block') {
+      act.bounced = true;
+      if (o.posture <= 0) this.crack(o, x, z);
+      else o.suffer('deflect', 10, x, z, heavy ? 0.7 : COMBAT.block.push, side);
+      return;
+    }
+    o.sinceHurt = 0;
+    o.health -= t.health * (f.team === 1 ? DIFFICULTY.damage : 1);
+    if (o.health <= 0.5) {
+      o.suffer('die', COMBAT.die, x, z, move.push + 0.25, side);
+      f.resolve = Math.min(COMBAT.resolve, f.resolve + (o.team === 1 ? 1 : 0));
+      this.events.emit('dead', { who: o, by: f });
+      this.afterDeath(f);
+      return;
+    }
+    if (unseen) this.wake(o);
+    const phases = o.kind.phases;
+    if (phases && o.stage < phases.length && o.health <= phases[o.stage]!.at * o.kind.health) {
+      const { line } = phases[o.stage++]!;
+      o.posture = o.kind.posture;
+      this.events.emit('phase', { who: o, stage: o.stage, line });
+      o.suffer('knock', COMBAT.knock, x, z, 1.2, side);
+      return;
+    }
+    if (crit) {
+      // One great blow, then he is on his feet again.
+      o.act!.name = 'spent';
+      o.act!.frame = Math.max(o.act!.frame, COMBAT.broken - 24);
+      return;
+    }
+    if (o.broken) return;
+    if (o.posture <= 0) return this.crack(o, x, z);
+    if (o.act?.move?.firm) return;
+    // Once the warning has shown, a small cut does not stop what is coming. It has to be answered.
+    if (o.team === 1 && !heavy && o.attacking && o.act!.frame >= o.act!.move!.windup - (o.act!.move!.warn ?? 0) && o.act!.frame <= o.act!.move!.windup + o.act!.move!.active) return;
+    // Big men and masters stand through a good deal.
+    if (o.kind.steady && !unseen && this.rng.next() < o.kind.steady * (heavy ? 0.5 : 1)) return;
+    o.flinches++;
+    const short = o.team === 1 && o.flinches >= COMBAT.flinchChain;
+    if (heavy) o.suffer('knock', COMBAT.knock, x, z, move.push, side);
+    else o.suffer('flinch', short ? 12 : o.team === 0 ? 18 : COMBAT.flinch, x, z, move.push, side);
+  }
+
+  private crack(o: Fighter, x: number, z: number): void {
+    o.posture = 0;
+    o.suffer('stagger', o.team === 0 ? COMBAT.block.broken : COMBAT.broken, x, z, 0.5);
+    this.events.emit('broken', { who: o });
+  }
+
+  /** He knows now, and so does everyone close enough to hear. */
+  wake(o: Fighter): void {
+    if (o.aware) return;
+    o.aware = true;
+    o.notice = 1;
+    if (!o.mover.drawn) o.mover.pull(20);
+    this.events.emit('wake', { who: o });
+  }
+
+  private afterDeath(by: Fighter): void {
+    if (by.team === 0 && !this.hunters().length) this.slowDown(COMBAT.slow.last);
+  }
+
+  /** How far someone is turned away from a point. */
+  static off(f: Fighter, x: number, z: number): number {
+    return wrap(Math.atan2(x - f.x, z - f.z) - f.mover.heading);
+  }
+}

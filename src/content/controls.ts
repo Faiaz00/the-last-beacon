@@ -1,22 +1,24 @@
 export type Action =
-  | 'forward' | 'back' | 'left' | 'right' | 'run' | 'crouch' | 'dodge' | 'interact'
-  | 'light' | 'block' | 'lock' | 'nextTarget' | 'weapon1' | 'guardUp' | 'guardDown'
-  | 'guardHigh' | 'guardMiddle' | 'guardLow';
+  | 'forward' | 'back' | 'left' | 'right' | 'run' | 'crouch' | 'jump' | 'dodge' | 'interact'
+  | 'light' | 'heavy' | 'block' | 'lock' | 'nextTarget' | 'weapon1' | 'weapon2' | 'weapon3' | 'wheel' | 'map' | 'guardUp' | 'guardDown'
+  | 'guardHigh' | 'guardMiddle' | 'guardLow' | 'skill1' | 'skill2' | 'skill3' | 'heal';
 
 /** Keyboard codes, mouse buttons (Mouse0 left, Mouse1 middle, Mouse2 right) and wheel turns. */
 export const KEYS: Record<Action, readonly string[]> = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  run: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC'], dodge: ['Space'], interact: ['KeyE'],
-  light: ['Mouse0'], block: ['Mouse2'], lock: ['Mouse1'], nextTarget: ['Tab'], weapon1: ['Digit1'],
+  run: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC'], jump: ['Space'], dodge: ['KeyQ'], interact: ['KeyE'],
+  light: ['Mouse0'], heavy: ['KeyF'], block: ['Mouse2'], lock: ['Mouse1'], nextTarget: ['KeyT'], weapon1: ['Digit1'], weapon2: ['Digit2'], weapon3: ['Digit3'], wheel: ['Tab'], map: ['KeyM'],
   guardUp: ['WheelUp'], guardDown: ['WheelDown'], guardHigh: [], guardMiddle: [], guardLow: [],
+  skill1: ['KeyZ'], skill2: ['KeyX'], skill3: ['KeyV'], heal: ['KeyR'],
 };
 
 /** Standard gamepad button numbers. `with` must be held as well; `without` must not be. */
 export interface PadBind { button: number; with?: number; without?: number }
 export const PAD: Partial<Record<Action, PadBind>> = {
-  dodge: { button: 0, without: 5 }, interact: { button: 1, without: 5 }, crouch: { button: 1, without: 5 }, light: { button: 2, without: 5 }, block: { button: 4 },
-  run: { button: 10 }, lock: { button: 11 }, weapon1: { button: 12, without: 5 },
+  jump: { button: 0, without: 5 }, dodge: { button: 6 }, interact: { button: 1, without: 5 }, crouch: { button: 1, without: 5 }, light: { button: 2, without: 5 }, heavy: { button: 3, without: 5 }, block: { button: 4 },
+  run: { button: 10 }, lock: { button: 11 }, weapon1: { button: 12, without: 5 }, weapon2: { button: 14, without: 5 }, weapon3: { button: 15, without: 5 }, wheel: { button: 7 }, map: { button: 8 },
   guardHigh: { button: 12, with: 5 }, guardMiddle: { button: 14, with: 5 }, guardLow: { button: 15, with: 5 },
+  skill1: { button: 2, with: 5 }, skill2: { button: 3, with: 5 }, skill3: { button: 1, with: 5 }, heal: { button: 0, with: 5 },
 };
 
 export const LOOK = { mouse: 0.0024, stick: 2.9, deadZone: 0.16, padHoldFrames: 18 } as const;

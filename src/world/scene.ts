@@ -17,12 +17,30 @@ import { addBirds, addFireflies, Fire, setLamp, Weather, type FireDef, type Weat
 import { Sky } from './sky';
 import { Solids } from './solids';
 import { Terrain, type TerrainDef } from './terrain';
+import { Bout, type Camp } from '../combat/bout';
+import { Fight } from '../combat/fight';
+import type { Fighter } from '../combat/fighter';
+import { Pack } from '../combat/pack';
+import { KINDS, type KindName } from '../content/fighters';
+import type { Arms } from '../content/weapons';
 import { Trees, type TreeKind, type TreeSpot } from './trees';
 import { Water, type WaterDef } from './water';
 import { Wind } from './wind';
 
+export interface PlayOptions {
+  /** Camps he has already beaten here. */
+  cleared?: readonly number[];
+  pack?: Pack;
+  arms?: Arms;
+  health?: number;
+  /** Where he comes in, when it is not the usual place. */
+  at?: { x: number; z: number; heading: number };
+}
+
 export interface SceneDef {
   title: string;
+  /** Who fights here. Enemies stand first in the list of actors, right after the player. */
+  fight?: { camps: readonly Camp[]; inTurn?: boolean; delay?: number };
   seed: number;
   mood: MoodName;
   sun: { height: number; azimuth: number };
@@ -72,8 +90,13 @@ export class World {
   private readonly eyes = new THREE.Vector3();
   private fireLevel: number;
   burning: boolean;
+  /** Only when the place is played, not when it is looked at. */
+  readonly fight: Fight | null = null;
+  readonly bout: Bout | null = null;
+  /** Whoever in this place can fight, by actor. */
+  readonly fighters = new Map<Actor, Fighter>();
 
-  constructor(readonly def: SceneDef, private readonly pipe: Pipeline, noise: Uint8Array) {
+  constructor(readonly def: SceneDef, private readonly pipe: Pipeline, noise: Uint8Array, play?: PlayOptions) {
     const rng = new Rng(def.seed);
     const { list } = this;
     const big = pipe.glyphs.big;
@@ -113,6 +136,7 @@ export class World {
       actor.mover.place(a.x, a.z, a.heading);
       return actor;
     });
+    if (play) [this.fight, this.bout] = this.enlist(play);
     const first = this.actors[0];
     this.shed = first ? new Shed(first, first.look.geometry, big, list) : null;
     G.uActorCount.value = this.actors.length;
@@ -135,6 +159,33 @@ export class World {
     this.step(0);
   }
 
+  private enlist(play: PlayOptions): [Fight, Bout] {
+    const { def, solids, actors } = this;
+    const { splat } = def.terrain;
+    const fight = new Fight(def.seed * 131 + 7, {
+      height: (x, z) => this.terrain.height(x, z),
+      open: (ax, az, bx, bz) => solids.clear(ax, this.terrain.height(ax, az) + 1.55, az, bx, this.terrain.height(bx, bz) + 1.1, bz, 0.05) > 0.98,
+      hides: (x, z) => splat(x, z).tall,
+    });
+    const camps = def.fight?.camps ?? [];
+    const enemies = camps.reduce((n, c) => Math.max(n, ...c.who.map((w) => w.enemy + 1)), 0);
+    actors.slice(0, enemies + 1).forEach((a, i) => {
+      const who = def.actors[i]!.who;
+      if (!(who in KINDS)) throw new Error(`${who} cannot fight`);
+      // At ease the blade is in its sheath.
+      if (who === 'swordsman') Object.assign(a.manner, { idle: 'stand', walk: 'hilt' });
+      this.fighters.set(a, fight.add(a, who as KindName, i ? 1 : 0));
+    });
+    const me = fight.player;
+    const start = play.at ?? def.actors[0]!;
+    me.pack = play.pack ?? new Pack();
+    if (play.arms) me.figure.arm(play.arms);
+    const bout = new Bout(fight, camps, solids, { x: start.x, z: start.z, heading: start.heading }, { inTurn: def.fight?.inTurn ?? false, delay: def.fight?.delay ?? 200, cleared: play.cleared ?? [] });
+    me.mover.place(start.x, start.z, start.heading);
+    if (play.health) me.health = play.health;
+    return [fight, bout];
+  }
+
   get hasFire(): boolean {
     return this.fires.length > 0;
   }
@@ -151,18 +202,19 @@ export class World {
     this.fireLevel += ((this.burning ? 1 : 0) - this.fireLevel) * Math.min(1, dt * 1.5);
     this.wind.step(dt);
     this.sky.step(dt, this.wind.dirX, this.wind.dirZ);
-    for (const a of this.actors) {
-      // People look at whoever is close.
-      let near = 8;
-      a.gaze = null;
-      for (const o of this.actors) {
-        const d = o === a ? near : o.position.distanceTo(a.position);
-        if (d >= near) continue;
-        near = d;
-        a.gaze = this.eyes.copy(o.position).setY(o.position.y + 1.55 * o.manner.scale);
-      }
-      a.step(dt, this.time);
-      if (this.water) {
+    for (const a of this.actors) a.gaze = this.gazeOf(a);
+    const { fight, bout } = this;
+    if (fight && bout) {
+      if (dt > 0) bout.step();
+      // The world holds its breath while two men stand still.
+      this.wind.strength = this.def.wind.strength * (1 - 0.82 * bout.hush);
+      fight.step(dt, this.time);
+      this.fade(dt);
+    }
+    for (const a of this.actors) if (!this.fighters.has(a)) a.step(dt, this.time);
+    if (this.water) {
+      for (const a of this.actors) {
+        if (a.hidden || this.fighters.get(a)?.pause) continue;
         for (const s of a.animator.landed) if (this.water.levelAt(s.x, s.z) > s.y + 0.02) this.water.splash(s.x, s.z, Math.min(1.6, s.force * 1.4));
       }
     }
@@ -176,8 +228,36 @@ export class World {
       this.stepRing = 0;
       for (const a of this.actors) {
         const p = a.position;
-        if (this.water.levelAt(p.x, p.z) > p.y + 0.03) this.water.splash(p.x, p.z, 0.8);
+        if (!a.hidden && this.water.levelAt(p.x, p.z) > p.y + 0.03) this.water.splash(p.x, p.z, 0.8);
       }
+    }
+  }
+
+  /** People look at whoever is close, and guards only at what they have noticed. */
+  private gazeOf(a: Actor): THREE.Vector3 | null {
+    const me = this.fighters.get(a);
+    if (me && (me.dead || me.away)) return null;
+    let best: Actor | null = null;
+    if (me?.team === 1) best = me.aware || me.notice > 0.3 ? this.player : null;
+    else {
+      let near = 8;
+      for (const o of this.actors) {
+        const f = this.fighters.get(o);
+        const d = o === a || f?.dead || f?.away ? near : o.position.distanceTo(a.position);
+        if (d < near) [near, best] = [d, o];
+      }
+      if (me?.target && !me.target.dead) best = me.target.figure as Actor;
+    }
+    return best ? this.eyes.copy(best.position).setY(best.position.y + 1.55 * best.manner.scale).clone() : null;
+  }
+
+  /** The fallen lie a while, then their letters go with the wind. */
+  private fade(dt: number): void {
+    for (const [a, f] of this.fighters) {
+      if (f.team === 0) continue;
+      if (!f.dead) a.loss.value = 0;
+      else if (f.act && f.act.frame >= f.act.frames) a.loss.value = Math.min(1.2, a.loss.value + dt * 0.22);
+      a.hidden = f.away || a.loss.value >= 1.2;
     }
   }
 

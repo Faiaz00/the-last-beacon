@@ -34,10 +34,10 @@ const parts = {
     b = await state();
     check('W walks away from the camera', a.z - b.z > 1.2, JSON.stringify(b));
     await hold(['Shift', 'd'], 700, async () => { const s = await state(); check('Shift runs, view pulls back', s.speed > 4.5 && s.view === 'run', JSON.stringify(s)); await shot('play-run'); });
-    await put(0, 3, N); await page.keyboard.press('Space'); await page.waitForTimeout(90);
-    check('Space dodges', (await state()).mode === 'dodge'); await shot('play-dodge'); await page.waitForTimeout(500);
+    await put(0, 3, N); await page.keyboard.press('q'); await page.waitForTimeout(90);
+    check('Q dashes', (await state()).mode === 'dodge'); await shot('play-dodge'); await page.waitForTimeout(500);
     await put(0, 3, N); await page.keyboard.down('Shift'); await page.keyboard.down('w'); await page.waitForTimeout(500); await page.keyboard.press('Space'); await page.waitForTimeout(170);
-    check('Shift and Space jump', (await state()).mode === 'air'); await shot('play-jump'); await page.keyboard.up('w'); await page.keyboard.up('Shift'); await page.waitForTimeout(600);
+    check('Space jumps', (await state()).mode === 'air'); await shot('play-jump'); await page.keyboard.up('w'); await page.keyboard.up('Shift'); await page.waitForTimeout(600);
   },
   async climb({ page, state, put, shot, check, hold }) {
   let a; 
@@ -51,7 +51,7 @@ const parts = {
   },
   async fight({ page, state, put, shot, check }) {
   let a; 
-    await put(-2, -1.5, N); await page.keyboard.press('1'); await page.waitForTimeout(700); await page.mouse.click(960, 540, { button: 'middle' }); await page.waitForTimeout(900);
+    await page.evaluate(() => { window.beacon.play.bout.frame = 999; }); await put(-2, -4.5, N); await page.keyboard.press('1'); await page.waitForTimeout(700); await page.mouse.click(960, 540, { button: 'middle' }); await page.waitForTimeout(900);
     a = await state(); check('sword out, locked on', a.drawn && a.target && a.view === 'duel', JSON.stringify(a)); await shot('play-duel');
     await page.mouse.wheel(0, -120); await page.waitForTimeout(500); check('wheel raises the guard', (await state()).guard === 'high'); await shot('play-high');
     await page.mouse.wheel(0, 120); await page.waitForTimeout(250); await page.mouse.wheel(0, 120); await page.waitForTimeout(500); check('and lowers it', (await state()).guard === 'low'); await shot('play-low');

@@ -1,0 +1,72 @@
+import { Bone, Extra } from '../actors/skeleton';
+import type { PoseName } from '../actors/poses';
+import type { Guard } from './movement';
+import { sword, type Skill } from './moves';
+
+export type Arms = 'sword' | 'daggers' | 'nunchucks';
+/** A stretch of a weapon that hurts, in metres along the bone that carries it. */
+export interface Edge {
+  bone: number;
+  from: number;
+  to: number;
+}
+export interface Weapon {
+  name: string;
+  note: string;
+  /** Hits in a full combo. */
+  combo: number;
+  light(guard: Guard, n: number): string;
+  heavy(guard: Guard): string;
+  charged(guard: Guard): string;
+  running: string;
+  jumping: string;
+  counter: string;
+  side: string;
+  draw: string;
+  silent: string;
+  /** Shape of the move that ends someone who has lost his balance. */
+  finisher: string;
+  /** Fighting stance and block, for weapons without the three guards. */
+  ready?: PoseName;
+  cover?: PoseName;
+  skills: readonly Skill[];
+  edges: readonly Edge[];
+}
+
+export const WEAPONS: Record<Arms, Weapon> = {
+  sword: {
+    name: 'Long sword', note: 'three guards, reach and weight', combo: 3,
+    light: (g, n) => sword(g, n as 1 | 2 | 3), heavy: (g) => sword(g, 'Heavy'), charged: (g) => sword(g, 'Charged'),
+    running: 'running', jumping: 'jumping', counter: 'counter', side: 'sideCut', draw: 'drawCut', silent: 'silent', finisher: 'finisher',
+    skills: [
+      { name: 'Crossing Cut', move: 'crossingCut', resolve: 1 },
+      { name: 'Falling Leaf', move: 'fallingLeaf', resolve: 1 },
+      { name: 'Eight Winds', move: 'eightWinds', resolve: 2 },
+    ],
+    edges: [{ bone: Bone.weapon, from: 0.16, to: 0.96 }],
+  },
+  daggers: {
+    name: 'Twin daggers', note: 'fast and close, deadly from behind', combo: 4,
+    light: (_, n) => `dag${n}`, heavy: () => 'dagHeavy', charged: () => 'dagCharged',
+    running: 'dagRunning', jumping: 'dagJumping', counter: 'dagCounter', side: 'dagSide', draw: 'dagDraw', silent: 'dagSilent', finisher: 'dagFinisher', ready: 'daggerReady', cover: 'daggerCover',
+    skills: [
+      { name: 'Twin Current', move: 'twinCurrent', resolve: 1 },
+      { name: 'Crab Claw', move: 'crabClaw', resolve: 1 },
+      { name: 'Vanish Step', move: 'vanishStep', resolve: 2 },
+    ],
+    edges: [{ bone: Extra.daggerR, from: 0.08, to: 0.47 }, { bone: Extra.daggerL, from: 0.08, to: 0.47 }],
+  },
+  nunchucks: {
+    name: 'Nunchucks', note: 'break balance, sweep a crowd', combo: 4,
+    light: (_, n) => `chuck${n}`, heavy: () => 'chuckHeavy', charged: () => 'chuckCharged',
+    running: 'chuckRunning', jumping: 'chuckJumping', counter: 'chuckCounter', side: 'chuckSide', draw: 'chuckDraw', silent: 'chuckSilent', finisher: 'chuckFinisher', ready: 'chuckReady', cover: 'chuckCover',
+    skills: [
+      { name: 'Hailstorm', move: 'hailstorm', resolve: 1 },
+      { name: 'Thunder Snap', move: 'thunderSnap', resolve: 1 },
+      { name: 'Mill Race', move: 'millRace', resolve: 2 },
+    ],
+    // From the chain to the end of the flying stick.
+    edges: [{ bone: Extra.stickB, from: 0.08, to: 0.5 }],
+  },
+};
+export const ARMS = Object.keys(WEAPONS) as Arms[];

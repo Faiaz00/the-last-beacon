@@ -329,7 +329,8 @@ function buildArslan(): Body {
     const a = (i / 6) * TAU;
     plume.push(tail(Bone.head, V(Math.cos(a) * 0.012, 1.965, Math.sin(a) * 0.012 - 0.004), V(Math.cos(a) * 0.5, 0.6, Math.sin(a) * 0.5 - 0.5), 0.5 + (i % 3) * 0.06, 0.045, i % 2 ? 0x1b1512 : 0x2b211b, 0.55, Mat.hair));
   }
-  return quiet(b, plume, 'heavy', 'hilt', 1.07, 1.08);
+  const body = quiet(b, plume, 'heavy', 'hilt', 1.07, 1.08);
+  return { ...body, manner: { ...body.manner, ready: 'sabreReady', cover: 'sabreCover' } };
 }
 
 /** Naidan: bare arms, huge shoulders, a spear longer than he is tall. */
@@ -360,9 +361,10 @@ function buildNaidan(): Body {
   b.blob(V(0, 1.735, -0.03), V(0.045, 0.045, 0.055), fur(0x17110e), 9);
   for (const s of [1, -1]) b.blob(V(0.088 * s, 1.622, 0.0), V(0.009, 0.018, 0.018), iron(0xcfa23e), 6);
   spear(b, 1.05, 1.65, 0x1f6a68, 0.42);
-  return quiet(b, [
+  const body = quiet(b, [
     tail(Bone.head, V(0, 1.75, -0.07), V(0, -0.2, -1), 0.56, 0.036, 0x17110e, 0.45, Mat.hair), tail(Bone.hips, V(-0.1, 1.0, 0.165), V(-0.1, -1, 0.3), 0.5, 0.065, 0xd98a2b, 0.6), tail(Bone.hips, V(-0.06, 1.0, 0.17), V(0.1, -1, 0.3), 0.4, 0.06, 0xb8701f, 0.6),
   ], 'spear', 'keep', 1.1, 1.17);
+  return { ...body, manner: { ...body.manner, ready: 'spearReady', cover: 'spearCover' } };
 }
 
 /** Shield bearer: large round shield, squat. */
@@ -420,7 +422,8 @@ function buildSpearman(): Body {
   b.tube([ring(1.69, 0.103, 0.118, -0.004), ring(1.76, 0.098, 0.111, -0.004), ring(1.86, 0.07, 0.08, -0.01), ring(1.95, 0.03, 0.035, -0.018), ring(1.965, 0.006, 0.006, -0.02)], cloth(0x4a4a44), { sides: 18, capEnd: true });
   b.tube([ring(1.685, 0.108, 0.122, -0.004), ring(1.69, 0.136, 0.15, -0.004), ring(1.735, 0.142, 0.156, -0.004)], trim, { sides: 22, shape: (t) => 1 + 0.03 * Math.sin(t * TAU * 13) });
   spear(b, 1.05, 1.32, 0xb8321f, 0.32);
-  return quiet(b, [tail(Bone.hips, V(-0.12, 1.0, 0.15), V(-0.1, -1, 0.3), 0.44, 0.055, 0x2f4d55, 0.6)], 'spear', 'keep', 1.02, 0.98);
+  const body = quiet(b, [tail(Bone.hips, V(-0.12, 1.0, 0.15), V(-0.1, -1, 0.3), 0.44, 0.055, 0x2f4d55, 0.6)], 'spear', 'keep', 1.02, 0.98);
+  return { ...body, manner: { ...body.manner, ready: 'spearReady', cover: 'spearCover' } };
 }
 
 /** Archer: side quiver, light armour, half turned, bow in hand. */
@@ -504,7 +507,8 @@ function buildBrute(): Body {
     const k = 0.034 + (y - 0.3) * 0.042;
     b.blob(V(Math.cos(a) * k, y, Math.sin(a) * k * 1.28), V(0.013, 0.015, 0.017), iron(0xaab2bb, 0.8), 4);
   }
-  return quiet(b, [tail(Bone.head, V(0, 1.84, -0.02), V(0, 0.1, -1), 0.3, 0.05, 0x7a2219, 0.6, Mat.hair), tail(Bone.hips, V(0.1, 0.98, 0.24), V(0.1, -1, 0.2), 0.34, 0.06, 0x7a2219, 0.5)], 'brute', 'keep', 1.12, 1.52);
+  const body = quiet(b, [tail(Bone.head, V(0, 1.84, -0.02), V(0, 0.1, -1), 0.3, 0.05, 0x7a2219, 0.6, Mat.hair), tail(Bone.hips, V(0.1, 0.98, 0.24), V(0.1, -1, 0.2), 0.34, 0.06, 0x7a2219, 0.5)], 'brute', 'keep', 1.12, 1.52);
+  return { ...body, manner: { ...body.manner, ready: 'brute', cover: 'bruteCover' } };
 }
 
 /** Fire thrower: bag of clay bombs, glowing fuse. */
@@ -585,7 +589,8 @@ function buildVeteran(): Body {
   blade(b, { length: 0.56, width: 0.042, curve: 0.08, grip: 0.15, guard: 0.033, wrap: 0x2a1c2a, metal: 0xd6dde8, bone: Bone.handL });
   b.place(null);
   sheath(b, 0.88, 0.13, 0.05, leather(0x3a2430), 0x9a7a3a);
-  return quiet(b, [tail(Bone.head, V(0, 1.9, -0.01), V(0, 0.2, -1), 0.34, 0.045, 0xc08a2c, 0.75, Mat.hair), tail(Bone.hips, V(0.08, 1.0, 0.165), V(0.1, -1, 0.3), 0.42, 0.055, 0xc08a2c, 0.6)], 'twin', 'keep', 1.03, 1.03);
+  const body = quiet(b, [tail(Bone.head, V(0, 1.9, -0.01), V(0, 0.2, -1), 0.34, 0.045, 0xc08a2c, 0.75, Mat.hair), tail(Bone.hips, V(0.08, 1.0, 0.165), V(0.1, -1, 0.3), 0.42, 0.055, 0xc08a2c, 0.6)], 'twin', 'keep', 1.03, 1.03);
+  return { ...body, manner: { ...body.manner, ready: 'twin', cover: 'sabreCover' } };
 }
 
 export type Who = 'toma' | 'ise' | 'seoyun' | 'kiku' | 'masanari' | 'arslan' | 'naidan' | 'swordsman' | 'shield' | 'spearman' | 'archer' | 'brute' | 'thrower' | 'veteran';

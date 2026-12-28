@@ -17,6 +17,15 @@ export class Pilot implements Command {
     return this.input.presses.take(a);
   }
 
+  held(a: Parameters<Command['take']>[0]): boolean {
+    return this.input.held(a);
+  }
+
+  /** After a kill the eyes go to the next one by themselves. */
+  carryOn(yaw: number): void {
+    if (this.target && !this.others().includes(this.target)) this.target = this.nearest(yaw, 10);
+  }
+
   /** `yaw` is the direction the camera looks in. */
   step(yaw: number): void {
     const { input } = this;
@@ -41,13 +50,13 @@ export class Pilot implements Command {
   }
 
   /** Whoever is closest to the middle of the view. */
-  private nearest(yaw: number): Actor | null {
+  private nearest(yaw: number, within = 13): Actor | null {
     let best: Actor | null = null;
     let low = Infinity;
     for (const a of this.others()) {
       const d = this.reach(a);
       const off = Math.abs(this.bearing(a, yaw));
-      if (d > 13 || off > 1.4) continue;
+      if (d > within || (off > 1.4 && within === 13)) continue;
       const score = d + off * 5;
       if (score < low) {
         low = score;

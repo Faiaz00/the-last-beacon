@@ -1,0 +1,182 @@
+import { Bone } from '../actors/skeleton';
+import type { Guard } from './movement';
+import type { Edge } from './weapons';
+
+/** A string of attacks: which moves, from how far, how often, and how long the later ones may be held back. */
+export interface Plan {
+  moves: readonly string[];
+  from: number;
+  to: number;
+  weight: number;
+  /** Frames the second and later moves hang in the air before they fall. */
+  delay?: readonly [number, number];
+}
+/** What changes when a boss has lost enough. */
+export interface Phase {
+  /** Begins at or below this share of his health. */
+  at: number;
+  /** Said as it begins. */
+  line: string;
+  plans: readonly Plan[];
+  patience: readonly [number, number];
+}
+export interface Kind {
+  name: string;
+  health: number;
+  posture: number;
+  /** Sword guard that beats this enemy. */
+  weak: Guard | null;
+  edges: readonly Edge[];
+  /** Distance he keeps while he waits, near and far. */
+  ring: readonly [number, number];
+  plans: readonly Plan[];
+  /** Frames between attacks. */
+  patience: readonly [number, number];
+  /** Chance to cover up, or to step back, when attacked from the front. */
+  cover: number;
+  back: number;
+  /** Chance to answer at once after covering. */
+  riposte: number;
+  /** The attack he runs in with when he is called out. */
+  rush: string;
+  /** Share of a small blow that makes him flinch. Bosses shrug most of them off. */
+  steady?: number;
+  phases?: readonly Phase[];
+  title?: string;
+  /** Learns the weapon that hurts him most and covers against it. */
+  learns?: boolean;
+}
+
+export type KindName = 'toma' | 'swordsman' | 'spearman' | 'veteran' | 'brute' | 'naidan' | 'masanari' | 'arslan';
+const main = (from: number, to: number): Edge => ({ bone: Bone.weapon, from, to });
+
+export const KINDS: Record<KindName, Kind> = {
+  toma: { name: 'Toma', health: 100, posture: 100, weak: null, edges: [main(0.16, 0.96)], ring: [0, 0], plans: [], patience: [0, 0], cover: 0, back: 0, rush: 'running', riposte: 0 },
+  swordsman: {
+    name: 'Swordsman', health: 44, posture: 96, weak: 'middle', edges: [main(0.14, 0.9)], ring: [2.5, 3.4],
+    plans: [
+      { moves: ['sabreSlash', 'sabreReturn'], from: 0, to: 2.5, weight: 5, delay: [6, 24] },
+      { moves: ['sabreSlash'], from: 0, to: 2.5, weight: 2 },
+      { moves: ['sabreChop'], from: 0, to: 2.6, weight: 2.4 },
+      { moves: ['sabreSlash', 'sabreReturn', 'sabreChop'], from: 0, to: 2.4, weight: 1.2, delay: [4, 14] },
+      { moves: ['sabreLeap'], from: 2.6, to: 4.4, weight: 3 },
+      { moves: ['sabreLeap', 'sabreReturn'], from: 2.6, to: 4.2, weight: 1.6, delay: [4, 18] },
+    ],
+    patience: [26, 80], cover: 0.66, back: 0.16, rush: 'sabreLeap', riposte: 0.62,
+  },
+  spearman: {
+    name: 'Spearman', health: 40, posture: 84, weak: 'low', edges: [main(1.0, 1.69), main(-1.05, -0.5)], ring: [3.3, 4.3],
+    plans: [
+      { moves: ['spearThrust', 'spearSecond'], from: 1.7, to: 3.6, weight: 5, delay: [2, 18] },
+      { moves: ['spearThrust'], from: 1.7, to: 3.6, weight: 2.4 },
+      { moves: ['spearThrust', 'spearSecond', 'spearSweep'], from: 1.7, to: 3.4, weight: 1.2, delay: [2, 12] },
+      { moves: ['spearSweep'], from: 0, to: 3.1, weight: 2.4 },
+      { moves: ['spearLunge'], from: 3, to: 5, weight: 2.8 },
+      { moves: ['spearButt'], from: 0, to: 1.75, weight: 9 },
+      { moves: ['spearButt', 'spearThrust'], from: 0, to: 1.75, weight: 5, delay: [4, 10] },
+    ],
+    patience: [34, 92], cover: 0.46, back: 0.4, rush: 'spearLunge', riposte: 0.55,
+  },
+  veteran: {
+    name: 'Veteran', health: 78, posture: 120, weak: 'middle', edges: [main(0.14, 0.92)], ring: [2.3, 3.2],
+    plans: [
+      { moves: ['sabreSlash', 'sabreReturn', 'sabreSlash', 'sabreReturn'], from: 0, to: 2.4, weight: 3, delay: [0, 26] },
+      { moves: ['sabreReturn', 'sabreChop'], from: 0, to: 2.5, weight: 3, delay: [2, 22] },
+      { moves: ['sabreLeap', 'sabreReturn', 'sabreSpin'], from: 2.4, to: 4.4, weight: 3, delay: [2, 14] },
+      { moves: ['sabreSpin'], from: 0, to: 2.4, weight: 2 },
+    ],
+    patience: [20, 62], cover: 0.78, back: 0.14, rush: 'sabreLeap', riposte: 0.75, steady: 0.35, learns: true,
+  },
+  brute: {
+    name: 'Brute', health: 96, posture: 190, weak: 'high', edges: [main(0.3, 1.02)], ring: [2.6, 3.6],
+    plans: [
+      { moves: ['clubSlam'], from: 0, to: 2.9, weight: 3 },
+      { moves: ['clubSweep', 'clubSlam'], from: 0, to: 2.6, weight: 3, delay: [0, 16] },
+      { moves: ['clubSweep'], from: 0, to: 2.6, weight: 2 },
+      { moves: ['clubCharge'], from: 2.8, to: 5.4, weight: 3 },
+    ],
+    patience: [48, 110], cover: 0, back: 0.05, rush: 'clubCharge', riposte: 0, steady: 0.9,
+  },
+  naidan: {
+    name: 'Naidan', title: 'the Spear on the Shore', health: 270, posture: 210, weak: 'low', edges: [main(1.0, 2.05), main(-1.05, -0.5)], ring: [3.4, 4.6],
+    plans: [
+      { moves: ['spearThrust', 'spearSecond'], from: 1.7, to: 4, weight: 5, delay: [0, 20] },
+      { moves: ['spearSweep'], from: 0, to: 3.4, weight: 3 },
+      { moves: ['spearLunge'], from: 3, to: 5.6, weight: 3 },
+      { moves: ['spearButt', 'spearSweep'], from: 0, to: 1.8, weight: 7, delay: [0, 8] },
+    ],
+    patience: [34, 80], cover: 0.42, back: 0.24, rush: 'spearLunge', riposte: 0.7, steady: 0.8,
+    phases: [
+      { at: 0.66, line: 'The tide is on my side, little lord.', patience: [22, 60], plans: [
+        { moves: ['spearThrust', 'spearSecond', 'spearSecond'], from: 1.7, to: 4, weight: 4, delay: [0, 22] },
+        { moves: ['spearWheel', 'spearThrust'], from: 0, to: 3.6, weight: 4, delay: [0, 12] },
+        { moves: ['spearLunge', 'spearSweep'], from: 2.8, to: 5.6, weight: 4, delay: [0, 14] },
+        { moves: ['spearButt', 'spearWheel'], from: 0, to: 1.8, weight: 7, delay: [0, 6] },
+      ] },
+      { at: 0.33, line: 'Good. Now we both stand in it.', patience: [12, 44], plans: [
+        { moves: ['spearFall', 'spearSweep'], from: 2.4, to: 6, weight: 5, delay: [0, 10] },
+        { moves: ['spearThrust', 'spearSecond', 'spearSecond', 'spearWheel'], from: 1.7, to: 4, weight: 4, delay: [0, 16] },
+        { moves: ['spearWheel', 'spearWheel'], from: 0, to: 3.6, weight: 3, delay: [0, 8] },
+        { moves: ['spearButt', 'spearThrust', 'spearSecond'], from: 0, to: 1.8, weight: 7, delay: [0, 6] },
+      ] },
+    ],
+  },
+  masanari: {
+    name: 'Kuga Masanari', title: 'the Captain who Lived', health: 300, posture: 230, weak: 'middle', edges: [main(0.16, 1.0)], ring: [2.4, 3.4],
+    plans: [
+      { moves: ['captainOne', 'captainTwo'], from: 0, to: 2.6, weight: 5, delay: [0, 26] },
+      { moves: ['captainOne', 'captainTwo', 'captainThree'], from: 0, to: 2.6, weight: 3, delay: [0, 18] },
+      { moves: ['captainHeavy'], from: 0, to: 2.8, weight: 2 },
+      { moves: ['captainCross'], from: 3, to: 6, weight: 3 },
+    ],
+    patience: [28, 74], cover: 0.8, back: 0.14, rush: 'captainCross', riposte: 0.75, steady: 0.75,
+    phases: [
+      { at: 0.66, line: 'I taught you that one. Watch the rest of it.', patience: [20, 56], plans: [
+        { moves: ['captainOne', 'captainTwo', 'captainThree'], from: 0, to: 2.6, weight: 4, delay: [0, 24] },
+        { moves: ['captainLeaf'], from: 1.6, to: 4.6, weight: 4 },
+        { moves: ['captainCross', 'captainTwo'], from: 2.6, to: 6, weight: 4, delay: [0, 14] },
+        { moves: ['captainRise', 'captainHeavy'], from: 0, to: 2.6, weight: 3, delay: [0, 20] },
+      ] },
+      { at: 0.33, line: 'Thirty-one men, Toma. Count them.', patience: [10, 40], plans: [
+        { moves: ['captainWinds', 'captainThree'], from: 0, to: 2.8, weight: 4, delay: [0, 12] },
+        { moves: ['captainCross', 'captainCross'], from: 2.2, to: 6.5, weight: 4, delay: [0, 12] },
+        { moves: ['captainOne', 'captainTwo', 'captainRise', 'captainThree'], from: 0, to: 2.6, weight: 4, delay: [0, 18] },
+        { moves: ['captainLeaf', 'captainTwo'], from: 1.6, to: 4.6, weight: 4, delay: [0, 10] },
+      ] },
+    ],
+  },
+  arslan: {
+    name: 'Arslan Noyan', title: 'Commander of the Vanguard', health: 340, posture: 250, weak: 'high', edges: [main(0.14, 0.96)], ring: [2.6, 3.8], learns: true,
+    plans: [
+      { moves: ['sabreSlash', 'sabreReturn', 'sabreChop'], from: 0, to: 2.6, weight: 4, delay: [0, 26] },
+      { moves: ['sabreSpin', 'sabreReturn'], from: 0, to: 2.6, weight: 3, delay: [0, 14] },
+      { moves: ['sabreLeap', 'sabreReturn'], from: 2.6, to: 4.8, weight: 4, delay: [0, 16] },
+    ],
+    patience: [24, 66], cover: 0.72, back: 0.2, rush: 'sabreLeap', riposte: 0.8, steady: 0.8,
+    phases: [
+      { at: 0.66, line: 'You favour that hand. I will take it from you.', patience: [18, 50], plans: [
+        { moves: ['sabreSlash', 'sabreReturn', 'sabreSpin'], from: 0, to: 2.6, weight: 4, delay: [0, 24] },
+        { moves: ['sabreLeap', 'sabreChop'], from: 2.4, to: 4.8, weight: 4, delay: [0, 18] },
+        { moves: ['sabreSweep', 'sabreReturn'], from: 0, to: 2.6, weight: 3, delay: [0, 12] },
+        { moves: ['captainCross'], from: 3.2, to: 6.4, weight: 3 },
+      ] },
+      { at: 0.33, line: 'Light it, then. If you can still stand.', patience: [8, 34], plans: [
+        { moves: ['sabreSpin', 'sabreSpin', 'sabreChop'], from: 0, to: 2.7, weight: 4, delay: [0, 12] },
+        { moves: ['captainCross', 'sabreSweep'], from: 2.6, to: 6.4, weight: 4, delay: [0, 10] },
+        { moves: ['sabreSlash', 'sabreReturn', 'sabreSlash', 'sabreReturn', 'sabreChop'], from: 0, to: 2.6, weight: 4, delay: [0, 14] },
+        { moves: ['sabreLeap', 'sabreSpin'], from: 2.4, to: 5, weight: 4, delay: [0, 10] },
+      ] },
+    ],
+  },
+};
+
+/** How hard the world is. Attackers is how many may strike at the same time. */
+export const DIFFICULTY = { attackers: 2, gap: 40, damage: 1 } as const;
+
+/** What a man who has not noticed him can see and hear, in metres. */
+export const SENSES = {
+  sight: 15, crouched: 7, grass: 2.2, angle: 1.05, near: 1.3,
+  run: 8, walk: 3.4, creep: 0.8,
+  /** Seconds to be sure at the closest and at the farthest. */
+  quick: 0.35, slow: 2.2, forget: 4, warn: 9,
+} as const;

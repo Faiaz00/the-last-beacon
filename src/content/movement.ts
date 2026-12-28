@@ -17,5 +17,12 @@ export const MOVE = {
   draw: 26, sheathe: 40, guardSwitch: 8,
 } as const;
 
+/** Breath for running, dashing and jumping. Out of breath means no running until it is back to `ready`. */
+export const STAMINA = {
+  most: 100, run: 11, dodge: 20, roll: 14, jump: 10, heavy: 12,
+  /** Seconds before it returns, and how fast per second: moving and standing. */
+  after: 0.7, moving: 17, resting: 30, ready: 28,
+} as const;
+
 export const GUARDS = ['high', 'middle', 'low'] as const;
 export type Guard = (typeof GUARDS)[number];

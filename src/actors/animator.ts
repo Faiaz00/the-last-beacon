@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { MOVE } from '../content/movement';
+import type { Arms } from '../content/weapons';
 import { clamp, damp, lerp, smooth } from '../core/math';
 import { Footwork, type Step, type Walker } from './footwork';
 import { wrap, type Mover } from './mover';
@@ -14,6 +15,22 @@ export interface Manner {
   scale: number;
   /** Extra width of the whole body. */
   wide?: number;
+  /** Fighting stance and block of people who do not use the three guards. */
+  ready?: PoseName | undefined;
+  cover?: PoseName | undefined;
+}
+
+/** An action that takes over the body, such as an attack. */
+export interface Part {
+  /** Changes whenever a new action begins. */
+  id: number;
+  /** Frames to blend in from the last pose. 0 when the action itself starts from `from`. */
+  blend: number;
+  /** `feet` above zero places the feet by hand, at that blend per step. */
+  pose(from: Key, home: Key, life: Life): { key: Key; feet: number };
+  /** How far the body will still travel, and how long one step takes. */
+  lead: { x: number; z: number };
+  quick: number;
 }
 
 /** Kept a little short of straight, because a knee snaps when a leg locks. */
@@ -28,6 +45,7 @@ export class Animator {
   /** Height the body is drawn at, smoothed over steps. */
   y = 0;
   readonly landed: Step[] = [];
+  arms: Arms = 'sword';
   private lagY = 0;
   private climbRate = 0;
   private wasAir = false;
@@ -44,6 +62,8 @@ export class Animator {
   private fadeFrames = 10;
   private bouncy = false;
   private mode: Mover['mode'] = 'ground';
+  private part = 0;
+  private partFrom: Key | null = null;
   private actFrom: Key | null = null;
   private actLast: Key | null = null;
   private actFade = 1;
@@ -62,7 +82,7 @@ export class Animator {
   constructor(readonly manner: Manner) {}
 
   /** `gaze` is a point in the world worth looking at. */
-  step(dt: number, m: Mover, t: number, gust: number, floor: (x: number, z: number, y: number) => number, gaze: THREE.Vector3 | null, block: boolean): Pose {
+  step(dt: number, m: Mover, t: number, gust: number, floor: (x: number, z: number, y: number) => number, gaze: THREE.Vector3 | null, block: boolean, part: Part | null = null): Pose {
     const { manner, feet } = this;
     const s = Math.sin(m.heading);
     const c = Math.cos(m.heading);
@@ -83,7 +103,7 @@ export class Animator {
     this.wave = damp(this.wave, Math.cos(2 * Math.PI * feet.phase) * feet.gait, 24, dt);
     this.bob = damp(this.bob, Math.cos(2 * beat) * feet.gait, 30, dt);
     this.roll = damp(this.roll, Math.cos(beat) * feet.gait, 24, dt);
-    const life: Life = { t, gust, phase: feet.phase, wave: this.wave, pace, goX: v > 0.1 ? (m.vx * c - m.vz * s) / v : 0, goZ: v > 0.1 ? (m.vx * s + m.vz * c) / v : 1 };
+    const life: Life = { arms: this.arms, t, gust, phase: feet.phase, wave: this.wave, pace, goX: v > 0.1 ? (m.vx * c - m.vz * s) / v : 0, goZ: v > 0.1 ? (m.vx * s + m.vz * c) / v : 1 };
 
     // 1. What the body is doing underneath any special action.
     const [name, base] = this.ground(m, life, block);
@@ -125,18 +145,36 @@ export class Animator {
     key.spine.x -= this.squash * 1.1;
     key.head = key.head.clone();
     key.head.x += this.squash * 0.6;
-    this.gaze(key, m, gaze, dt);
+    if (!part) this.gaze(key, m, gaze, dt);
 
     // 3. Special actions take over the whole body.
-    const act = this.action(m, key, life);
-    if (m.mode !== this.mode) {
+    let act = this.action(m, key, life);
+    const partId = part?.id ?? 0;
+    const begins = partId !== this.part;
+    if (begins && part) this.partFrom = this.actLast ?? key;
+    if (part) {
+      const under = act;
+      act = part.pose(this.partFrom!, under.key, life);
+      if (m.mode === 'air') {
+        // In the air the legs belong to the jump.
+        act = { key: { ...act.key, footL: under.key.footL, footR: under.key.footR }, feet: under.feet };
+      }
+    }
+    if (part && !part.blend && begins) {
+      this.mode = m.mode;
+      this.actFrom = null;
+      this.actFade = 1;
+    } else if (part && !part.blend) {
+      this.mode = m.mode;
+    } else if (m.mode !== this.mode || begins) {
       // Every change of action blends from wherever the body is right now.
       this.mode = m.mode;
       this.actFrom = this.actLast;
       if (this.actFrom) this.actFrom = { ...this.actFrom, spin: wrap(this.actFrom.spin) };
       this.actFade = 0;
-      this.actFrames = { ground: 10, air: 7, dodge: 4, roll: 4, climb: 5, land: 4 }[m.mode];
+      this.actFrames = part ? part.blend : { ground: 10, air: 9, dodge: 4, roll: 4, climb: 5, land: 4, act: 6 }[m.mode];
     }
+    this.part = partId;
     this.actFade = Math.min(1, this.actFade + (dt * 60) / this.actFrames);
     key = this.actFrom && this.actFade < 1 ? mixKey(this.actFrom, act.key, ease(this.actFade)) : act.key;
     if (!act.key.blade && this.actFade < 1 && !this.actFrom?.blade) key.blade = null;
@@ -161,6 +199,7 @@ export class Animator {
     const walker: Walker = {
       x: m.x, y: m.y, z: m.z, vx: m.vx, vz: m.vz, heading: m.heading, scale: k, wide: manner.wide ?? 1, homes: [key.footL, key.footR], rush, small,
       floor: (x, z) => floor(x, z, m.y),
+      ...(part ? { step: { x: part.lead.x, z: part.lead.z, quick: part.quick } } : {}),
     };
     this.landed.length = 0;
     if (this.fresh || jump) feet.reset(walker);
@@ -194,17 +233,24 @@ export class Animator {
       target2.pitch = feet.sole(f);
     }
     if (act.feet === 0) this.reach(pose, m);
+    else if (this.sunk > 0.002 && m.mode !== 'climb') {
+      // Hips that were lowered to reach the ground rise over a few frames, not at once.
+      this.sunk *= 0.8;
+      this.lower(pose, this.sunk);
+    }
     this.fresh = false;
     return pose;
   }
 
   private ground(m: Mover, o: Life, block: boolean): [string, Key] {
-    const { idle, walk } = this.manner;
+    const { idle, walk, ready, cover } = this.manner;
     if (m.onBeam && !m.drawn) return ['balance', stance('balance', o)];
     if (m.crouched) return m.drawn ? ['crouchArmed', stance('crouchArmed', o)] : ['crouch', stance('crouch', o)];
     if (m.drawn) {
-      if (block) return ['block', stance('block', o)];
-      if (m.running || (!m.facing && o.pace > 0.25)) return ['travelArmed', stance('travelArmed', o)];
+      const steady = m.mode === 'act';
+      if (block && !steady) return ['block', stance(cover ?? 'block', o)];
+      if (ready) return !steady && m.running ? this.keep(ready, o) : [ready, stance(ready, o)];
+      if (!steady && (m.running || (!m.facing && o.pace > 0.25))) return ['travelArmed', stance('travelArmed', o)];
       const g = this.armedIdle ?? GUARD_POSE[m.guard];
       return [g, stance(g, o)];
     }
@@ -217,8 +263,13 @@ export class Animator {
       k.handL = { p: flip(m2.p), grip: flip(m2.grip), pole: flip(m2.pole) };
       return ['travelFree', k];
     }
-    // Keeps hold of whatever the idle pose holds.
-    const i = stance(idle, o);
+    return this.keep(idle, o);
+  }
+
+  /** Travels and keeps hold of whatever a stance holds. */
+  private keep(name: PoseName, o: Life): [string, Key] {
+    const k = stance('travel', o);
+    const i = stance(name, o);
     const sink = V(0, k.hips.y - i.hips.y - 0.02, 0.02);
     const held = carry(i, sink, V(0.04, 0, 0));
     return ['travelKeep', { ...held, footL: k.footL, footR: k.footR, hips: V(0, held.hips.y, held.hips.z) }];
@@ -229,10 +280,20 @@ export class Animator {
   /** Drawing and putting away the sword, on top of standing or moving. */
   private withHands(m: Mover, o: Life, name: string, base: Key): [string, number, Key] {
     if (m.hand === 'guard') this.armedIdle = null;
-    if (m.hand !== 'draw' && m.hand !== 'sheathe') return [name, name === 'idle' ? 16 : name.startsWith('guard') ? (this.label.startsWith('guard') ? 14 : 12) : 11, base];
+    if (m.hand !== 'draw' && m.hand !== 'sheathe') return [name, name === 'idle' ? 16 : name === 'block' ? 5 : name.startsWith('guard') ? (this.label.startsWith('guard') ? 14 : 12) : 11, base];
     const empty = m.speed > 0.25 ? stance(m.crouched ? 'crouch' : 'travel', o) : stance(m.crouched ? 'crouch' : this.manner.idle, o);
     const home = sheathed(empty);
     const onHilt = (pull: number): Key => {
+      if (this.arms !== 'sword') {
+        // Short weapons come off the belt with one quick pull forward.
+        const grip = home.grip.clone().addScaledVector(home.along, -pull * 0.22).add(V(-0.06 * pull, 0.1 * pull, 0.12 * pull));
+        const flip = (p: THREE.Vector3): THREE.Vector3 => V(-p.x, p.y, p.z);
+        const handR = { p: grip.clone().add(V(-0.07, 0.02, 0.02)), grip: home.along.clone(), pole: V(-0.8, -0.1, -0.8) };
+        return {
+          ...empty, handR, handL: this.arms === 'daggers' ? { p: flip(handR.p), grip: flip(handR.grip), pole: flip(handR.pole) } : empty.handL,
+          blade: { grip, along: home.along.clone(), edge: home.edge.clone() },
+        };
+      }
       const grip = home.grip.clone().addScaledVector(home.along, -pull * 0.93).add(V(-0.1 * pull, 0.12 * pull, 0));
       const turned = { ...empty, turn: empty.turn.clone(), chest: empty.chest.clone() };
       turned.chest.y += lerp(0.32, -0.34, pull);
@@ -421,6 +482,10 @@ export class Animator {
     // On uneven ground the hips also sink toward the lower foot.
     if (drop <= 0 || m.mode === 'climb') return;
     drop = Math.min(drop, 0.5);
+    this.lower(pose, drop);
+  }
+
+  private lower(pose: Pose, drop: number): void {
     pose.hips.y -= drop;
     for (const h of [pose.handL, pose.handR]) if (h) h.p.y -= drop;
     pose.weapon?.premultiply(new THREE.Matrix4().makeTranslation(0, -drop, 0));

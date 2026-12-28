@@ -1,0 +1,290 @@
+import type { Command } from '../actors/mover';
+import { wrap } from '../actors/mover';
+import { SENSES, type Plan } from '../content/fighters';
+import { clamp, lerp } from '../core/math';
+import { MOVES } from '../content/moves';
+import type { Fight } from './fight';
+import type { Fighter } from './fighter';
+
+/** How an enemy thinks: hunt, wait at the edge of reach, pick a moment, strike, cover. */
+export class Brain implements Command {
+  x = 0;
+  z = 0;
+  run = false;
+  block = false;
+  face: { x: number; z: number } | null = null;
+  /** Stands and waits instead of attacking, for example before a first cut. */
+  calm = false;
+  /** Where he belongs, and the round he walks while nobody disturbs him. */
+  post: { x: number; z: number; heading: number; walk: readonly (readonly [number, number])[] } = { x: 0, z: 0, heading: 0, walk: [] };
+  /** Cannot be surprised: sees anyone who comes near, whichever way he looks. */
+  watchful = false;
+  private leg = 0;
+  private rests = 60;
+  private glance = 0;
+  private stage = 0;
+  private patience = 40;
+  private turn = 1;
+  private turnLeft = 0;
+  private cover = 0;
+  private coverIn = 0;
+  private retreat = 0;
+  private plan: { plan: Plan; next: number; age: number } | null = null;
+  private answered = 0;
+  private reply = 0;
+  private stuck = 0;
+  private lastX = 0;
+  private lastZ = 0;
+
+  constructor(readonly me: Fighter, private readonly fight: Fight) {
+    me.input = this;
+    this.rest(1);
+  }
+
+  take(): boolean {
+    return false;
+  }
+
+  /** The waiting is over, and he has had time to choose his moment. */
+  release(): void {
+    if (this.calm) this.patience = Math.min(this.patience, this.fight.rng.range(0, 14));
+    this.calm = false;
+  }
+
+  private rest(k: number): void {
+    const [a, b] = this.phase.patience;
+    this.patience = this.fight.rng.range(a, b) * k;
+  }
+
+  /** What he does now: his own ways, or those of the phase a boss is in. */
+  private get phase(): { plans: readonly Plan[]; patience: readonly [number, number] } {
+    const { kind, stage } = this.me;
+    return kind.phases?.[stage - 1] ?? kind;
+  }
+
+  /** Nobody is here, as far as he knows. He stands or walks his round, and listens. */
+  private doze(foe: Fighter): void {
+    const { me, fight, post } = this;
+    if (me.act) return;
+    const m = foe.mover;
+    const d = me.reach(foe);
+    const S = SENSES;
+    let gain = 0;
+    if (!foe.dead && d < 22) {
+      const open = fight.place.open(me.x, me.z, foe.x, foe.z);
+      const grass = fight.place.hides(foe.x, foe.z);
+      const range = m.crouched ? lerp(S.crouched, S.grass, grass) : lerp(S.sight, S.crouched, grass);
+      const off = Math.abs(wrap(me.bearing(foe) - me.mover.heading));
+      if (open && (this.watchful ? d < 13 : d < range && off < S.angle)) gain = 1 / lerp(S.quick, S.slow, clamp(d / range, 0, 1));
+      const loud = m.speed > 3.4 || m.mode === 'land' ? S.run : m.speed > 0.4 ? (m.crouched ? S.creep : S.walk) : 0;
+      if (d < loud) gain = Math.max(gain, open ? 0.9 : 0.4);
+      if (d < S.near && !m.crouched) gain = Math.max(gain, 2.5);
+    }
+    me.notice = clamp(me.notice + (gain > 0 ? gain : -1 / S.forget) / 60, 0, 1);
+    if (me.notice >= 1) return fight.wake(me);
+    if (me.notice > 0.3) {
+      // Something is there. He turns to it, and takes a few steps when he is nearly sure.
+      this.face = { x: foe.x, z: foe.z };
+      if (me.notice > 0.6 && d > 3) {
+        this.x = ((foe.x - me.x) / d) * 0.45;
+        this.z = ((foe.z - me.z) / d) * 0.45;
+      }
+      this.rests = 90;
+      return;
+    }
+    const to = post.walk.length ? post.walk[this.leg % post.walk.length]! : ([post.x, post.z] as const);
+    const dx = to[0] - me.x;
+    const dz = to[1] - me.z;
+    const far = Math.hypot(dx, dz);
+    if (this.rests > 0) this.rests--;
+    if (far > 0.5 && (this.rests === 0 || !post.walk.length)) {
+      this.x = (dx / far) * 0.55;
+      this.z = (dz / far) * 0.55;
+      this.face = null;
+      return;
+    }
+    if (post.walk.length && this.rests === 0) {
+      this.leg++;
+      this.rests = Math.round(fight.rng.range(120, 260));
+      this.glance = fight.rng.range(-0.7, 0.7);
+    }
+    // Standing men look about.
+    const h = (post.walk.length ? Math.atan2(post.walk[this.leg % post.walk.length]![0] - me.x, post.walk[this.leg % post.walk.length]![1] - me.z) : post.heading) + (post.walk.length ? this.glance : Math.sin(fight.time * 0.35 + post.x) * 0.45);
+    this.face = { x: me.x + Math.sin(h) * 4, z: me.z + Math.cos(h) * 4 };
+  }
+
+  think(): void {
+    const { me, fight } = this;
+    this.x = this.z = 0;
+    this.run = this.block = false;
+    const foe = fight.player;
+    if (me.dead || me.away || me.bound) return;
+    if (!me.aware) {
+      this.face = null;
+      this.plan = null;
+      return this.doze(foe);
+    }
+    if (me.stage !== this.stage) {
+      this.stage = me.stage;
+      this.plan = null;
+      me.order = null;
+      this.rest(0.6);
+    }
+    me.target = foe;
+    this.face = { x: foe.x, z: foe.z };
+    const dx = foe.x - me.x;
+    const dz = foe.z - me.z;
+    const d = Math.hypot(dx, dz) || 1e-3;
+    const [ux, uz] = [dx / d, dz / d];
+    const go = (ahead: number, left: number): void => {
+      const l = Math.max(1, Math.hypot(ahead, left));
+      this.x = (ux * ahead + uz * left) / l;
+      this.z = (uz * ahead - ux * left) / l;
+    };
+    const { rng } = fight;
+    const act = me.act;
+    if (act) {
+      // The next move of a string is asked for in good time.
+      const p = this.plan;
+      if (p && act.kind === 'attack' && !me.order && p.next < p.plan.moves.length) {
+        const { windup, active } = act.move!;
+        if (act.frame > windup + active) {
+          const near = d < p.plan.to + 1.3 && !foe.dead;
+          if (near) me.order = { move: p.plan.moves[p.next]!, wait: p.plan.delay ? Math.round(rng.range(...p.plan.delay)) : 0 };
+          p.next = near ? p.next + 1 : 99;
+        }
+      }
+      if (act.kind !== 'attack') {
+        this.plan = null;
+        // Hurt twice in a row he covers, and does not wait for a third.
+        if (act.kind === 'flinch' && act.frame === 1 && me.flinches >= (rng.next() < 0.7 ? 1 : 2)) this.cover = 40;
+        if (act.guarded) {
+          this.block = this.cover > 0;
+          // A blade that bounced off his guard leaves an opening he knows how to use.
+          if (act.push > 0 && act.frame === 1) {
+            if (this.fight.rng.next() < me.kind.riposte && this.fight.mayAttack(me)) this.reply = 5;
+            else this.cover = Math.max(this.cover, 26);
+          }
+          if (this.reply > 0 && --this.reply === 0) {
+            const plan = this.choose(d);
+            if (plan) {
+              this.cover = 0;
+              this.plan = { plan, next: 1, age: 0 };
+              me.order = { move: plan.moves[0]!, wait: 0 };
+            }
+          }
+        }
+      }
+      return;
+    }
+    if (this.plan && !me.order) {
+      this.plan = null;
+      this.rest(1);
+      if (rng.next() < 0.45) this.retreat = Math.round(rng.range(16, 40));
+    }
+    if (foe.dead) {
+      // It is over. He lowers his guard and keeps his distance.
+      if (d < 2.6) go(-0.6, 0);
+      return;
+    }
+
+    this.react(d);
+    if (this.coverIn > 0 && --this.coverIn === 0) this.cover = 30;
+    if (this.cover > 0) {
+      this.cover--;
+      this.block = true;
+      if (this.cover === 0 && rng.next() < me.kind.riposte && d < me.kind.ring[0] + 0.6) this.patience = 0;
+      return;
+    }
+
+    const [near, far] = me.kind.ring;
+    this.unstick();
+    if (d > 9) {
+      go(1, this.stuck > 0 ? this.turn : 0);
+      this.run = true;
+      return;
+    }
+    if (this.retreat > 0) {
+      this.retreat--;
+      go(d < far + 0.4 ? -1 : 0, this.turn * 0.5);
+      return;
+    }
+    if (this.calm) {
+      // Close enough to be spoken to, and no closer.
+      if (d > 5.6) go(1, this.stuck > 0 ? this.turn : 0);
+      return;
+    }
+    if (d > far + 1.6) {
+      go(1, this.stuck > 0 ? this.turn : this.turn * 0.18);
+      this.run = d > 6.5 && !this.calm;
+      return;
+    }
+    if (--this.turnLeft <= 0) {
+      this.turnLeft = Math.round(rng.range(50, 150));
+      this.turn = rng.next() < 0.5 ? -1 : 1;
+    }
+    // Two men do not stand on the same side.
+    for (const o of fight.foes(foe)) {
+      if (o === me || o.reach(me) > 2.6) continue;
+      this.turn = wrap(Math.atan2(o.x - foe.x, o.z - foe.z) - Math.atan2(me.x - foe.x, me.z - foe.z)) > 0 ? 1 : -1;
+    }
+    if (!this.calm) {
+      if (this.patience > 0) this.patience--;
+      if (this.patience <= 0 && fight.mayAttack(me)) {
+        const plan = this.choose(d);
+        if (plan) {
+          this.plan = { plan, next: 1, age: 0 };
+          me.order = { move: plan.moves[0]!, wait: 0 };
+          return;
+        }
+        go(d > near ? 1 : -1, this.turn * 0.3);
+        return;
+      }
+    }
+    const ahead = d > far ? 1 : d < near ? -1 : 0;
+    // Pressing in a little, then giving ground, so he never just orbits.
+    const sway = Math.sin(this.turnLeft * 0.07) * 0.35;
+    go(ahead + sway, this.turn * (this.calm ? 0 : 0.75));
+    if (this.calm && ahead === 0) this.x = this.z = 0;
+  }
+
+  /** A plan whose distance fits, with luck deciding between those that do. */
+  private choose(d: number): Plan | null {
+    const fit = this.phase.plans.filter((p) => d >= p.from && d <= p.to);
+    const sum = fit.reduce((s, p) => s + p.weight, 0);
+    let r = this.fight.rng.next() * sum;
+    for (const p of fit) if ((r -= p.weight) <= 0) return p;
+    return null;
+  }
+
+  /** Answers the player's attacks, once each, not always and not at once. */
+  private react(d: number): void {
+    const { me, fight } = this;
+    const foe = fight.player;
+    const a = foe.act;
+    if (!a || a.kind !== 'attack' || a.move === null || this.answered === a.frame) return;
+    if (a.frame !== 4) return;
+    this.answered = a.frame;
+    if (d > MOVES[a.name]!.step + 2.1) return;
+    const r = fight.rng.next();
+    // A clever one has watched which weapon he prefers.
+    const known = me.kind.learns && fight.habit === foe.arms ? 0.16 : 0;
+    // The longer the wind-up, the easier it is to see coming.
+    const slow = (a.move.windup > 20 ? 0.12 : 0) + known;
+    if (r < me.kind.cover + slow) this.coverIn = a.move.windup > 20 ? 8 : 3;
+    else if (r < me.kind.cover + slow + me.kind.back) this.retreat = 22;
+  }
+
+  /** Walks around whatever is in the way. */
+  private unstick(): void {
+    const { me } = this;
+    const moved = Math.hypot(me.x - this.lastX, me.z - this.lastZ);
+    this.lastX = me.x;
+    this.lastZ = me.z;
+    if (this.stuck > 0) this.stuck--;
+    else if (moved < 0.006 && Math.hypot(me.mover.vx, me.mover.vz) < 0.2 && me.reach(this.fight.player) > me.kind.ring[1] + 1.7) {
+      this.stuck = 45;
+      this.turn = this.fight.rng.next() < 0.5 ? -2 : 2;
+    }
+  }
+}

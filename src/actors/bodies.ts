@@ -358,6 +358,6 @@ export function buildSwordsman(): Body {
       { bone: Bone.hips, at: V(-0.06, 1.0, 0.165), out: V(0.1, -1, 0.3), length: 0.34, width: 0.055, segments: 5, color: 0x7a2d1f, light: 0.6 },
       { bone: Bone.head, at: V(0, 1.885, -0.004), out: V(0, 0.3, -1), length: 0.24, width: 0.03, segments: 5, color: 0xb8442c, light: 0.9 },
     ],
-    manner: { idle: 'sabreReady', walk: 'keep', scale: 1 },
+    manner: { idle: 'sabreReady', walk: 'keep', scale: 1, ready: 'sabreReady', cover: 'sabreCover' },
   };
 }

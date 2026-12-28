@@ -1,0 +1,639 @@
+import * as THREE from 'three';
+import type { Figure } from '../actors/actor';
+import type { Part } from '../actors/animator';
+import { react, strike, type React } from '../actors/cuts';
+import { REST_COMMAND, wrap, type Command } from '../actors/mover';
+import type { Action } from '../content/controls';
+import type { Kind } from '../content/fighters';
+import { CHARMS, ITEMS, type ItemName } from '../content/items';
+import { ARMS, WEAPONS, type Arms, type Edge } from '../content/weapons';
+import { STAMINA } from '../content/movement';
+import { COMBAT, MOVES, total, type Move } from '../content/moves';
+import { clamp, smooth } from '../core/math';
+import type { Fight } from './fight';
+import type { Pack } from './pack';
+import { recover, type Stance } from './rules';
+
+export interface Act {
+  kind: 'attack' | React;
+  name: string;
+  frame: number;
+  frames: number;
+  move: Move | null;
+  /** Everyone this attack has already met. */
+  struck: Set<Fighter>;
+  /** It reached somebody's body, so a combo may flow on. */
+  landed: boolean;
+  /** It was stopped by a guard, so nothing follows quickly. */
+  bounced: boolean;
+  /** Direction of a push in the world, and how far it goes. */
+  x: number;
+  z: number;
+  push: number;
+  side: number;
+  /** Metres an attack still wants to travel in total, and where it points. */
+  travel: number;
+  aim: number;
+  charge: number;
+  /** Frames the attack hangs in the air before it falls. */
+  wait: number;
+  /** Covering or parrying stays possible. */
+  guarded: boolean;
+  /** Light attacks in a row before this one. */
+  combo: number;
+  target: Fighter | null;
+  /** Struck at someone who cannot defend himself. */
+  crit: boolean;
+}
+/** A blade in the world, now and one step ago: near end, far end. */
+export interface Trail {
+  edge: readonly [THREE.Vector3, THREE.Vector3];
+  was: readonly [THREE.Vector3, THREE.Vector3];
+}
+const trail = (): Trail => ({ edge: [new THREE.Vector3(), new THREE.Vector3()], was: [new THREE.Vector3(), new THREE.Vector3()] });
+
+const NEVER = 999;
+let ids = 0;
+
+/** One person who can fight: a body, what it can take, and what it is doing. */
+export class Fighter {
+  health: number;
+  posture: number;
+  resolve = 0;
+  input: Command = REST_COMMAND;
+  target: Fighter | null = null;
+  act: Act | null = null;
+  dead = false;
+  /** Frames this body is held still by a hit. */
+  pause = 0;
+  parryAge = NEVER;
+  /** Frames left in which the light attack becomes a counter. */
+  counter = 0;
+  side = 0;
+  /** Set by whoever steers an enemy. */
+  order: { move: string; wait: number } | null = null;
+  /** Flinches in a row, and frames since the last one. */
+  flinches = 0;
+  sinceHurt = NEVER;
+  sinceLoss = NEVER;
+  readonly blades: Trail[] = [trail(), trail()];
+  /** What he carries. Only Toma has one. */
+  pack: Pack | null = null;
+  /** Health that still flows back, and how fast. */
+  private mend = { left: 0, rate: 0 };
+  /** An enemy who has not seen anyone yet, and how sure he is that something is there, 0 to 1. */
+  aware = true;
+  notice = 0;
+  /** How many of a boss's phases have begun. */
+  stage = 0;
+  /** A weapon chosen but not yet in the hand. */
+  wants: Arms | null = null;
+  /** Not taking part: waiting out of sight. */
+  away = false;
+  /** Cannot be moved out of its stance, for first cuts. */
+  bound = false;
+  private combo = 0;
+  private comboLeft = 0;
+  private sinceTap = NEVER;
+  private readonly pass = new Set<Action>();
+  private part: Part | null = null;
+  readonly command: Command;
+
+  constructor(readonly figure: Figure, readonly kind: Kind, readonly team: 0 | 1, readonly fight: Fight) {
+    this.health = kind.health;
+    this.posture = kind.posture;
+    const me = this;
+    // Movement hears only what combat does not use itself.
+    this.command = {
+      get x() { return me.act ? 0 : me.input.x; },
+      get z() { return me.act ? 0 : me.input.z; },
+      get run() { return !me.act && me.input.run; },
+      get block() { return me.covering; },
+      get face() { return me.input.face; },
+      take: (a) => {
+        if (me.pass.delete(a)) return true;
+        if (me.act || me.bound || a === 'light' || a === 'heavy' || a === 'block' || a === 'heal' || a.startsWith('skill') || a === 'weapon1' || a === 'weapon2' || a === 'weapon3') return false;
+        return me.input.take(a);
+      },
+    };
+    figure.command = this.command;
+    if (team === 1) figure.mover.drawn = true;
+    else figure.mover.stamina = STAMINA.most;
+  }
+
+  get mover(): Figure['mover'] {
+    return this.figure.mover;
+  }
+  get x(): number {
+    return this.mover.x;
+  }
+  get z(): number {
+    return this.mover.z;
+  }
+  get arms(): Arms {
+    return this.figure.arms;
+  }
+  get edges(): readonly Edge[] {
+    return this.mine ? WEAPONS[this.arms].edges : this.kind.edges;
+  }
+  /** The main blade. */
+  get edge(): Trail['edge'] {
+    return this.blades[0]!.edge;
+  }
+  /** The part of his attack that is in motion now: the first blow, or one of those after it. */
+  get beat(): number {
+    const a = this.act;
+    if (!a?.move) return -1;
+    if (a.frame > a.move.windup && a.frame <= a.move.windup + a.move.active) return 0;
+    const i = a.move.again?.findIndex((g) => a.frame >= g.from && a.frame <= g.to) ?? -1;
+    return i < 0 ? -1 : i + 1;
+  }
+  get attacking(): boolean {
+    return this.act?.kind === 'attack';
+  }
+  /** The blade can land right now. */
+  get live(): boolean {
+    return this.act?.kind === 'attack' && this.beat >= 0;
+  }
+  get broken(): boolean {
+    return this.act?.kind === 'stagger';
+  }
+  /** Weapon raised in defence, held or just tapped. */
+  get covering(): boolean {
+    return this.mover.drawn && !this.bound && (!this.act || this.act.guarded) && (this.input.block || this.parryAge < COMBAT.parry.window + 3) && this.mover.mode !== 'dodge' && this.mover.mode !== 'roll';
+  }
+  private get mine(): boolean {
+    return this.team === 0;
+  }
+
+  reach(o: Fighter): number {
+    return Math.hypot(o.x - this.x, o.z - this.z);
+  }
+  bearing(o: Fighter): number {
+    return Math.atan2(o.x - this.x, o.z - this.z);
+  }
+
+  stance(from: Fighter): Stance {
+    const m = this.mover;
+    const a = this.act;
+    const pair = !!a && (a.name === 'finisher' || a.name === 'firstCut' || a.kind === 'finished');
+    return {
+      dodge: m.mode === 'dodge' || m.mode === 'roll' ? m.frame : 0, rolling: m.mode === 'roll', safe: m.safe,
+      parryAge: this.parryAge, blocking: this.covering && this.input.block, off: wrap(this.bearing(from) - m.heading),
+      helpless: this.bound || !this.aware || (!!a && !a.guarded) || !m.drawn || m.mode === 'air' || m.mode === 'climb', untouchable: this.dead || this.away || pair,
+    };
+  }
+
+  // --- Beginning things ---
+
+  private begin(kind: Act['kind'], name: string, frames: number, o: Partial<Act> = {}, blend = 0): Act {
+    const act: Act = {
+      kind, name, frames, frame: 0, move: null, struck: new Set(), landed: false, bounced: false, x: 0, z: 0, push: 0, side: 1, travel: 0, aim: this.mover.heading, charge: 0, wait: 0, guarded: false, combo: 0, target: null, crit: false, ...o,
+    };
+    this.act = act;
+    this.parryAge = act.guarded ? this.parryAge : NEVER;
+    if (this.mover.mode !== 'air') this.mover.hold();
+    this.mover.drive.x = this.mover.drive.z = 0;
+    this.mover.drive.face = null;
+    const part: Part = {
+      id: ++ids, blend, lead: { x: 0, z: 0 }, quick: kind === 'attack' ? 0.13 : 0.18,
+      pose: (from, home) => {
+        if (act.move) return { key: strike(act.move.shape ?? act.name, act.move, act.frame + act.charge * 0.02, from, home), feet: act.move.spin && act.frame > act.move.windup && act.frame <= act.move.windup + act.move.active ? 0.55 : 0 };
+        const h = this.mover.heading;
+        const [s, c] = [Math.sin(h), Math.cos(h)];
+        return react(act.kind as React, home, act.frame, act.frames, act.x * c - act.z * s, act.x * s + act.z * c, act.side);
+      },
+    };
+    this.part = part;
+    this.figure.part = part;
+    return act;
+  }
+
+  private end(): void {
+    this.act = null;
+    this.part = null;
+    this.figure.part = null;
+    this.mover.release();
+  }
+
+  attack(name: string, o: { wait?: number; combo?: number; crit?: boolean } = {}): void {
+    const move = MOVES[name];
+    if (!move) throw new Error(`Unknown move ${name}`);
+    this.counter = this.side = 0;
+    this.mover.crouched = false;
+    if (move.out !== 'sheath') this.mover.hand = 'none';
+    const target = this.pick(move);
+    const act = this.begin('attack', name, total(move), { move, wait: o.wait ?? 0, combo: o.combo ?? 0, target, crit: o.crit ?? false });
+    if (target) act.aim = this.bearing(target);
+    else if (Math.hypot(this.input.x, this.input.z) > 0.3) act.aim = Math.atan2(this.input.x, this.input.z);
+    this.fight.events.emit('begin', { who: this, move: name });
+  }
+
+  /** The locked target, or whoever stands closest to where he is pushing. */
+  private pick(move: Move): Fighter | null {
+    if (this.target && !this.target.dead && !this.target.away) return this.target;
+    const { reach, angle } = COMBAT.assist;
+    const push = Math.hypot(this.input.x, this.input.z) > 0.3;
+    const want = push ? Math.atan2(this.input.x, this.input.z) : this.mover.heading;
+    let best: Fighter | null = null;
+    let low = Infinity;
+    for (const o of this.fight.foes(this)) {
+      const d = this.reach(o);
+      const off = Math.abs(wrap(this.bearing(o) - want));
+      if (d > Math.max(reach, move.step + 1.6) || off > angle) continue;
+      if (d + off * 1.5 < low) {
+        low = d + off * 1.5;
+        best = o;
+      }
+    }
+    return best;
+  }
+
+  /** Thrown off by a blow. */
+  suffer(kind: React, frames: number, x: number, z: number, push: number, side = 1): void {
+    this.begin(kind, kind, frames, { x, z, push, side, guarded: kind === 'deflect' }, kind === 'heal' || kind === 'await' ? 8 : kind === 'die' ? 5 : 3);
+    this.comboLeft = 0;
+    if (kind === 'die' || kind === 'finished') {
+      this.dead = true;
+      this.health = 0;
+      this.bound = false;
+    }
+  }
+
+  finish(o: Fighter): void {
+    this.target = o;
+    const move = this.mine ? { ...MOVES.finisher!, shape: WEAPONS[this.arms].finisher } : MOVES.finisher!;
+    this.counter = 0;
+    this.begin('attack', 'finisher', total(move), { move, target: o, aim: this.bearing(o) });
+    o.suffer('finished', 118, 0, 0, 0);
+    o.mover.heading = wrap(o.bearing(this));
+    this.fight.events.emit('begin', { who: this, move: 'finisher' });
+  }
+
+  revive(x: number, z: number, heading: number): void {
+    this.end();
+    this.dead = this.away = this.bound = false;
+    this.health = this.kind.health;
+    this.posture = this.kind.posture;
+    this.order = null;
+    this.pause = this.counter = this.side = this.flinches = 0;
+    this.sinceHurt = this.sinceLoss = NEVER;
+    this.parryAge = NEVER;
+    this.figure.down = false;
+    this.stage = 0;
+    this.mend.left = 0;
+    this.wants = null;
+    if (this.mover.stamina !== null) this.mover.stamina = STAMINA.most;
+    this.mover.winded = false;
+    this.mover.place(x, z, heading);
+  }
+
+  // --- Every step ---
+
+  step(dt: number, time: number): void {
+    if (this.away) return;
+    for (const b of this.blades) {
+      b.was[0].copy(b.edge[0]);
+      b.was[1].copy(b.edge[1]);
+    }
+    if (this.pause > 0) {
+      this.pause--;
+      this.figure.step(dt, time, true);
+      // Presses made during a hit are not lost.
+      this.listen();
+      return;
+    }
+    this.parryAge++;
+    this.sinceTap++;
+    this.sinceHurt++;
+    this.sinceLoss++;
+    if (this.sinceHurt > 60) this.flinches = 0;
+    if (this.counter > 0) this.counter--;
+    if (this.side > 0) this.side--;
+    if (this.comboLeft > 0 && --this.comboLeft === 0) this.combo = 0;
+    if (!this.broken && !this.dead) this.posture = recover(this.posture, this.kind.posture, this.sinceLoss, this.covering, dt);
+    this.heal(dt);
+    this.listen();
+    if (this.act) this.perform(this.act, dt);
+    this.figure.down = this.dead && (this.act?.frame ?? 0) > 24;
+    const a = this.act;
+    this.figure.whip = !a?.move ? 0 : a.frame > a.move.windup - 5 && a.frame <= a.move.windup + a.move.active + 2 || this.beat > 0 ? 1 : 0.25;
+    this.figure.step(dt, time);
+    this.trace();
+  }
+
+  /** Follows the blade through the world. */
+  private trace(): void {
+    this.edges.forEach((e, i) => {
+      const m = this.figure.skeleton.frames[e.bone]!;
+      const { edge } = this.blades[i]!;
+      edge[0].set(0, e.from, 0).applyMatrix4(m);
+      edge[1].set(0, e.to, 0).applyMatrix4(m);
+    });
+  }
+
+  /** Slow healing: what a salve still gives, and what a charm does out of danger. */
+  private heal(dt: number): void {
+    if (this.dead || !this.pack) return;
+    const most = this.kind.health;
+    if (this.mend.left > 0) {
+      const n = Math.min(this.mend.left, this.mend.rate * dt);
+      this.mend.left -= n;
+      this.health = Math.min(most, this.health + n);
+    }
+    const c = CHARMS.mending;
+    if (this.pack.charms.has('mending') && this.sinceHurt > c.after * 60 && !this.act) this.health = Math.min(most, this.health + c.perSecond * dt);
+  }
+
+  /** Reaches for another weapon, or puts this one away. */
+  arm(arms: Arms): void {
+    this.wants = null;
+    if (arms === this.arms) {
+      this.pass.add('weapon1');
+      return;
+    }
+    this.figure.arm(arms);
+    this.mover.pull(COMBAT.swap);
+    this.combo = 0;
+    for (const b of this.blades) this.trace(), b.was[0].copy(b.edge[0]), b.was[1].copy(b.edge[1]);
+    this.fight.events.emit('swap', { who: this, arms });
+  }
+
+  /** Eats, drinks or binds a wound. */
+  private take(): boolean {
+    const n = this.pack?.ready;
+    if (!n || this.health >= this.kind.health) return false;
+    this.suffer('heal', ITEMS[n].frames, 0, 0, 0);
+    this.act!.name = n;
+    return true;
+  }
+
+  /** What he may do now, given what he is in the middle of. */
+  private listen(): void {
+    if (this.dead || this.bound) return;
+    const a = this.act;
+    const m = this.mover;
+    if (!this.mine) {
+      const { order } = this;
+      const chains = !!a && a.kind === 'attack' && a.frame >= a.move!.windup + a.move!.active + COMBAT.chain;
+      if (order && this.pause === 0 && (!a || chains) && m.mode !== 'air') {
+        this.order = null;
+        this.attack(order.move, { wait: order.wait });
+      }
+      return;
+    }
+    if (this.pause > 0) return;
+    const { input } = this;
+    const after = a?.kind === 'attack' ? a.frame - a.move!.windup - a.move!.active : 0;
+    const bounce = a?.bounced ? COMBAT.bounce : 0;
+    const settled = !a?.move?.again || a.frame > a.move.again.at(-1)!.to;
+    const free = !a || a.guarded;
+    const cancel = free || (a.kind === 'attack' && a.name !== 'finisher' && a.name !== 'firstCut' && settled && (a.frame <= COMBAT.regret || after > COMBAT.cancel + bounce * 0.5)) || (a.kind === 'flinch' && a.frame > 14);
+    const chain = free || (a.kind === 'attack' && a.name !== 'finisher' && a.name !== 'firstCut' && settled && after > COMBAT.chain + bounce);
+    const grounded = m.mode === 'ground' || m.mode === 'act' || m.mode === 'land';
+
+    if (cancel && a && (m.stamina ?? 1) > 0 && !m.winded && grounded && input.take('dodge')) {
+      this.end();
+      this.pass.add('dodge');
+      return;
+    }
+    if (cancel && grounded && input.take('block')) {
+      if (!m.drawn) this.pass.add('weapon1');
+      else {
+        if (a && !a.guarded) this.end();
+        this.parryAge = this.sinceTap > COMBAT.parry.again ? 0 : NEVER;
+        this.sinceTap = 0;
+      }
+    }
+    // Changing the guard cuts a recovery short.
+    if (a?.kind === 'attack' && chain && after > 0) {
+      const g = m.guard;
+      const order = ['high', 'middle', 'low'] as const;
+      const i = order.indexOf(g);
+      const want = input.take('guardUp') ? Math.max(0, i - 1) : input.take('guardDown') ? Math.min(2, i + 1) : input.take('guardHigh') ? 0 : input.take('guardMiddle') ? 1 : input.take('guardLow') ? 2 : i;
+      if (want !== i) {
+        m.guard = order[want]!;
+        // Flowing Guard: after a hit the combo carries on in the new guard.
+        if (a.landed) this.fight.events.emit('flow', { who: this });
+        else this.combo = 0;
+        this.comboLeft = COMBAT.comboGap;
+      }
+    }
+    if (!a && m.mode === 'ground' && input.take('heal')) {
+      if (this.take()) return;
+      if (this.resolve >= COMBAT.heal.resolve && this.health < this.kind.health) return this.suffer('heal', COMBAT.heal.frames, 0, 0, 0);
+    }
+    if ((chain || !a) && grounded && (m.hand === 'none' || m.hand === 'guard')) {
+      for (const [i, key] of (['weapon1', 'weapon2', 'weapon3'] as const).entries()) if (input.take(key)) this.wants = ARMS[i]!;
+      if (this.wants) {
+        if (a) this.end();
+        return this.arm(this.wants);
+      }
+    }
+    const w = WEAPONS[this.arms];
+    if (chain && grounded && m.drawn) {
+      for (const [i, key] of (['skill1', 'skill2', 'skill3'] as const).entries()) {
+        const skill = w.skills[i]!;
+        if (this.resolve < skill.resolve || !input.take(key)) continue;
+        this.resolve -= skill.resolve;
+        this.fight.events.emit('skill', { who: this, name: skill.name });
+        return this.attack(skill.move);
+      }
+      if (!m.winded && input.take('heavy')) {
+        m.spend(STAMINA.heavy);
+        return this.attack(w.heavy(m.guard));
+      }
+    }
+    if (m.mode === 'air' && !a && m.drawn && input.take('light')) return this.attack(w.jumping);
+    if ((chain || (this.side > 0 && m.mode === 'dodge' && m.frame > 6)) && (grounded || this.side > 0) && m.mode !== 'climb' && input.take('light')) this.light(a);
+  }
+
+  private light(a: Act | null): void {
+    const m = this.mover;
+    const w = WEAPONS[this.arms];
+    const foes = this.fight.foes(this);
+    // Someone who has not noticed him, close by and in front: quietly.
+    const blind = foes.filter((o) => !o.aware && this.reach(o) < COMBAT.unseen.reach && Math.abs(wrap(this.bearing(o) - m.heading)) < 1.5).sort((p, q) => this.reach(p) - this.reach(q))[0];
+    if (blind && !m.running) {
+      m.drawn = true;
+      this.target = blind;
+      return this.attack(w.silent);
+    }
+    if (!m.drawn || m.hand === 'draw') {
+      if (m.drawn && m.handFrame > 6) return;
+      m.drawn = true;
+      return this.attack(w.draw);
+    }
+    const weak = foes.find((o) => o.broken && this.reach(o) < COMBAT.finishReach && Math.abs(wrap(this.bearing(o) - m.heading)) < 1.6);
+    if (weak && (!weak.kind.phases || weak.health <= weak.kind.health * COMBAT.mercy)) return this.finish(weak);
+    if (weak && weak.act!.name !== 'spent') return this.attack(w.counter, { crit: true });
+    if (this.counter > 0) return this.attack(w.counter);
+    if (this.side > 0) return this.attack(w.side);
+    if (m.running && m.speed > 3.4) return this.attack(w.running);
+    this.combo = this.comboLeft > 0 || (a?.kind === 'attack' && a.combo > 0) ? (this.combo % w.combo) + 1 : 1;
+    this.attack(w.light(m.guard, this.combo), { combo: this.combo });
+  }
+
+  private perform(a: Act, dt: number): void {
+    const m = this.mover;
+    const { drive } = m;
+    if (m.mode === 'ground' || m.mode === 'land') m.hold();
+    drive.x = drive.z = 0;
+    const move = a.move;
+    if (!move) {
+      a.frame++;
+      // A shove spends itself in the first third of a second.
+      const span = 13;
+      if (a.push > 0 && a.frame <= span) {
+        const v = (a.push * (smooth(0, 1, a.frame / span) - smooth(0, 1, (a.frame - 1) / span))) / dt;
+        drive.x = a.x * v;
+        drive.z = a.z * v;
+        const left = a.push * (1 - smooth(0, 1, a.frame / span));
+        this.lead(a.x * left, a.z * left);
+      } else this.lead(0, 0);
+      if (a.kind === 'heal') {
+        const item = a.name in ITEMS ? ITEMS[a.name as ItemName] : null;
+        if (item && a.frame === item.at && this.pack!.use(a.name as ItemName)) {
+          this.health = Math.min(this.kind.health, this.health + item.health);
+          if (item.over) this.mend = { left: item.over.health, rate: item.over.health / item.over.seconds };
+          if (item.stamina && m.stamina !== null) {
+            m.stamina = Math.min(STAMINA.most, m.stamina + item.stamina);
+            m.winded = false;
+          }
+          this.fight.events.emit('heal', { who: this, item: a.name as ItemName });
+        } else if (!item && a.frame === COMBAT.heal.at) {
+          this.resolve -= COMBAT.heal.resolve;
+          this.health = Math.min(this.kind.health, this.health + COMBAT.heal.health);
+          this.fight.events.emit('heal', { who: this, item: null });
+        }
+      }
+      if (a.frame >= a.frames) {
+        if (this.dead || a.kind === 'await') a.frame = a.frames;
+        else {
+          if (a.kind === 'stagger') this.posture = this.kind.posture;
+          this.end();
+        }
+      }
+      return;
+    }
+
+    const w = move.windup;
+    const last = w + move.active;
+    // A held heavy attack gathers strength at the top of its wind-up.
+    if (this.mine && a.name.endsWith('Heavy') && a.frame === COMBAT.charge.hold) {
+      if (this.input.held?.('heavy') && a.charge < COMBAT.charge.longest) {
+        a.charge++;
+        if (a.charge + COMBAT.charge.hold === COMBAT.charge.from) this.fight.events.emit('charged', { who: this });
+      } else if (a.charge + COMBAT.charge.hold >= COMBAT.charge.from) {
+        const big = MOVES[a.name.replace('Heavy', 'Charged')]!;
+        a.move = big;
+        a.frames = total(big);
+        a.frame = COMBAT.charge.from;
+        a.charge = 0;
+      } else {
+        a.charge = 0;
+        a.frame++;
+      }
+    } else if (a.wait > 0 && a.frame === Math.max(1, w - (move.warn ?? 12) - 1)) a.wait--;
+    else a.frame++;
+    const f = a.frame;
+    if (move.warn && f === w - move.warn && !a.wait) this.fight.events.emit('tell', { who: this, tell: move.tell });
+    if (f === w && !a.wait) this.fight.events.emit('swing', { who: this, move: a.name });
+    if (move.again?.some((g) => g.from === f)) {
+      a.struck.clear();
+      this.fight.events.emit('swing', { who: this, move: a.name });
+    }
+
+    // Aim: follows the target until just before the blow, so stepping aside works.
+    const t = a.target && (!a.target.dead || a.name === 'finisher') ? a.target : null;
+    const lock = this.mine ? w - 1 : w - 7;
+    if (t && f <= lock && !move.through) a.aim = this.bearing(t);
+    if (t && move.through && f <= 2) a.aim = this.bearing(t);
+    drive.face = a.aim;
+    drive.turn = this.mine ? 22 : 9;
+    if (move.through && move.again && f > last + 4) {
+      drive.face = t ? this.bearing(t) : a.aim + Math.PI;
+      drive.turn = 24;
+    }
+    if (move.spin && f > w && f <= last) {
+      drive.face = null;
+      m.heading = wrap(m.heading + (Math.PI * 2) / move.active);
+    }
+    this.travel(a, move, f, dt, t);
+    if (f >= a.frames) {
+      if (a.combo) this.comboLeft = COMBAT.comboGap;
+      this.end();
+    } else if (a.combo && f === last) this.comboLeft = COMBAT.comboGap + move.recovery;
+  }
+
+  /** The step that carries an attack to its target. */
+  private travel(a: Act, move: Move, f: number, dt: number, t: Fighter | null): void {
+    const m = this.mover;
+    const last = move.windup + move.active;
+    if (a.name === 'finisher') {
+      // Close in to the exact distance both bodies were posed for.
+      if (t && f <= 12) {
+        const d = this.reach(t) - COMBAT.finishGap;
+        this.push(a.aim, (d * 0.3) / dt);
+      }
+      this.lead(0, 0);
+      return;
+    }
+    if (move.out === 'air') {
+      if (t && f === 2) {
+        // He drifts toward the one he strikes at.
+        const v = clamp((this.reach(t) - move.ideal) / 0.32, Math.min(m.speed, 1.5), 4.6);
+        m.vx = Math.sin(a.aim) * v;
+        m.vz = Math.cos(a.aim) * v;
+      }
+      this.lead(0, 0);
+      return;
+    }
+    if (move.leap) {
+      // A small step back, then up and over.
+      const up = move.windup + 4 - Math.round(move.leap * 8);
+      if (f < up) {
+        const n = up - 1;
+        const v = (1.15 * (smooth(0, 1, f / n) - smooth(0, 1, (f - 1) / n))) / dt;
+        this.push(a.aim, -v);
+        const left = -1.15 * (1 - smooth(0, 1, f / n));
+        this.lead(Math.sin(a.aim) * left, Math.cos(a.aim) * left);
+      } else if (f === up && m.mode === 'act') {
+        const d = clamp(t ? this.reach(t) - move.ideal : 1.6, 0.2, move.step);
+        const time = move.leap / 7.5;
+        m.leap(move.leap, (Math.sin(a.aim) * d) / time, (Math.cos(a.aim) * d) / time);
+      }
+      return;
+    }
+    if (move.through && move.again && t && f > move.again[0]!.from - 9) {
+      // Turned round, he steps back in for the second cut.
+      const gap = this.reach(t) - 1;
+      this.push(this.bearing(t), f <= move.again[0]!.from ? (clamp(gap, -0.2, 0.9) * 0.24) / dt : 0);
+      this.lead(0, 0);
+      return;
+    }
+    const from = move.out === 'run' ? 0 : move.through ? Math.max(0, move.windup - 3) : Math.max(0, move.windup - (move.step > 1.6 ? 13 : 8));
+    if (f <= from + 1) {
+      const d = t ? this.reach(t) : Infinity;
+      const want = t ? (move.through ? d + move.through : d - move.ideal) : Math.min(0.35 + move.step * 0.35, move.step);
+      a.travel = clamp(want, t ? 0 : 0.2, move.step);
+      if (move.through && t && d > move.step - move.through) a.travel = move.step;
+    }
+    m.drive.ghost = !!move.through && f >= from && f <= last;
+    const s = (x: number): number => smooth(0, 1, (x - from) / (last - from));
+    if (f > from && f <= last) this.push(a.aim, (a.travel * (s(f) - s(f - 1))) / dt);
+    const left = f <= last ? a.travel * (1 - s(f)) : 0;
+    this.lead(Math.sin(a.aim) * left, Math.cos(a.aim) * left);
+  }
+
+  private push(angle: number, v: number): void {
+    this.mover.drive.x = Math.sin(angle) * v;
+    this.mover.drive.z = Math.cos(angle) * v;
+  }
+
+  private lead(x: number, z: number): void {
+    if (!this.part) return;
+    this.part.lead.x = x;
+    this.part.lead.z = z;
+  }
+}

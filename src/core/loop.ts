@@ -20,7 +20,7 @@ export class FixedClock {
   }
 }
 
-export function startLoop(step: () => void, render: (alpha: number, frameSeconds: number) => void): () => void {
+export function startLoop(step: () => void, render: (alpha: number, frameSeconds: number) => void, rate: () => number = () => 1): () => void {
   const clock = new FixedClock();
   let last = performance.now();
   let id = 0;
@@ -28,7 +28,7 @@ export function startLoop(step: () => void, render: (alpha: number, frameSeconds
     id = requestAnimationFrame(tick);
     const dt = (now - last) / 1000;
     last = now;
-    const { steps, alpha } = clock.advance(dt);
+    const { steps, alpha } = clock.advance(Math.min(dt, 0.25) * rate());
     for (let i = 0; i < steps; i++) step();
     render(alpha, dt);
   };

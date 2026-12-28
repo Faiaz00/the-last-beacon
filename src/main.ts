@@ -201,37 +201,33 @@ function play(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, firs
   const draw = (dt: number, alpha: number): void => {
     const camera = now.view(dt, alpha);
     now.world.publish(camera, alpha);
+    now.effects.bursts.publish();
+    now.write(dt);
     const p = now.world.player.position;
     pipe.render(now.world.list, camera, focus.set(p.x, p.y + 0.8, p.z));
   };
   const open = (n: number): void => {
     const help = now?.help ?? true;
-    now?.world.dispose();
+    now?.dispose();
     place = (n + PLACES.length) % PLACES.length;
-    const world = new World(PLACES[place]!(), pipe, noise);
-    now = new Play(world, input, pipe.text);
+    const world = new World(PLACES[place]!(), pipe, noise, {});
+    now = new Play(world, input, pipe);
     now.help = help;
     pipe.reset();
     const advance = (seconds: number): void => {
       for (let i = Math.round(seconds / STEP); i > 0; i--) now.step(STEP);
     };
-    advance(1.5);
+    advance(1);
     window.beacon = { advance, frame: (c = 1) => { for (let i = 0; i < c; i++) draw(STEP, 1); }, world, view: undefined as never, pipe, play: now };
   };
   open(first);
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-    const { loss } = now.world.player;
     if (e.code === 'BracketRight') open(place + 1);
     else if (e.code === 'BracketLeft') open(place - 1);
     else if (e.code === 'KeyH') now.toggleHelp();
-    else if (e.code === 'Equal') loss.value = Math.min(1, loss.value + 0.1);
-    else if (e.code === 'Minus') loss.value = Math.max(0, loss.value - 0.1);
   });
-  startLoop(() => now.step(STEP), (alpha, dt) => {
-    now.hud(Math.min(dt, 0.25));
-    draw(Math.min(dt, 0.05), alpha);
-  });
+  startLoop(() => now.step(STEP), (alpha, dt) => draw(Math.min(dt, 0.05), alpha), () => now.rate);
   document.documentElement.dataset.ready = '1';
 }
 

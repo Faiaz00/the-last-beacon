@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Arms } from '../content/weapons';
 
 export const Bone = {
   hips: 0, spine: 1, chest: 2, neck: 3, head: 4,
@@ -8,10 +9,15 @@ export const Bone = {
   thighR: 16, shinR: 17, footR: 18,
   weapon: 19, sheath: 20,
 } as const;
+/** Weapons carried besides the first one. They hang on the body until they are in the hand. */
+export const Extra = { daggerR: 21, daggerL: 22, stickA: 23, stickB: 24 } as const;
 export type BoneName = keyof typeof Bone;
 export const BONE_COUNT = 21;
+/** Everything the shader can bind to, extra weapons included. */
+export const SLOT_COUNT = 25;
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+const mirror = (v: THREE.Vector3, s: number): THREE.Vector3 => V(v.x * s, v.y, v.z);
 
 /** Rest positions. The body faces +z, so its left side is +x. */
 export const REST = {
@@ -24,7 +30,22 @@ export const FOREARM = REST.elbow.distanceTo(REST.wrist);
 export const THIGH = REST.hip.distanceTo(REST.knee);
 export const SHIN = REST.knee.distanceTo(REST.ankle);
 
-const mirror = (v: THREE.Vector3, s: number): THREE.Vector3 => V(v.x * s, v.y, v.z);
+
+
+/** Where the extra weapons hang, in the space of the hips. */
+export const DAGGER_BELT = { grip: V(0.225, 0.075, -0.02), along: V(-0.42, -0.3, -0.86) };
+export const STICK_BELT = { grip: V(-0.205, 0.1, 0.09), along: V(-0.12, -1, -0.12) };
+const hung = (grip: THREE.Vector3, along: THREE.Vector3): THREE.Matrix4 => {
+  const y = along.clone().normalize();
+  const z = V(0, -1, 0.3).addScaledVector(y, -V(0, -1, 0.3).dot(y)).normalize();
+  return new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z).setPosition(grip);
+};
+const STOWED: Record<number, THREE.Matrix4> = {
+  [Extra.daggerR]: hung(mirror(DAGGER_BELT.grip, -1), mirror(DAGGER_BELT.along, -1)),
+  [Extra.daggerL]: hung(DAGGER_BELT.grip, DAGGER_BELT.along),
+  [Extra.stickA]: hung(STICK_BELT.grip, STICK_BELT.along),
+  [Extra.stickB]: hung(STICK_BELT.grip.clone().add(V(-0.012, 0.09, -0.045)), STICK_BELT.along),
+};
 
 /** Frame with y pointing from `to` back to `from`, and x as the hinge. */
 function limbFrame(from: THREE.Vector3, to: THREE.Vector3, hinge: THREE.Vector3): THREE.Matrix4 {
@@ -71,7 +92,8 @@ export interface Pose {
   handR: HandTarget | null;
   footL: FootTarget;
   footR: FootTarget;
-  /** null keeps the blade in its sheath. */
+  /** Which weapon he uses, and where it is. null keeps it on his belt. */
+  arms: Arms;
   weapon: THREE.Matrix4 | null;
   sheath: THREE.Matrix4;
 }
@@ -80,7 +102,7 @@ export interface Pose {
 export class Skeleton {
   readonly matrices = Array.from({ length: 32 }, () => new THREE.Matrix4());
   /** World frame of each bone, for attaching ropes and effects. */
-  readonly frames = Array.from({ length: BONE_COUNT }, () => new THREE.Matrix4());
+  readonly frames = Array.from({ length: SLOT_COUNT }, () => new THREE.Matrix4());
   private readonly restInverse: THREE.Matrix4[] = [];
   private readonly rest: THREE.Matrix4[];
 
@@ -97,7 +119,7 @@ export class Skeleton {
     };
     this.rest = [
       at(REST.hips), at(REST.spine), at(REST.chest), at(REST.neck), at(REST.head),
-      ...arm(1), ...arm(-1), ...leg(1), ...leg(-1), new THREE.Matrix4(), new THREE.Matrix4(),
+      ...arm(1), ...arm(-1), ...leg(1), ...leg(-1), ...Array.from({ length: SLOT_COUNT - Bone.weapon }, () => new THREE.Matrix4()),
     ];
     this.restInverse = this.rest.map((m) => m.clone().invert());
   }
@@ -163,10 +185,51 @@ export class Skeleton {
       f[foot]!.setPosition(end);
     }
     f[Bone.sheath]!.copy(hips).multiply(pose.sheath);
-    f[Bone.weapon]!.copy(pose.weapon ?? f[Bone.sheath]!);
-    for (let i = 0; i < BONE_COUNT; i++) {
+    const held = (arms: Arms): THREE.Matrix4 | null => (pose.arms === arms ? pose.weapon : null);
+    const belt = (i: number): THREE.Matrix4 => hips.clone().multiply(STOWED[i]!);
+    this.carry(Bone.weapon, held('sword'), f[Bone.sheath]!);
+    this.carry(Extra.daggerR, held('daggers'), belt(Extra.daggerR));
+    this.carry(Extra.daggerL, held('daggers') && this.leftGrip(), belt(Extra.daggerL));
+    this.carry(Extra.stickA, held('nunchucks'), belt(Extra.stickA));
+    f[Extra.stickB]!.copy(belt(Extra.stickB));
+    for (let i = 0; i < SLOT_COUNT; i++) {
       f[i]!.premultiply(world);
       this.matrices[i]!.multiplyMatrices(f[i]!, this.restInverse[i]!);
     }
+  }
+
+  /** A weapon in the closed left hand. */
+  private leftGrip(): THREE.Matrix4 {
+    const h = this.frames[Bone.handL]!;
+    const [x, y, z] = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)];
+    h.extractBasis(x, y, z);
+    // The point runs along the grip, the edge looks away from the forearm.
+    return new THREE.Matrix4().makeBasis(x, z, y.clone().negate()).setPosition(V(0, 0, 0).setFromMatrixPosition(h).addScaledVector(y, -0.075).addScaledVector(z, -0.045));
+  }
+
+  private readonly shownAt = new Map<number, { at: THREE.Matrix4; from: THREE.Matrix4 | null; t: number; inHand: boolean }>();
+
+  /** A weapon that changes hands or goes to the belt gets there in a few frames, never at once. */
+  private carry(i: number, hand: THREE.Matrix4 | null, belt: THREE.Matrix4): void {
+    const want = hand ?? belt;
+    const s = this.shownAt.get(i) ?? { at: want.clone(), from: null, t: 1, inHand: !!hand };
+    this.shownAt.set(i, s);
+    const gap = V(0, 0, 0).setFromMatrixPosition(want).distanceTo(V(0, 0, 0).setFromMatrixPosition(s.at));
+    const swaps = s.inHand !== !!hand;
+    s.inHand = !!hand;
+    if (swaps && gap > 0.2) {
+      s.from = s.at.clone();
+      s.t = 0;
+    }
+    if (s.from && s.t < 1) {
+      s.t = Math.min(1, s.t + 1 / 9);
+      const [p, q, k] = [V(0, 0, 0), new THREE.Quaternion(), V(1, 1, 1)];
+      const [p2, q2] = [V(0, 0, 0), new THREE.Quaternion()];
+      s.from.decompose(p, q, k);
+      want.decompose(p2, q2, k);
+      const e = s.t * s.t * (3 - 2 * s.t);
+      s.at.compose(p.lerp(p2, e), q.slerp(q2, e), V(1, 1, 1));
+    } else s.at.copy(want);
+    this.frames[i]!.copy(s.at);
   }
 }

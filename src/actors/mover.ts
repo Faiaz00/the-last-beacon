@@ -1,5 +1,5 @@
 import type { Action } from '../content/controls';
-import { GUARDS, MOVE, type Guard } from '../content/movement';
+import { GUARDS, MOVE, STAMINA, type Guard } from '../content/movement';
 import { clamp, smooth, TAU } from '../core/math';
 import type { Ledge, Solids } from '../world/solids';
 
@@ -12,10 +12,12 @@ export interface Command {
   /** Point to keep facing while locked on. */
   face: { x: number; z: number } | null;
   take(a: Action): boolean;
+  /** The heavy attack is being held to charge, or the light attack for a first cut. */
+  held?(a: Action): boolean;
 }
 export const REST_COMMAND: Command = { x: 0, z: 0, run: false, block: false, face: null, take: () => false };
 
-export type Mode = 'ground' | 'air' | 'dodge' | 'roll' | 'climb' | 'land';
+export type Mode = 'ground' | 'air' | 'dodge' | 'roll' | 'climb' | 'land' | 'act';
 export type HandAct = 'none' | 'draw' | 'sheathe' | 'guard';
 
 export interface Climb extends Ledge {
@@ -57,6 +59,13 @@ export class Mover {
   /** World direction of the current dodge or roll. */
   dirX = 0;
   dirZ = 1;
+  /** Breath. Null for people who never tire. */
+  stamina: number | null = null;
+  winded = false;
+  private sinceEffort = 9;
+  /** While something else steers him, such as an attack: speed, and where to turn. */
+  readonly drive = { x: 0, z: 0, face: null as number | null, turn: 0, ghost: false };
+  private airTop: number = MOVE.run;
   private topY = 0;
   private sinceGround = 0;
   private sinceDodge = 1e3;
@@ -82,6 +91,46 @@ export class Mover {
     return !!m && this.frame >= m.safeFrom && this.frame <= m.safeTo;
   }
 
+  /** Hands the body over to `drive`. */
+  hold(): void {
+    if (this.mode === 'act') return;
+    this.crouched = false;
+    this.running = false;
+    this.enter('act', 0);
+  }
+
+  release(): void {
+    this.drive.ghost = false;
+    if (this.mode === 'act') this.enter('ground', 0);
+  }
+
+  /** Leaves the ground with this speed. */
+  leap(up: number, x: number, z: number): void {
+    this.vx = x;
+    this.vz = z;
+    this.vy = up;
+    this.leave();
+    this.airTop = Math.max(MOVE.run, Math.hypot(x, z));
+  }
+
+  /** Pays for an effort. False when he is out of breath. */
+  spend(cost: number): boolean {
+    if (this.stamina === null) return true;
+    if (this.winded || (cost >= 6 && this.stamina < 6)) return false;
+    this.stamina = Math.max(0, this.stamina - cost);
+    this.sinceEffort = 0;
+    if (this.stamina <= 0) this.winded = true;
+    return true;
+  }
+
+  private breathe(dt: number): void {
+    if (this.stamina === null) return;
+    this.sinceEffort += dt;
+    if (this.running && this.speed > MOVE.walk + 0.4) this.spend(STAMINA.run * dt);
+    if (this.sinceEffort > STAMINA.after) this.stamina = Math.min(STAMINA.most, this.stamina + (this.speed > 0.4 ? STAMINA.moving : STAMINA.resting) * dt);
+    if (this.winded && this.stamina >= STAMINA.ready) this.winded = false;
+  }
+
   private enter(mode: Mode, frames: number): void {
     this.mode = mode;
     this.frame = 0;
@@ -93,13 +142,21 @@ export class Mover {
     this.frame++;
     this.sinceDodge++;
     this.facing = !!c.face;
-    if (this.mode !== 'climb') this.hands(c);
+    if (this.mode !== 'climb' && this.mode !== 'act') this.hands(c);
+    this.breathe(dt);
     switch (this.mode) {
       case 'ground': this.walk(dt, c); break;
       case 'air': this.fly(dt, c); break;
       case 'dodge':
       case 'roll': this.dash(dt, c); break;
       case 'climb': this.scale(); break;
+      case 'act':
+        this.vx = this.drive.x;
+        this.vz = this.drive.z;
+        if (this.drive.face !== null) this.turnTo(this.drive.face, this.drive.turn, dt);
+        this.travel(dt);
+        this.settle();
+        break;
       case 'land':
         this.slow(dt, 14);
         this.travel(dt);
@@ -109,6 +166,15 @@ export class Mover {
     }
     const level = this.waterLevel(this.x, this.z);
     this.depth = Math.max(0, level - this.y);
+  }
+
+  /** Pulls out a weapon while standing, walking or running. */
+  pull(frames: number): void {
+    this.drawn = true;
+    this.crouched = false;
+    this.hand = 'draw';
+    this.handFrame = 0;
+    this.handFrames = frames;
   }
 
   private hands(c: Command): void {
@@ -160,20 +226,18 @@ export class Mover {
   private walk(dt: number, c: Command): void {
     const push = Math.min(1, Math.hypot(c.x, c.z));
     if (c.take('crouch')) this.crouched = !this.crouched;
-    this.running = c.run && push > 0.4 && !this.onBeam && this.depth < 0.6;
+    this.running = c.run && push > 0.4 && !this.onBeam && this.depth < 0.6 && !this.winded;
     if (this.running) this.crouched = false;
 
     if (c.take('interact') && this.startClimb(MOVE.climb.reach)) return;
+    if (c.take('jump') && this.spend(STAMINA.jump)) {
+      this.vy = MOVE.jump;
+      this.leave();
+      return this.fly(dt, c);
+    }
     if (c.take('dodge')) {
-      // Space always dodges when locked on, unless running straight at the target.
-      const toward = c.face ? (c.x * (c.face.x - this.x) + c.z * (c.face.z - this.z)) / (Math.hypot(c.face.x - this.x, c.face.z - this.z) || 1) : 1;
-      if (this.running && this.speed > MOVE.walk + 0.5 && toward > 0.7) {
-        this.vy = MOVE.jump;
-        this.leave();
-        return this.fly(dt, c);
-      }
       const roll = this.sinceDodge <= MOVE.dodge.chainFrames;
-      return this.startDash(roll ? 'roll' : 'dodge', c, push);
+      if (this.spend(roll ? STAMINA.roll : STAMINA.dodge)) return this.startDash(roll ? 'roll' : 'dodge', c, push);
     }
 
     let top: number = this.running ? MOVE.run : this.crouched ? MOVE.crouch : c.block || (c.face && this.drawn) ? MOVE.guard : MOVE.walk;
@@ -197,6 +261,7 @@ export class Mover {
 
   private leave(): void {
     this.topY = this.y;
+    this.airTop = MOVE.run;
     this.sinceGround = 0;
     this.crouched = false;
     this.enter('air', 0);
@@ -268,11 +333,11 @@ export class Mover {
   private fly(dt: number, c: Command): void {
     this.sinceGround++;
     this.topY = Math.max(this.topY, this.y);
-    if (this.vy <= 0 && this.sinceGround <= MOVE.coyoteFrames && this.running && c.take('dodge')) this.vy = MOVE.jump;
+    if (this.vy <= 0 && this.sinceGround <= MOVE.coyoteFrames && c.take('jump') && this.spend(STAMINA.jump)) this.vy = MOVE.jump;
     const push = Math.hypot(c.x, c.z);
     this.vx += c.x * MOVE.airControl * dt;
     this.vz += c.z * MOVE.airControl * dt;
-    const top = Math.max(MOVE.run, 0.1);
+    const top = this.airTop;
     if (this.speed > top) this.slow(dt, (this.speed - top) / dt);
     if (push > 0.3 && this.startClimb(0.55, 0.15)) return;
     this.vy -= MOVE.gravity * dt;

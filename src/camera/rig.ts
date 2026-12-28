@@ -33,7 +33,33 @@ export class CameraRig {
   private readonly head = new THREE.Vector3();
   private readonly want = new THREE.Vector3();
 
+  /** A blow pushes the view, and a stiff spring brings it back. */
+  private readonly jolt = new THREE.Vector3();
+  private readonly joltV = new THREE.Vector3();
+  private zoom = 0;
+  private zoomV = 0;
+  /** How strongly blows are felt, 0 to 1. */
+  shake = 1;
+
   constructor(private readonly solids: Solids) {}
+
+  /** Metres per second in the world, and degrees per second of narrowing. */
+  kick(x: number, y: number, z: number, punch = 0): void {
+    this.joltV.x += x * this.shake;
+    this.joltV.y += y * this.shake;
+    this.joltV.z += z * this.shake;
+    this.zoomV -= punch * this.shake;
+  }
+
+  private settle(dt: number): void {
+    for (let left = Math.min(dt, 0.05); left > 1e-6; left -= 1 / 120) {
+      const h = Math.min(left, 1 / 120);
+      this.joltV.addScaledVector(this.jolt, -420 * h).multiplyScalar(Math.exp(-17 * h));
+      this.jolt.addScaledVector(this.joltV, h);
+      this.zoomV = (this.zoomV - 300 * this.zoom * h) * Math.exp(-17 * h);
+      this.zoom += this.zoomV * h;
+    }
+  }
 
   /** Jumps straight behind the subject. */
   reset(s: Subject): void {
@@ -116,12 +142,14 @@ export class CameraRig {
     this.open = free < this.open ? damp(this.open, free, 32, dt) : damp(this.open, free, 3.2, dt);
     const k = Math.min(this.open, lerp(free, 1, 0.04));
     camera.position.lerpVectors(head, this.want, Math.max(0.06, k));
+    this.settle(dt);
+    camera.position.add(this.jolt);
     const floor = this.solids.ground.height(camera.position.x, camera.position.z) + 0.22;
     if (camera.position.y < floor) camera.position.y = floor;
     // Pulled in close it looks over his shoulder instead of into his back.
     this.want.copy(camera.position).add(dir);
     camera.lookAt(this.want);
-    camera.fov = now.fov + (1 - k) * 6;
+    camera.fov = now.fov + (1 - k) * 6 + this.zoom;
     camera.updateProjectionMatrix();
   }
 }

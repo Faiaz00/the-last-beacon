@@ -103,8 +103,19 @@ export function drillYard(): SceneDef {
     birds: [{ x: 10, y: 38, z: -70, count: 11 }],
     actors: [
       { who: 'toma', x: 0, z: 3, heading: Math.PI, pose: 'stand' },
-      { who: 'swordsman', x: -2.6, z: -6.5, heading: 0.25, pose: 'sabreReady' },
+      { who: 'swordsman', x: -2.6, z: -14, heading: 0.25 },
+      { who: 'spearman', x: 2.6, z: -14, heading: 0.1 },
+      { who: 'swordsman', x: 4, z: -14.5, heading: 0.1 },
     ],
+    fight: {
+      inTurn: true, delay: 420,
+      camps: [
+        { title: 'The first scout', who: [{ enemy: 0, x: 0.4, z: -14 }], line: 'You there. Why are you not dead?', farewell: 'One.' },
+        { title: 'The long spear', who: [{ enemy: 1, x: -1, z: -14 }], line: 'He has a sword. Good. I have a tree.', farewell: 'The spear wants room. Do not give it any.' },
+        { title: 'Two at once', who: [{ enemy: 0, x: -3, z: -14 }, { enemy: 1, x: 3.4, z: -14.6 }], line: 'Go round him. Go round!', farewell: 'The road to the river is open.' },
+        { title: 'The last of the patrol', who: [{ enemy: 0, x: -4, z: -13.5 }, { enemy: 2, x: 0, z: -14.8 }, { enemy: 1, x: 4, z: -14 }], farewell: 'Nobody left to tell them. Not from here.' },
+      ],
+    },
     camera: { yaw: 0.2, pitch: 0.18, distance: 3.8, fov: 61, side: 0.6, up: 0.3 },
     look: { exposure: 1.2, shafts: 0.08, saturation: 1.16, shadowTint: [0.93, 0.98, 1.08], lightTint: [1.04, 1.0, 0.93] },
   };

@@ -83,10 +83,10 @@ describe('dodging and jumping', () => {
     while (m.mode === 'roll') m.step(1 / 60, press({ z: 1 }));
     expect(m.z - z).toBeGreaterThan(MOVE.dodge.distance);
   });
-  it('jumps only when running, and lands', () => {
+  it('jumps when running and when standing, and lands', () => {
     const m = new Mover(new Solids(flat), dry);
     run(m, 40, press({ z: 1, run: true }));
-    m.step(1 / 60, press({ z: 1, run: true }, 'dodge'));
+    m.step(1 / 60, press({ z: 1, run: true }, 'jump'));
     let top = 0;
     for (let i = 0; i < 60; i++) {
       m.step(1 / 60, press({ z: 1, run: true }));
