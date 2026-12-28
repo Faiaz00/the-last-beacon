@@ -190,6 +190,10 @@ export class World {
     return this.fires.length > 0;
   }
 
+  get fireSpots(): { x: number; y: number; z: number; radius: number; height: number }[] {
+    return this.fires.map((f) => f.def);
+  }
+
   get player(): Actor {
     return this.actors[0]!;
   }

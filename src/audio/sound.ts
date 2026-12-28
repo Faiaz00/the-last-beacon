@@ -1,0 +1,231 @@
+import type * as THREE from 'three';
+import type { Actor } from '../actors/actor';
+import type { Fighter } from '../combat/fighter';
+import { smooth } from '../core/math';
+import type { Play } from '../game/play';
+import { Ambience } from './ambience';
+import { Kit } from './kit';
+import { Music } from './music';
+import * as V from './voices';
+
+export interface Levels {
+  music: number;
+  effects: number;
+  ambience: number;
+}
+
+/** The ears of the game. Hears the fight and the world, never touches them. */
+export class Sound {
+  private ctx: AudioContext | null = null;
+  private kit!: Kit;
+  private music!: Music;
+  private ambience!: Ambience;
+  private buses!: Record<keyof Levels, GainNode>;
+  private wet!: GainNode;
+  private master!: GainNode;
+  private play: Play | null = null;
+  private offs: (() => void)[] = [];
+  private camera: THREE.PerspectiveCamera | null = null;
+  private readonly was = new Map<Fighter, { hand: string; mode: string; act: number }>();
+  private quiet = 0;
+  private heard = -1;
+  levels: Levels = { music: 0.7, effects: 0.9, ambience: 0.8 };
+  muted = false;
+
+  /** Browsers only allow sound after the first click or key. */
+  wake(): void {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      return;
+    }
+    const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
+    this.kit = new Kit(ctx);
+    const press = ctx.createDynamicsCompressor();
+    press.threshold.value = -14;
+    press.ratio.value = 5;
+    press.attack.value = 0.003;
+    press.release.value = 0.16;
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    this.master.gain.linearRampToValueAtTime(0.85, ctx.currentTime + 0.8);
+    this.master.connect(press).connect(ctx.destination);
+    const room = ctx.createConvolver();
+    room.buffer = this.kit.room();
+    this.wet = ctx.createGain();
+    this.wet.gain.value = 0.34;
+    this.wet.connect(room).connect(this.master);
+    const bus = (n: keyof Levels, send: number): GainNode => {
+      const g = ctx.createGain();
+      g.gain.value = this.levels[n];
+      g.connect(this.master);
+      if (send) {
+        const s = ctx.createGain();
+        s.gain.value = send;
+        g.connect(s).connect(this.wet);
+      }
+      return g;
+    };
+    this.buses = { music: bus('music', 0.7), effects: bus('effects', 0.55), ambience: bus('ambience', 0) };
+    this.music = new Music(this.kit, this.buses.music);
+    this.ambience = new Ambience(this.kit, this.buses.ambience);
+  }
+
+  /** Listens to another place from now on. */
+  attend(play: Play): void {
+    for (const off of this.offs) off();
+    this.was.clear();
+    this.play = play;
+    const { events } = play.fight;
+    const weapon = (f: Fighter): Parameters<typeof V.whoosh>[0] => (f.team === 0 ? f.arms : f.kind.edges.length > 1 ? 'spear' : f.kind.name === 'Brute' ? 'club' : 'sword');
+    const deep = (f: Fighter): number => (f.team === 0 ? 1.08 : 1.12 - 0.22 * (f.figure.manner.wide ?? 1));
+    this.offs = [
+      events.on('swing', ({ who }) => {
+        const heavy = !!who.act?.move?.heavy;
+        this.from(who, V.whoosh(weapon(who), heavy));
+        if (heavy || this.luck(who.team ? 0.5 : 0.28)) this.from(who, V.effort(deep(who), heavy), 1.4);
+      }),
+      events.on('tell', ({ who, tell }) => this.from(who, V.tell(tell), 1)),
+      events.on('blow', (b) => {
+        const w = weapon(b.from);
+        if (b.outcome === 'hit') {
+          this.from(b.to, V.strike(w, b.heavy || b.crit), 1.1);
+          if (b.unseen) this.from(b.to, V.quietKill);
+          else if (this.luck(0.6)) this.from(b.to, V.effort(deep(b.to), b.heavy), 1.3);
+        } else if (b.outcome === 'block') this.from(b.to, V.block(b.heavy));
+        else if (b.outcome === 'parry') this.from(b.to, V.parry);
+        else if (b.outcome === 'perfect') {
+          this.from(b.to, V.perfect, 0.95);
+          this.duck(0.35, 0.9);
+        } else this.from(b.to, V.dash, 1.2);
+      }),
+      events.on('broken', ({ who }) => this.from(who, V.broken)),
+      events.on('dead', ({ who }) => {
+        this.from(who, V.effort(deep(who) * 0.86, true), 1);
+        this.from(who, V.fall, 0.9, 0.52);
+      }),
+      events.on('charged', ({ who }) => this.from(who, V.charge)),
+      events.on('flow', ({ who }) => this.from(who, V.charge, 0.5)),
+      events.on('skill', ({ who }) => this.from(who, V.skill)),
+      events.on('heal', ({ who }) => this.from(who, V.heal)),
+      events.on('phase', ({ who }) => {
+        this.from(who, V.horn);
+        this.from(who, V.drum(0.6, 1.3));
+      }),
+      events.on('wake', ({ who }) => {
+        if (this.quiet > 0) return;
+        this.quiet = 60;
+        this.from(who, V.seen, 0.8);
+      }),
+      play.bout.events.on('lost', () => this.ui(V.lost)),
+      play.bout.events.on('cleared', () => this.ui(V.won, 0.5)),
+      play.bout.events.on('camp', ({ camp }) => camp.boss && this.ui(V.horn)),
+    ];
+  }
+
+  private luck(p: number): boolean {
+    return !!this.ctx && this.kit.rng.next() < p;
+  }
+
+  /** A sound that comes from somewhere: quieter far away, and from its own side. */
+  at(x: number, y: number, z: number, voice: V.Voice, level = 1, delay = 0): void {
+    if (!this.ctx || this.muted || !this.camera || this.ctx.state !== 'running') return;
+    const p = this.camera.position;
+    const [dx, dy, dz] = [x - p.x, y - p.y, z - p.z];
+    const d = Math.hypot(dx, dy, dz);
+    const g = this.ctx.createGain();
+    g.gain.value = (level * 4.2) / (4.2 + Math.max(0, d - 3) * 1.15);
+    if (g.gain.value < 0.02) return;
+    const e = this.camera.matrixWorld.elements;
+    const pan = this.ctx.createStereoPanner();
+    pan.pan.value = d > 0.1 ? Math.max(-0.8, Math.min(0.8, ((dx * e[0]! + dy * e[1]! + dz * e[2]!) / d) * 0.9)) : 0;
+    g.connect(pan).connect(this.buses.effects);
+    voice(this.kit, g, this.ctx.currentTime + 0.002 + delay);
+  }
+  private from(f: Fighter, voice: V.Voice, level = 1, delay = 0): void {
+    this.at(f.x, f.mover.y + 1.1, f.z, voice, level, delay);
+  }
+  ui(voice: V.Voice, delay = 0, level = 0.8): void {
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+    const g = this.ctx.createGain();
+    g.gain.value = level;
+    g.connect(this.buses.effects);
+    voice(this.kit, g, this.ctx.currentTime + 0.002 + delay);
+  }
+
+  /** The music steps back for a moment, so one sound can ring. */
+  private duck(to: number, seconds: number): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const n of ['music', 'ambience'] as const) {
+      this.buses[n].gain.setTargetAtTime(this.levels[n] * to, t, 0.02);
+      this.buses[n].gain.setTargetAtTime(this.levels[n], t + seconds * 0.4, seconds * 0.35);
+    }
+  }
+
+  mute(): boolean {
+    this.muted = !this.muted;
+    if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.85, this.ctx.currentTime, 0.05);
+    return this.muted;
+  }
+
+  /** Once per simulation step: feet, hands and falls. */
+  step(): void {
+    const { play } = this;
+    if (!play || !this.ctx) return;
+    if (this.quiet > 0) this.quiet--;
+    const { world, fight } = play;
+    for (const f of fight.fighters) {
+      if (f.away) continue;
+      const m = f.mover;
+      let w = this.was.get(f);
+      if (!w) this.was.set(f, (w = { hand: m.hand, mode: m.mode, act: 0 }));
+      const wet = (world.water?.levelAt(m.x, m.z) ?? -1e4) > m.y + 0.03;
+      if (!f.pause) {
+        const { grass } = m.speed > 0.2 ? world.def.terrain.splat(m.x, m.z) : { grass: 0 };
+        const on: V.Footing = wet ? 'water' : m.y > world.terrain.height(m.x, m.z) + 0.12 ? 'stone' : grass > 0.5 ? 'grass' : 'earth';
+        const hush = m.crouched ? 0.22 : 1;
+        for (const s of (f.figure as Actor).animator.landed) this.at(s.x, s.y, s.z, V.step(on, s.force * hush), (f.team ? 0.75 : 0.6) * (on === 'water' ? 2 : 1));
+        if (m.impact > 2) this.from(f, V.land(Math.min(1, m.impact / 9)));
+      }
+      if (m.mode !== w.mode && (m.mode === 'dodge' || m.mode === 'roll')) this.from(f, V.dash, 0.8);
+      if (m.hand !== w.hand) {
+        if (m.hand === 'draw') this.from(f, V.draw(f.arms), f.team ? 0.6 : 0.8);
+        else if (m.hand === 'sheathe') this.from(f, V.sheathe, 0.8);
+      }
+      w.mode = m.mode;
+      w.hand = m.hand;
+    }
+  }
+
+  /** Once per picture. */
+  update(camera: THREE.PerspectiveCamera): void {
+    this.camera = camera;
+    const { play, ctx } = this;
+    if (!play || !ctx || ctx.state !== 'running') return;
+    const { world, fight, bout } = play;
+    const now = ctx.currentTime;
+    if (now - this.heard < 0.06) return;
+    this.heard = now;
+    const p = fight.player;
+    const watched = fight.fighters.some((f) => f.team === 1 && !f.dead && !f.away && !f.aware && (f.notice > 0.2 || p.reach(f) < 14));
+    this.music.stage = bout.boss?.stage ?? 0;
+    this.music.tension = bout.phase === 'lost' || bout.phase === 'firstCut' || play.still ? 'silent' : bout.boss ? 'boss' : bout.phase === 'fight' && fight.hunters().length ? 'fight' : bout.phase === 'coming' || watched ? 'watched' : 'calm';
+    this.music.update(now);
+    const c = camera.position;
+    let river = 0;
+    let sea = 0;
+    const { water } = world.def;
+    if (water?.river) {
+      let d = 1e3;
+      for (const r of water.river) d = Math.min(d, Math.hypot(r.x - c.x, r.z - c.z) - r.w);
+      river = 1 - smooth(0, 26, d);
+    } else if (water) sea = 1 - smooth(1, 26, world.terrain.height(c.x, c.z) - (water.level ?? 0));
+    let fire = 0;
+    if (world.burning) for (const f of world.fireSpots) fire = Math.max(fire, Math.min(1, 0.35 + f.radius) * (1 - smooth(1, 12 + f.height * 4, Math.hypot(f.x - c.x, f.y - c.y, f.z - c.z))));
+    this.ambience.update(now, {
+      gust: world.wind.gustAt(c.x, c.z), river, sea, fire, rain: world.weather.wet, night: world.def.mood === 'moon' || world.def.mood === 'night' ? 1 : 0,
+      leaves: world.def.trees ? 1 : 0.4, hush: bout.hush,
+    });
+    this.wet.gain.setTargetAtTime(0.34 + 0.3 * bout.hush, now, 0.2);
+  }
+}

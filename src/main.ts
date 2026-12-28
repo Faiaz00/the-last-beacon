@@ -18,6 +18,7 @@ import { createRenderer, showUnsupported } from './render/gl';
 import { G } from './render/globals';
 import { loadFont } from './render/glyphs';
 import { Pipeline } from './render/pipeline';
+import { Sound } from './audio/sound';
 import { World } from './world/scene';
 
 declare global {
@@ -195,6 +196,8 @@ const PLACES = [drillYard, ...Object.values(SHOTS)];
 
 function play(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, first: number): void {
   const input = new Input(canvas);
+  const sound = new Sound();
+  for (const e of ['mousedown', 'keydown'] as const) addEventListener(e, () => sound.wake());
   const focus = new THREE.Vector3();
   let now: Play;
   let place = first;
@@ -203,6 +206,7 @@ function play(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, firs
     now.world.publish(camera, alpha);
     now.effects.bursts.publish();
     now.write(dt);
+    sound.update(camera);
     const p = now.world.player.position;
     pipe.render(now.world.list, camera, focus.set(p.x, p.y + 0.8, p.z));
   };
@@ -213,6 +217,7 @@ function play(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, firs
     const world = new World(PLACES[place]!(), pipe, noise, {});
     now = new Play(world, input, pipe);
     now.help = help;
+    sound.attend(now);
     pipe.reset();
     const advance = (seconds: number): void => {
       for (let i = Math.round(seconds / STEP); i > 0; i--) now.step(STEP);
@@ -226,8 +231,9 @@ function play(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, firs
     if (e.code === 'BracketRight') open(place + 1);
     else if (e.code === 'BracketLeft') open(place - 1);
     else if (e.code === 'KeyH') now.toggleHelp();
+    else if (e.code === 'KeyN') now.hud.toast(sound.mute() ? 'sound off' : 'sound on');
   });
-  startLoop(() => now.step(STEP), (alpha, dt) => draw(Math.min(dt, 0.05), alpha), () => now.rate);
+  startLoop(() => { now.step(STEP); sound.step(); }, (alpha, dt) => draw(Math.min(dt, 0.05), alpha), () => now.rate);
   document.documentElement.dataset.ready = '1';
 }
 
