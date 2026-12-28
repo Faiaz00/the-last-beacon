@@ -5,7 +5,7 @@
 ## Done
 - Spec copied to `docs/SPEC.md`, unchanged.
 - `docs/PLAN.md`, `docs/DECISIONS.md` and `CLAUDE.md` written.
-- All packages from PLAN section 8 installed at exact versions, with a lockfile. Playwright's own browsers are not downloaded.
+- All packages from PLAN section 8 installed at exact versions, with a lockfile. Playwright's Chromium 161 is installed too.
 
 ## Next
 1. Get approval of the plan and an answer on decision 15 (originality).
@@ -18,3 +18,4 @@ None. There is no game code yet.
 ## Environment
 - MacBook with Apple M4, 16 GB, Retina display. Node 24.16, npm 11.13.
 - Chrome and Safari installed. Firefox and Edge are not.
+- Launch Playwright's Chromium with `--use-angle=metal`. Without it, it draws on the CPU (SwiftShader), so captures are slow and frame times mean nothing. With it: Apple M4, 8 draw buffers, half-float targets and GPU timer queries all available.

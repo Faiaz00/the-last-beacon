@@ -148,4 +148,4 @@ Fourteen missions share eight maps, so the art time goes into depth instead of q
 Bundled in the game: `three` 0.188.0, `three-mesh-bvh` 0.10.1, `@fontsource/jetbrains-mono` 6.0.1.
 Development only: `vite` 8.4.6, `typescript` 7.1.2, `vitest` 5.1.2, `@playwright/test` 1.66.1, `@types/three` 0.188.0.
 
-Captures use the Chrome already installed here. Playwright's own Firefox and WebKit builds are needed later for browser checks.
+Captures use Playwright's Chromium, launched with `--use-angle=metal` so it draws on the real GPU. Playwright's Firefox and WebKit builds are needed later for browser checks.
