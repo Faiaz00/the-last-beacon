@@ -13,6 +13,8 @@ Status is **proposed** until the plan is approved.
 | 4 | A face 60 rows tall is impossible at 55 degrees from 1.6 m | Conversations use a long lens of about 17 degrees, measured from camera to speaker | proposed |
 | 5 | The draw call and triangle limits do not say whether shadows count | They cover the main view. Shadow maps get their own equal budget | proposed |
 
+| 16 | The spec draws all surfaces on one fixed screen grid. The user's visual reference ([REFERENCE.md](REFERENCE.md)) fixes the letters to the figure's body, which reads as more solid and does not crawl | Use three kinds of letters. **Surface letters**, fixed to the mesh and drawn at screen resolution, for people, weapons and key props. **Free letters** for grass, needles and leaves. **Grid letters**, as in SPEC 4.2, for terrain, rock, buildings, water, sky and anything too far away for its letters to be readable. Toma then loses whole letters from his body, which replaces the method in decision 2. Prove it beside the grid-only version at the start of M1 and keep the better one | proposed |
+
 ## Combat and controls
 
 | # | Issue in the spec | Decision | Status |

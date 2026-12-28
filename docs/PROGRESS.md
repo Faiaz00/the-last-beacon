@@ -6,11 +6,11 @@
 - Spec copied to `docs/SPEC.md`, unchanged.
 - `docs/PLAN.md`, `docs/DECISIONS.md` and `CLAUDE.md` written.
 - All packages from PLAN section 8 installed at exact versions, with a lockfile. Playwright's Chromium 161 is installed too.
-
 - Public repository: https://github.com/Faiaz00/the-last-beacon. Every update is pushed to `main`.
+- `docs/REFERENCE.md` records the user's visual reference and what to take from it.
 
 ## Next
-1. Get approval of the plan and an answer on decision 15 (originality).
+1. Get approval of the plan and an answer on decisions 15 (originality) and 16 (letters fixed to surfaces).
 2. Finish M0: empty project that builds, tests that run, one lit cube proving the needed WebGL2 features.
 3. Start M1.
 

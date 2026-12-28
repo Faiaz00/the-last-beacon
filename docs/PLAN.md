@@ -31,6 +31,7 @@ Each step ends with a capture that I open and criticise.
 
 1. **Glyphs.** Atlas from JetBrains Mono, ink measurement of 95 characters, lookup layers.
 2. **ASCII pass on a plain test scene** (sphere, box, ground). Tune contrast, colour and temporal hold here, before any art exists.
+   Then build surface letters on a curved, moving shape and compare them side by side with grid letters (decision 16, [REFERENCE.md](REFERENCE.md)).
 3. **Light.** Sun and moon, 3 cascades, stepped diffuse, cool shadows, rim light.
 4. **Occlusion and edges.** Contact shadows, outlines with direction.
 5. **Materials.** 16 procedural patterns, distance fading.
