@@ -126,7 +126,7 @@ export class Hud {
       if (line.left <= 0) this.lines.shift();
     }
     if (this.card) {
-      this.card.left -= dt;
+      this.card.left -= dt * (this.fight.hunters().length ? 4 : 1);
       this.centre(30, ` ${this.card.title} `, 'paper', 3);
       this.centre(34, ` ${this.card.note} `, 'dim');
       if (this.card.left <= 0) this.card = null;

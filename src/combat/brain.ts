@@ -157,7 +157,7 @@ export class Brain implements Command {
       if (act.kind !== 'attack') {
         this.plan = null;
         // Hurt twice in a row he covers, and does not wait for a third.
-        if (act.kind === 'flinch' && act.frame === 1 && me.flinches >= (rng.next() < 0.7 ? 1 : 2)) this.cover = 40;
+        if (act.kind === 'flinch' && act.frame === 1 && me.flinches >= (rng.next() < 0.7 ? 1 : 2)) this.cover = me.kind.phases ? 0 : 40;
         if (act.guarded) {
           this.block = this.cover > 0;
           // A blade that bounced off his guard leaves an opening he knows how to use.
@@ -188,7 +188,10 @@ export class Brain implements Command {
       return;
     }
 
-    this.react(d);
+    if (me.temper > 0) {
+      this.cover = this.coverIn = this.retreat = 0;
+      this.patience = 0;
+    } else this.react(d);
     if (this.coverIn > 0 && --this.coverIn === 0) this.cover = 30;
     if (this.cover > 0) {
       this.cover--;

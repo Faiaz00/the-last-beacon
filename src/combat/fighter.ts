@@ -74,6 +74,8 @@ export class Fighter {
   order: { move: string; wait: number } | null = null;
   /** Flinches in a row, and frames since the last one. */
   flinches = 0;
+  /** Frames in which a boss stands through every blow, because he has had enough of it. */
+  temper = 0;
   sinceHurt = NEVER;
   sinceLoss = NEVER;
   readonly blades: Trail[] = [trail(), trail()];
@@ -276,7 +278,7 @@ export class Fighter {
     this.health = this.kind.health;
     this.posture = this.kind.posture;
     this.order = null;
-    this.pause = this.counter = this.side = this.flinches = 0;
+    this.pause = this.counter = this.side = this.flinches = this.temper = 0;
     this.sinceHurt = this.sinceLoss = NEVER;
     this.parryAge = NEVER;
     this.figure.down = false;
@@ -307,6 +309,7 @@ export class Fighter {
     this.sinceTap++;
     this.sinceHurt++;
     this.sinceLoss++;
+    if (this.temper > 0) this.temper--;
     if (this.sinceHurt > 60) this.flinches = 0;
     if (this.counter > 0) this.counter--;
     if (this.side > 0) this.side--;

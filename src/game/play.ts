@@ -81,6 +81,7 @@ export class Play {
     });
     this.bout.events.on('again', () => {
       this.pilot.target = null;
+      if (journey?.bag) this.fight.player.pack!.restore(journey.bag);
       this.look();
     });
     if (journey && place) {

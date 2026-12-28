@@ -122,7 +122,7 @@ export const KINDS: Record<KindName, Kind> = {
     ],
   },
   masanari: {
-    name: 'Kuga Masanari', title: 'the Captain who Lived', health: 300, posture: 230, weak: 'middle', edges: [main(0.16, 1.0)], ring: [2.4, 3.4],
+    name: 'Kuga Masanari', title: 'the Captain who Lived', health: 350, posture: 240, weak: 'middle', edges: [main(0.16, 1.0)], ring: [2.4, 3.4],
     plans: [
       { moves: ['captainOne', 'captainTwo'], from: 0, to: 2.6, weight: 5, delay: [0, 26] },
       { moves: ['captainOne', 'captainTwo', 'captainThree'], from: 0, to: 2.6, weight: 3, delay: [0, 18] },
@@ -146,7 +146,7 @@ export const KINDS: Record<KindName, Kind> = {
     ],
   },
   arslan: {
-    name: 'Arslan Noyan', title: 'Commander of the Vanguard', health: 340, posture: 250, weak: 'high', edges: [main(0.14, 0.96)], ring: [2.6, 3.8], learns: true,
+    name: 'Arslan Noyan', title: 'Commander of the Vanguard', health: 430, posture: 270, weak: 'high', edges: [main(0.14, 0.96)], ring: [2.6, 3.8], learns: true,
     plans: [
       { moves: ['sabreSlash', 'sabreReturn', 'sabreChop'], from: 0, to: 2.6, weight: 4, delay: [0, 26] },
       { moves: ['sabreSpin', 'sabreReturn'], from: 0, to: 2.6, weight: 3, delay: [0, 14] },

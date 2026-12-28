@@ -318,6 +318,14 @@ export class Fight {
     if (o.team === 1 && !heavy && o.attacking && o.act!.frame >= o.act!.move!.windup - (o.act!.move!.warn ?? 0) && o.act!.frame <= o.act!.move!.windup + o.act!.move!.active) return;
     // Big men and masters stand through a good deal.
     if (o.kind.steady && !unseen && this.rng.next() < o.kind.steady * (heavy ? 0.5 : 1)) return;
+    if (o.kind.phases && !unseen) {
+      if (o.temper > 0) return;
+      if (o.flinches >= COMBAT.temper.after) {
+        o.flinches = 0;
+        o.temper = COMBAT.temper.frames;
+        return;
+      }
+    }
     o.flinches++;
     const short = o.team === 1 && o.flinches >= COMBAT.flinchChain;
     if (heavy) o.suffer('knock', COMBAT.knock, x, z, move.push, side);

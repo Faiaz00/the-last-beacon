@@ -7,6 +7,7 @@ import type { PoseName } from '../src/actors/poses';
 import { Bout, type Camp } from '../src/combat/bout';
 import { Fight } from '../src/combat/fight';
 import type { Fighter } from '../src/combat/fighter';
+import { Pack } from '../src/combat/pack';
 import { Solids } from '../src/world/solids';
 
 export const STEP = 1 / 60;
@@ -69,7 +70,7 @@ export function arena(kinds: KindName[], seed = 1): { fight: Fight; hands: Hands
 }
 
 /** `nerve` 1 answers nearly every attack, 0 only swings. */
-export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: number, most = 60 * 240): { won: boolean; round: number; health: number; frames: number; log: Record<string, number> } {
+export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: number, most = 60 * 240, food = false): { won: boolean; round: number; health: number; frames: number; log: Record<string, number> } {
   const solids = new Solids(flat);
   const fight = new Fight(seed);
   const hands = new Hands();
@@ -78,6 +79,7 @@ export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: num
   const bout = new Bout(fight, rounds, solids, { x: 0, z: 0, heading: Math.PI }, { delay: 30, inTurn: true });
   const p = fight.player;
   p.mover.place(0, 0, Math.PI);
+  if (food) p.pack = new Pack();
   const log: Record<string, number> = {};
   const count = (k: string): void => void (log[k] = (log[k] ?? 0) + 1);
   fight.events.on('blow', (b) => count(`${b.to.team ? 'enemy' : 'toma'} ${b.outcome}`));
@@ -111,6 +113,7 @@ export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: num
         }
         plan = null;
       }
+      if (food && p.health < 50 && !threat && !p.act) hands.press('heal');
       const open = !threat || nerve === 0;
       if (rest > 0) rest--;
       if (open) {

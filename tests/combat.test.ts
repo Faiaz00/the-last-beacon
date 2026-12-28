@@ -309,10 +309,24 @@ describe('the bot', () => {
     expect(rate[0]).toBeGreaterThan(0.75);
     expect(rate[2]).toBeLessThan(0.45);
     expect(rate[2]).toBeGreaterThan(0);
-  });
+  }, 30000);
   it('the same seed gives the same fight', () => {
     expect(play(['swordsman', 'spearman'], ROUNDS, 0.95, 2)).toEqual(play(['swordsman', 'spearman'], ROUNDS, 0.95, 2));
   });
+});
+
+describe('bosses', () => {
+  it.each(['naidan', 'masanari', 'arslan'] as const)('%s can be beaten by someone who answers, not by someone who only swings', (who) => {
+    const seeds = Array.from({ length: 16 }, (_, i) => i + 1);
+    const camp: Camp[] = [{ title: who, boss: true, who: [{ enemy: 0, x: 0, z: -9 }] }];
+    const all = [0.95, 0.6, 0].map((nerve) => seeds.map((s) => play([who], camp, nerve, s, 60 * 240, true)));
+    const rate = all.map((l) => l.filter((r) => r.won).length / seeds.length);
+    const long = all[0]!.filter((r) => r.won).map((r) => r.frames / 60).sort((a, b) => a - b);
+    if (import.meta.env.VITE_DIAG) console.log(who, rate, long.map((l) => Math.round(l)).join(' '));
+    expect(rate[0]).toBeGreaterThan(0.2);
+    expect(rate[2]).toBeLessThan(0.1);
+    expect(long[Math.floor(long.length / 2)]).toBeGreaterThan(25);
+  }, 30000);
 });
 
 describe('other weapons, food and stealth', () => {

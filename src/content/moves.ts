@@ -157,6 +157,8 @@ export const COMBAT = {
   flinch: 22, knock: 34, die: 96,
   /** After this many flinches in a row an enemy covers up. */
   flinchChain: 2,
+  /** After this many a boss has had enough: he stands through the next blows and answers. */
+  temper: { after: 2, frames: 58 },
   /** Frames after a blow's last active frame in which the next light attack, a dodge or a parry may begin. */
   chain: 3, cancel: 5,
   /** Extra frames before the next cut when a guard stopped this one. */

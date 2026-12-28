@@ -43,6 +43,11 @@ export class Pack {
     return true;
   }
 
+  /** What was eaten in a fight that was lost comes back with him. */
+  restore(data: PackData): void {
+    for (const n of ITEM_NAMES) this.items[n] = Math.max(this.items[n], data.items[n] ?? 0);
+  }
+
   data(arms: Arms): PackData {
     return { items: { ...this.items }, charms: [...this.charms], item: this.item, arms };
   }
