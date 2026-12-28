@@ -17,6 +17,9 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 | 17 | Flat areas such as sky, sand and distant hills pick the same character in every cell and turn into an even dot pattern | Every surface carries broad and fine marks fixed to the world, sized by distance. The sky has brush strokes that travel with the clouds | done in M1 |
 | 18 | A true mirror hides shadows, so fighters would cast none on water | Shadows darken the reflection by half | done in M1 |
 | 19 | The hill's own shadow would keep the beacon's light out of the valley | Lamp shadows fade out between 26 and 46 m from the fire | done in M1 |
+| 20 | Things between the camera and Toma would hide him | Walls pull the camera in. Trees, posts, fences and grass instead open a gap of missing letters around him | done in M2 |
+| 21 | A practice place was not listed for M2, but movement cannot be judged on a plain floor | An old drill yard: steps, crates, a roof, a fence, a log over a stream, slopes, and a partner to lock on to. It is the start page until the title screen exists | done in M2 |
+| 22 | The losing-characters effect needs a value before honour exists | `-` and `=` set it by hand in the drill yard. The story will drive it from M5 on | done in M2 |
 
 ## Combat and controls
 

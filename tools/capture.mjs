@@ -17,10 +17,12 @@ await Promise.all(
     const page = await browser.newPage({ viewport: { width, height } });
     const problems = [];
     page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && problems.push(m.text().slice(0, 1800)));
-    page.on('pageerror', (e) => problems.push(e.message));
+    // A broken page fails at once instead of waiting for the timeout.
+    const broken = new Promise((_, no) => page.on('pageerror', (e) => no(new Error(e.message))));
+    broken.catch(() => undefined);
     try {
       await page.goto(`${base}?${query}`);
-      await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 15000 });
+      await Promise.race([page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 15000 }), broken]);
       await page.screenshot({ path: `captures/${name}.png` });
       console.log(`captures/${name}.png`);
     } catch (e) {

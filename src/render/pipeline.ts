@@ -140,6 +140,7 @@ export class Pipeline {
     this.glyphs.resize(w / this.grid.cols, h / this.grid.rows);
     this.p.grid.uniforms.uAtlas!.value = this.p.final.uniforms.uAtlas!.value = this.glyphs.atlas;
     G.uScreen.value.set(w, h);
+    G.uGeoScale.value = h / this.t.g.height;
   }
 
   /** Forget held characters, for cuts and new scenes. */

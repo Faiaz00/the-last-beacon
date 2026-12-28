@@ -1,6 +1,6 @@
 # Progress
 
-**Current milestone:** M1 is built. Waiting at **PLAY STOP 1** for the user's verdict. Do not start M2 before they agree.
+**Current milestone:** M2 is built. PLAY STOP 1 is passed: the look is approved and must stay as it is. Next is M3, the duel, which ends at **PLAY STOP 2**.
 
 ## Done
 - **M0:** spec, plan, decisions, project, tests, repository.
@@ -10,6 +10,15 @@
   - Toma and the Swordsman: 21 bones, hands and feet placed by inverse kinematics, five standing poses that breathe, simulated headband tails, cords and hair.
   - Four places as data in `src/content/shots.ts`: hero shots 1, 3, 9 and 11.
   - Look-around build: orbit, zoom, movable sun, rain and snow, beacon on and off.
+
+- **M2, the body:**
+  - Movement is pure logic: `src/actors/mover.ts` with collision in `src/world/solids.ts`. Walk, run, crouch, jump, dodge, roll, climb, vault, balance, draw, sheathe, three guards, block.
+  - Animation: `animator.ts` blends key poses, `footwork.ts` locks each planted foot to one spot in the world.
+  - Keyboard, mouse and gamepad in `src/core/input.ts`, binds in `src/content/controls.ts`.
+  - Follow camera in `src/camera/rig.ts`, numbers per situation in `src/content/camera.ts`: springs, walls, slow drift behind him, lock on. The aim, first cut and talk views have numbers but nothing uses them yet.
+  - The drill yard (`src/content/yard.ts`) is the start page.
+  - Losing characters: letters leave his edges from 31 on, he is mostly gaps from 66 on. Blade, face and shadow stay.
+  - All 14 characters in `src/actors/cast.ts`. Only Toma and the Swordsman stand in a place so far.
 
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
@@ -21,20 +30,28 @@
 
 Budget is 5 ms on this machine. Live frame rate is 60. Integrated graphics have not been tried on real hardware.
 
+M2 repeated these four within 0.1 ms and 0.7 points of the numbers above. The same frames of M1 and M2 differ by at most 0.4 of 255 levels after blurring. The drill yard runs at 60 fps with 731 thousand triangles.
+
+Movement, measured by the tests on the real skeleton, 15 moves, all 14 characters: planted feet slide less than 2 cm, no bone jumps, cloth never tears off. The two most alike silhouettes at 20 rows share less than 75% of their shape.
+
 ## How to look and check
-- `npm run dev`, then http://localhost:5173. Keys are listed on screen. `?shot=9` opens a place directly.
-- The tools use the same running server. Only one dev server can run per project:
+- `npm run dev`, then http://localhost:5173 plays the drill yard. Keys are listed on screen. `[` and `]` change place.
+- `?shot=9` looks around a hero shot. `?turntable` shows everyone doing everything, arrow keys pick person and move. `?silhouettes` shows the flat shapes.
+- `npm test` runs the tests. `VITE_DIAG=1 npx vitest run --silent=false` prints the measurements.
+- The tools use the running server. Only one dev server can run per project:
+  - `node tools/play.mjs` plays the yard with real keys and takes pictures.
+  - `node tools/turntable.mjs toma 1,2,8` saves contact sheets of moves from six sides.
   - `node tools/capture.mjs name=shot=1&still` saves a picture to `captures/`.
-  - `node tools/measure.mjs` checks motion, flicker, shimmer and frame time.
+  - `node tools/measure.mjs` checks motion, flicker, shimmer and frame time. Run it alone.
   - `node tools/circle.mjs 1` takes eight views around Toma.
-  - `node tools/controls.mjs` presses every key and reads the frame rate.
+  - `node tools/controls.mjs` presses every key of the look-around build.
 
 ## Next
-1. PLAY STOP 1: apply what the user says about the look.
-2. M2, movement and camera.
+1. M3, the duel: combat rules as pure functions with tests, then attacks, enemies, first cut and combat sound. Then PLAY STOP 2.
 
 ## Known limits
-- Nobody can walk yet: that is M2. Poses are standing poses only.
+- Attack keys do nothing yet except draw the sword: that is M3. The partner in the yard does not move.
+- Gamepad code is written but has not been tried with a real gamepad.
 - Shot 3 draws 1.17 million triangles counting shadows, above the 800 thousand planned in `docs/PLAN.md`, but inside the time budget. Far pines there need a cheaper mesh.
 - Close-up faces are good enough to recognise Toma. Speaking faces come with the conversations.
 

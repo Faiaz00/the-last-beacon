@@ -42,8 +42,8 @@ function ridge(): SceneDef {
         return out;
       },
     },
-    props: (b, h, rng) => {
-      for (const [x, z, r] of [[-3.2, -5.5, 0.55], [2.9, -9, 0.8], [-5.8, -11, 1.2], [4.8, -3.5, 0.4], [3.6, -16, 1.1]] as const) rock(b, x + crest(z), h(x + crest(z), z) + r * 0.1, z, r, rng, 0x82746a, 0.2);
+    props: (b, h, rng, solids) => {
+      for (const [x, z, r] of [[-3.2, -5.5, 0.55], [2.9, -9, 0.8], [-5.8, -11, 1.2], [4.8, -3.5, 0.4], [3.6, -16, 1.1]] as const) rock(b, x + crest(z), h(x + crest(z), z) + r * 0.1, z, r, rng, 0x82746a, 0.2, solids);
     },
     birds: [{ x: 20, y: 74, z: -190, count: 16 }, { x: -60, y: 90, z: -260, count: 11 }],
     actors: [{ who: 'toma', x: crest(0), z: 0, heading: Math.PI + 0.06, pose: 'stand' }],
@@ -89,8 +89,8 @@ function moonwater(): SceneDef {
         return out;
       },
     },
-    props: (b, h, rng) => {
-      for (const [x, z, r] of [[-9.2, -3.5, 0.6], [-10.3, -4.2, 0.35], [5.4, -8, 0.9], [6.7, -7, 0.45], [-15, -9, 1.3], [3.2, 5.5, 0.4]] as const) rock(b, x, h(x, z) + r * 0.25, z, r, rng, 0x6b7280, 0.3);
+    props: (b, h, rng, solids) => {
+      for (const [x, z, r] of [[-9.2, -3.5, 0.6], [-10.3, -4.2, 0.35], [5.4, -8, 0.9], [6.7, -7, 0.45], [-15, -9, 1.3], [3.2, 5.5, 0.4]] as const) rock(b, x, h(x, z) + r * 0.25, z, r, rng, 0x6b7280, 0.3, solids);
       for (const [x, z] of [[-6.2, -15.5], [8.6, -16.2]] as const) {
         const y = h(x, z);
         b.tube([{ c: new THREE.Vector3(x, y - 0.3, z), rx: 0.05, rz: 0.05 }, { c: new THREE.Vector3(x, y + 1.75, z), rx: 0.045, rz: 0.045 }], { color: 0x5a4230, mat: Mat.wood }, { sides: 6 });
@@ -152,11 +152,11 @@ function beaconHill(): SceneDef {
         return out;
       },
     },
-    props: (b, h, rng) => {
-      beacon(b, 0, h(0, -6), -6, rng);
-      homes.forEach(([x, z, t], i) => house(b, x, h(x, z), z, t, rng.range(2.6, 3.6), rng.range(1.9, 2.5), i % 2 === 0));
-      fence(b, -5.2, -10, 5.5, -10.6, h, rng);
-      for (const [x, z, r] of [[-4.4, -4, 0.5], [4.8, -5, 0.7], [-3.4, 2.5, 0.35]] as const) rock(b, x, h(x, z) + r * 0.2, z, r, rng, 0x857d72, 0.2);
+    props: (b, h, rng, solids) => {
+      beacon(b, 0, h(0, -6), -6, rng, solids);
+      homes.forEach(([x, z, t], i) => house(b, x, h(x, z), z, t, rng.range(2.6, 3.6), rng.range(1.9, 2.5), i % 2 === 0, solids));
+      fence(b, -5.2, -10, 5.5, -10.6, h, rng, solids);
+      for (const [x, z, r] of [[-4.4, -4, 0.5], [4.8, -5, 0.7], [-3.4, 2.5, 0.35]] as const) rock(b, x, h(x, z) + r * 0.2, z, r, rng, 0x857d72, 0.2, solids);
     },
     fires: (h) => [{
       x: 0, y: h(0, -6) + 1.4, z: -6, radius: 1.3, height: 5.4, letter: 0.3, flames: 620, smoke: 90, embers: 260,
@@ -227,8 +227,8 @@ function riverBend(): SceneDef {
       },
     },
     leaves: { count: 620, size: 0.105 },
-    props: (b, h, rng) => {
-      for (const s of stones) rock(b, s.x, riverAt(path, s.x, s.z).y + s.r * 0.12, s.z, s.r * 1.05, rng, 0x7c7f7d, 0.9);
+    props: (b, h, rng, solids) => {
+      for (const s of stones) rock(b, s.x, riverAt(path, s.x, s.z).y + s.r * 0.12, s.z, s.r * 1.05, rng, 0x7c7f7d, 0.9, solids);
       for (let i = 0; i < 46; i++) {
         const p = path[rng.int(6, path.length - 6)]!;
         const side = rng.next() < 0.5 ? -1 : 1;
@@ -237,7 +237,7 @@ function riverBend(): SceneDef {
         const r = riverAt(path, x, z);
         if (r.d < r.w || Math.hypot(x, z - 2.4) < 1.2) continue;
         const s = clamp(rng.range(0.12, 0.62), 0.12, 0.6);
-        rock(b, x, h(x, z) + s * 0.15, z, s, rng, 0x86837c, 0.7);
+        rock(b, x, h(x, z) + s * 0.15, z, s, rng, 0x86837c, 0.7, solids);
       }
     },
     birds: [{ x: 0, y: 40, z: -80, count: 9 }],

@@ -102,7 +102,8 @@ export class Skeleton {
     this.restInverse = this.rest.map((m) => m.clone().invert());
   }
 
-  apply(pose: Pose, world: THREE.Matrix4): void {
+  /** `wide` is how far `world` stretches the body sideways. Feet are not stretched, or a turned foot would skew. */
+  apply(pose: Pose, world: THREE.Matrix4, wide = 1): void {
     const f = this.frames;
     const chain = (parent: THREE.Matrix4 | null, i: number, turn: THREE.Euler, from: THREE.Vector3): THREE.Matrix4 => {
       const offset = this.rest[i]!.clone().setPosition(V(0, 0, 0).setFromMatrixPosition(this.rest[i]!).sub(from));
@@ -157,7 +158,9 @@ export class Skeleton {
       if (hinge.lengthSq() < 1e-6) hinge.set(Math.cos(t.yaw), 0, -Math.sin(t.yaw));
       f[thigh]!.copy(limbFrame(root, joint, hinge));
       f[shin]!.copy(limbFrame(joint, end, hinge));
-      f[foot]!.makeRotationFromEuler(new THREE.Euler(t.pitch, t.yaw, 0, 'YXZ')).setPosition(end);
+      f[foot]!.makeRotationFromEuler(new THREE.Euler(t.pitch, t.yaw, 0, 'YXZ'));
+      if (wide !== 1) f[foot]!.premultiply(new THREE.Matrix4().makeScale(1 / wide, 1, 1)).scale(V(Math.min(wide, 1.25), 1, 1));
+      f[foot]!.setPosition(end);
     }
     f[Bone.sheath]!.copy(hips).multiply(pose.sheath);
     f[Bone.weapon]!.copy(pose.weapon ?? f[Bone.sheath]!);

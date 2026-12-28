@@ -5,7 +5,7 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const problems = [];
 page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && problems.push(m.text().slice(0, 400)));
 page.on('pageerror', (e) => problems.push(e.message));
-await page.goto(process.env.BASE ?? 'http://localhost:5173/');
+await page.goto(`${process.env.BASE ?? 'http://localhost:5173/'}?shot=1`);
 await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 15000 });
 const state = () => page.evaluate(() => {
   const { world, view } = window.beacon;

@@ -3,68 +3,112 @@ import { letterMaterial, surfaceMaterials } from '../materials/surface';
 import type { DrawList } from '../render/drawlist';
 import { G } from '../render/globals';
 import type { Pipeline } from '../render/pipeline';
-import type { Terrain } from '../world/terrain';
+import type { Solids } from '../world/solids';
 import type { Wind } from '../world/wind';
+import { Animator, type Manner } from './animator';
 import type { Body } from './bodies';
-import { makePose, type PoseName } from './poses';
+import { Mover, REST_COMMAND, type Command } from './mover';
+import type { PoseName } from './poses';
 import { Ribbons } from './ribbons';
-import { Skeleton } from './skeleton';
+import { BONE_COUNT, Skeleton } from './skeleton';
+
+/** A body that moves, with its skeleton but nothing to draw. */
+export class Figure {
+  readonly skeleton = new Skeleton();
+  readonly mover: Mover;
+  readonly animator: Animator;
+  readonly world = new THREE.Matrix4();
+  readonly position = new THREE.Vector3();
+  gaze: THREE.Vector3 | null = null;
+  command: Command = REST_COMMAND;
+
+  constructor(readonly manner: Manner, protected readonly solids: Solids, waterLevel: (x: number, z: number) => number) {
+    this.mover = new Mover(solids, waterLevel);
+    this.animator = new Animator(manner);
+  }
+
+  /** Starts in a named pose. Guards also draw the sword. */
+  begin(pose: PoseName): void {
+    const { mover, animator } = this;
+    const guard = pose === 'guardHigh' ? 'high' : pose === 'guardMiddle' ? 'middle' : pose === 'guardLow' ? 'low' : null;
+    if (guard) {
+      mover.drawn = true;
+      mover.guard = guard;
+    } else if (pose === 'lowered') {
+      mover.drawn = true;
+      animator.armedIdle = pose;
+    } else this.manner.idle = pose;
+  }
+
+  move(dt: number, time: number, gust: number): void {
+    const { mover: m, animator } = this;
+    m.step(dt, this.command);
+    const pose = animator.step(dt, m, time, gust, (x, z, y) => this.solids.floor(x, z, y, 0.45, 0.02).y, this.gaze, this.command.block);
+    const s = this.manner.scale;
+    this.world.makeRotationY(m.heading).scale(new THREE.Vector3(s * (this.manner.wide ?? 1), s, s)).setPosition(m.x, animator.y, m.z);
+    this.position.set(m.x, m.y, m.z);
+    this.skeleton.apply(pose, this.world, this.manner.wide);
+  }
+}
 
 /** A person in the scene: skinned body, loose cloth and hair, feet on the ground. */
-export class Actor {
-  readonly skeleton = new Skeleton();
-  readonly position = new THREE.Vector3();
-  readonly world = new THREE.Matrix4();
-  heading = 0;
-  pose: PoseName = 'stand';
+export class Actor extends Figure {
+  /** 0 whole, 1 almost gone. Only his letters leave him, never his shadow. */
+  readonly loss = { value: 0 };
+  /** What the shaders read: the pose blended between two simulation steps. */
+  private readonly shown = Array.from({ length: 32 }, () => new THREE.Matrix4());
+  private readonly before = Array.from({ length: BONE_COUNT }, () => new THREE.Matrix4());
+  private readonly place = [new THREE.Vector3(), new THREE.Vector3()];
   private readonly ribbons: Ribbons;
-  private readonly placed = new THREE.Vector3();
+  private started = false;
 
-  constructor(readonly id: number, body: Body, pipe: Pipeline, private readonly terrain: Terrain, private readonly wind: Wind, list: DrawList) {
+  constructor(readonly id: number, readonly look: Body, pipe: Pipeline, solids: Solids, waterLevel: (x: number, z: number) => number, private readonly wind: Wind, list: DrawList) {
+    super({ ...look.manner }, solids, waterLevel);
     const sources = { lit: pipe.litTexture, ids: pipe.idTexture, ramps: pipe.glyphs.ramps, big: pipe.glyphs.big };
-    const skin = { skinned: true, bones: this.skeleton.matrices, actor: id };
-    const mesh = new THREE.Mesh(body.geometry);
+    const skin = { skinned: true, bones: this.shown, actor: id, loss: this.loss };
+    const mesh = new THREE.Mesh(look.geometry);
     mesh.frustumCulled = false;
     list.add({ mesh, ...surfaceMaterials(skin), letters: letterMaterial(skin, sources), order: -1 });
-    this.ribbons = new Ribbons(body.ribbons, this.skeleton, wind);
+    this.ribbons = new Ribbons(look.ribbons, this.skeleton, wind, look.manner.scale);
     const loose = new THREE.Mesh(this.ribbons.geometry);
     loose.frustumCulled = false;
-    const soft = { actor: id, doubleSided: true };
+    const soft = { actor: id, doubleSided: true, loss: this.loss };
     list.add({ mesh: loose, ...surfaceMaterials(soft), letters: letterMaterial(soft, sources), order: -1 });
   }
 
-  step(dt: number, time: number): void {
-    const { position: p, terrain } = this;
-    const pose = makePose(this.pose, time + this.id * 1.7, this.wind.gustAt(p.x, p.z));
-    const s = Math.sin(this.heading);
-    const c = Math.cos(this.heading);
-    // Each foot meets the ground where it stands, and the hips follow the lower one.
-    const ground = terrain.height(p.x, p.z);
-    let low = Infinity;
-    for (const f of [pose.footL, pose.footR]) {
-      const x = p.x + f.p.x * c + f.p.z * s;
-      const z = p.z - f.p.x * s + f.p.z * c;
-      const h = terrain.height(x, z) - ground;
-      const n = terrain.normal(x, z, this.placed);
-      const fx = Math.sin(this.heading + f.yaw);
-      const fz = Math.cos(this.heading + f.yaw);
-      f.pitch += Math.atan2(n.x * fx + n.z * fz, n.y);
-      f.p.y += h;
-      low = Math.min(low, h);
-    }
-    const drop = low * 0.8;
-    pose.hips.y += drop;
-    const lift = new THREE.Matrix4().makeTranslation(0, drop, 0);
-    pose.weapon?.premultiply(lift);
-    for (const h of [pose.handL, pose.handR]) if (h) h.p.y += drop;
-    this.world.makeRotationY(this.heading).setPosition(p.x, ground, p.z);
-    p.y = ground;
-    this.skeleton.apply(pose, this.world);
-    this.ribbons.step(dt, time, { x: p.x, z: p.z, ground });
+  get heading(): number {
+    return this.mover.heading;
   }
 
-  publish(slot: number): void {
-    this.ribbons.publish();
-    G.uActors.value[slot]!.set(this.position.x, this.position.y, this.position.z, 0.62);
+  step(dt: number, time: number): void {
+    const { skeleton, before, place } = this;
+    for (let i = 0; i < BONE_COUNT; i++) before[i]!.copy(skeleton.matrices[i]!);
+    place[0]!.copy(place[1]!);
+    const m = this.mover;
+    this.move(dt, time + this.id * 1.7, this.wind.gustAt(m.x, m.z));
+    place[1]!.set(m.x, this.animator.y, m.z);
+    this.ribbons.step(dt, time, { x: m.x, z: m.z, ground: m.y, low: m.mode === 'roll' || m.crouched });
+    if (!this.started || place[0]!.distanceTo(place[1]!) > 1.5) {
+      this.started = true;
+      for (let i = 0; i < BONE_COUNT; i++) before[i]!.copy(skeleton.matrices[i]!);
+      place[0]!.copy(place[1]!);
+    }
+  }
+
+  /** Smooth position between the last two steps, for the camera. */
+  seen(alpha: number, out: THREE.Vector3): THREE.Vector3 {
+    return out.lerpVectors(this.place[0]!, this.place[1]!, alpha);
+  }
+
+  publish(slot: number, alpha = 1): void {
+    for (let i = 0; i < BONE_COUNT; i++) {
+      const a = this.before[i]!.elements;
+      const b = this.skeleton.matrices[i]!.elements;
+      const o = this.shown[i]!.elements;
+      for (let k = 0; k < 16; k++) o[k] = a[k]! + (b[k]! - a[k]!) * alpha;
+    }
+    this.ribbons.publish(alpha);
+    const p = this.position;
+    G.uActors.value[slot]!.set(p.x, p.y, p.z, 0.62 * this.manner.scale);
   }
 }

@@ -79,6 +79,7 @@ void letter() {
   q = vec2(q.x * cos(a) - q.y * 1.4 * sin(a), q.x * sin(a) + q.y * 1.4 * cos(a));
   float size = uSize * (0.7 + 0.6 * fract(r * 7.7)) * aTint.w * (1.0 + clamp((dist - 25.0) * 0.012, 0.0, 1.2));
 #ifndef SHADOW
+  if (veil(p) > fract(r * 37.3) * 0.9 + 0.08) { hide(); return; }
   /* Far trees need fewer, larger letters. */
   if (fract(r * 91.7) < smoothstep(30.0, 110.0, dist) * 0.7) { hide(); return; }
 #endif

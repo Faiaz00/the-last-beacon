@@ -7,6 +7,8 @@ export const MAX_BONES = 32;
 /** Size in metres of one letter at level zero. */
 export const LETTER_W = 0.02;
 export const LETTER_H = 0.03;
+/** Height of one letter on a 1080 line screen. */
+const LETTER_PX = '12.5';
 
 const VERT = /* glsl */ `${GLSL_HEAD}${GLSL_GLOBALS}
 in vec3 position;
@@ -129,6 +131,30 @@ void pattern(int mat, vec2 uv, vec3 wp, vec3 n, float variant, inout vec3 c, ino
   }
 }`;
 
+/** Finds the letter under this pixel. `px` is how many screen pixels one pixel of this pass covers. */
+const LETTER_GRID = /* glsl */ `
+float letterUnit(int mat) { return uScreen.y / 1080.0 * (mat == ${Mat.skin} ? 0.62 : 1.0); }
+void letterGrid(int mat, float variant, vec2 uv, float px, out vec2 l, out float level) {
+  l = uv / vec2(${LETTER_W}, ${LETTER_H});
+  if (mat == ${Mat.steel} && variant > 0.5) l = vec2(uv.x + 0.5, uv.y / ${LETTER_H});
+  vec2 dx = dFdx(l), dy = dFdy(l);
+  float high = px / max(length(vec2(dx.y, dy.y)), 1e-6);
+  float wide = px / max(length(vec2(dx.x, dy.x)), 1e-6);
+  level = floor(log2(max(high, wide * 1.4) / (${LETTER_PX} * letterUnit(mat))) + 0.5);
+  if (mat == ${Mat.steel} && variant > 0.5) level = min(level, 0.0);
+}
+/* Whole letters leave him: first along his outline, then from everywhere. Blades and most of the face stay. */
+bool lost(int mat, float variant, vec2 id, float level, vec3 n) {
+  if (uLoss <= 0.3 || (mat == ${Mat.steel} && variant > 0.5)) return false;
+  float rim = 1.0 - abs(dot(n, normalize(uCamPos - vWorld)));
+  float first = smoothstep(0.3, 0.65, uLoss), last = smoothstep(0.62, 1.0, uLoss);
+  float p = first * (0.09 + 0.8 * smoothstep(0.16, 0.6, rim)) + last * 0.62;
+  if (mat == ${Mat.skin}) p *= 0.6;
+  /* Each letter goes and comes back in its own slow time. */
+  float h = fract(hash21(id + level * 17.0 + 3.7) + uTime * 0.021);
+  return h < p;
+}`;
+
 const GEOMETRY_FRAG = /* glsl */ `${GLSL_HEAD}${GLSL_GLOBALS}
 in vec3 vWorld;
 in vec3 vNormal;
@@ -138,11 +164,20 @@ flat in vec4 vSurf;
 layout(location = 0) out vec4 o0;
 layout(location = 1) out vec4 o1;
 layout(location = 2) out vec4 o2;
-uniform float uActor, uEmissive;
-${PATTERNS}${GLSL_GRAIN}
+uniform float uActor, uEmissive, uLoss;
+${PATTERNS}${GLSL_GRAIN}${LETTER_GRID}
 void main() {
   vec3 n = normalize(gl_FrontFacing ? vNormal : -vNormal);
   int mat = int(vSurf.x + 0.5);
+  if (uActor < 0.5) {
+    vec3 q = floor(vWorld * 13.0);
+    if (veil(vWorld) > hash21(q.xy + q.z * 7.3) * 0.9 + 0.08) discard;
+  } else {
+    if (distance(vWorld, uCamPos) < 0.42) discard;
+    vec2 l; float level;
+    letterGrid(mat, vSurf.w, vUv, uGeoScale, l, level);
+    if (lost(mat, vSurf.w, floor(l * exp2(level)), level, n)) discard;
+  }
   vec3 c = vColor.rgb;
   float gloss = vSurf.y, cavity = 1.0;
   pattern(mat, vUv, vWorld, n, vSurf.w, c, gloss, cavity);
@@ -167,29 +202,30 @@ flat in vec4 vSurf;
 out vec4 o;
 uniform sampler2D uLit, uIds, uRamps;
 uniform sampler2DArray uBig;
-uniform float uActor, uLetterSize;
+uniform float uActor, uLoss;
+${LETTER_GRID}
 void main() {
   int mat = int(vSurf.x + 0.5);
-  vec2 l = vUv / vec2(${LETTER_W}, ${LETTER_H});
-  if (mat == ${Mat.steel} && vSurf.w > 0.5) l = vec2(vUv.x + 0.5, vUv.y / ${LETTER_H});
+  if (distance(vWorld, uCamPos) < 0.42) discard;
+  vec2 l; float level;
+  letterGrid(mat, vSurf.w, vUv, 1.0, l, level);
   vec2 dx = dFdx(l), dy = dFdy(l);
   float high = 1.0 / max(length(vec2(dx.y, dy.y)), 1e-6);
   float wide = 1.0 / max(length(vec2(dx.x, dy.x)), 1e-6);
   /* Faces use smaller, softer letters so eyes and brows stay readable. */
   bool skin = mat == ${Mat.skin};
-  float unit = uScreen.y / 1080.0 * (skin ? 0.62 : 1.0);
-  float level = floor(log2(max(high, wide * 1.4) / (uLetterSize * unit)) + 0.5);
-  if (mat == ${Mat.steel} && vSurf.w > 0.5) level = min(level, 0.0);
+  float unit = letterUnit(mat);
   float scale = exp2(level);
   vec2 cell = l * scale;
   vec2 id = floor(cell);
   vec2 f = cell - id;
+  if (lost(mat, vSurf.w, id, level, normalize(gl_FrontFacing ? vNormal : -vNormal))) discard;
 
   /* Step from this pixel to the middle of its letter. */
   vec2 want = (id + 0.5 - cell) / scale;
   float det = dx.x * dy.y - dy.x * dx.y;
   vec2 hop = abs(det) > 1e-9 ? vec2(dy.y * want.x - dy.x * want.y, dx.x * want.y - dx.y * want.x) / det : vec2(0.0);
-  float limit = uLetterSize * unit * 1.1;
+  float limit = ${LETTER_PX} * unit * 1.1;
   hop *= min(1.0, limit / max(length(hop), 1e-3));
   vec2 here = gl_FragCoord.xy / uScreen;
   vec2 uv = here + hop / uScreen;
@@ -218,6 +254,8 @@ export interface SurfaceOptions {
   actor?: number;
   emissive?: number;
   bones?: THREE.Matrix4[];
+  /** How much of an actor has come apart, 0 to 1. */
+  loss?: THREE.IUniform<number>;
 }
 
 export interface LetterSources {
@@ -238,6 +276,7 @@ function material(fragmentShader: string, o: SurfaceOptions, extra: Record<strin
       ...G,
       uActor: { value: o.actor ?? 0 },
       uEmissive: { value: o.emissive ?? 0 },
+      uLoss: o.loss ?? { value: 0 },
       ...(o.bones ? { uBones: { value: o.bones } } : {}),
       ...extra,
     },
@@ -256,7 +295,7 @@ export function letterMaterial(o: SurfaceOptions, s: LetterSources): THREE.RawSh
   return material(
     LETTER_FRAG,
     o,
-    { uLit: { value: s.lit }, uIds: { value: s.ids }, uRamps: { value: s.ramps }, uBig: { value: s.big }, uLetterSize: { value: 12.5 } },
+    { uLit: { value: s.lit }, uIds: { value: s.ids }, uRamps: { value: s.ramps }, uBig: { value: s.big } },
     o.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
   );
 }

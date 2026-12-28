@@ -82,6 +82,7 @@ void letter() {
   vInk = vec4(1.0);
 #else
   vec3 mid = base + vec3(0.0, h * 0.6, 0.0);
+  h *= 1.0 - 0.8 * veil(mid);
   float shade = sunShadowFast(mid) * cloudShadow(xz);
   vec3 c = mix(uRoot, uTip, t * (0.7 + 0.5 * r.x)) * (0.75 + 0.5 * hash21(cell + 3.3)) * (0.7 + 0.6 * textureLod(uNoise, xz / 61.0, 0.0).r);
   float back = 0.35 + 0.65 * pow(max(dot(-toEye, uSunDir), 0.0), 2.0);

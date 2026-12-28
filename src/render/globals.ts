@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const MAX_LAMPS = 6;
 export const SHADOW_LAMPS = 2;
 export const CASCADES = 3;
-export const MAX_ACTORS = 8;
+export const MAX_ACTORS = 16;
 
 const v4s = (n: number): THREE.Vector4[] => Array.from({ length: n }, () => new THREE.Vector4());
 
@@ -55,6 +55,10 @@ export const G = {
 
   uActors: { value: v4s(MAX_ACTORS) },
   uActorCount: { value: 0 },
+  /** What the camera must always see, and how wide a gap to open in front of it. */
+  uVeil: { value: new THREE.Vector4() },
+  /** Screen pixels per geometry pixel. */
+  uGeoScale: { value: 1.5 },
 };
 
 export const LAMP_NEAR = 0.15;
@@ -68,6 +72,8 @@ uniform vec3 uWind;
 uniform vec3 uCamPos, uCamRight, uCamUp;
 uniform mat4 uViewProj, uInvViewProj;
 uniform vec2 uNearFar, uScreen;
+uniform vec4 uVeil;
+uniform float uGeoScale;
 uniform float uPixelsPerMetre;
 uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyLow, uSunGlow, uCloudColor, uCloudShade;
 uniform vec4 uSkyParams, uCloud;
@@ -86,6 +92,17 @@ uniform int uActorCount;
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+/* 1 where something stands between the camera and the player. */
+float veil(vec3 p) {
+  if (uVeil.w <= 0.0) return 0.0;
+  vec3 ray = uVeil.xyz - uCamPos;
+  float len = length(ray);
+  ray /= len;
+  float a = dot(p - uCamPos, ray);
+  if (a > len - 0.75) return 0.0;
+  float r = uVeil.w * (0.4 + 0.6 * clamp(a / len, 0.0, 1.0));
+  return 1.0 - smoothstep(r * 0.65, r * 1.15, length(p - uCamPos - ray * a));
+}
 vec2 hash22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 
 vec2 octEncode(vec3 n) {

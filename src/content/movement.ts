@@ -1,0 +1,21 @@
+/** How Toma moves. Metres, seconds, and frames at 60 per second. */
+export const MOVE = {
+  walk: 2.1, run: 5.4, crouch: 1.25, guard: 1.75, beam: 1.2,
+  accelerate: 17, brake: 21, airControl: 4,
+  turn: 13, turnRunning: 9,
+  radius: 0.3, height: 1.75, stepUp: 0.42,
+  gravity: 15, jump: 4.9, coyoteFrames: 5,
+  /** Ground steeper than this (cosine) cannot be walked up. */
+  steep: 0.66,
+  /** Water deeper than this stops him. */
+  wade: 1.1,
+  dodge: { frames: 18, distance: 2.5, safeFrom: 3, safeTo: 12, chainFrames: 14 },
+  roll: { frames: 32, distance: 4.1, safeFrom: 3, safeTo: 16 },
+  climb: { reach: 0.75, lowest: 0.45, vault: 1.15, highest: 2.45, vaultFrames: 27, climbFrames: 40, perMetre: 14 },
+  /** Falls longer than this end in a roll or a heavy landing. */
+  hardFall: 2.4, landFrames: 26,
+  draw: 26, sheathe: 40, guardSwitch: 8,
+} as const;
+
+export const GUARDS = ['high', 'middle', 'low'] as const;
+export type Guard = (typeof GUARDS)[number];

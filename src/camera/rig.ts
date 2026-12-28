@@ -1,0 +1,127 @@
+import * as THREE from 'three';
+import { VIEW, VIEWS, type ViewMode, type ViewSetting } from '../content/camera';
+import { wrap } from '../actors/mover';
+import { clamp, damp, lerp, smooth } from '../core/math';
+import type { Solids } from '../world/solids';
+
+export interface Subject {
+  /** Smoothed position of the feet. */
+  at: THREE.Vector3;
+  heading: number;
+  speed: number;
+}
+
+/** The play camera: behind him, sprung, never inside a wall. Angles are directions the camera looks in. */
+export class CameraRig {
+  readonly camera = new THREE.PerspectiveCamera(61, 16 / 9, 0.12, 3000);
+  mode: ViewMode = 'explore';
+  yaw = 0;
+  pitch: number = VIEWS.explore.pitch;
+  follow = true;
+  /** Seconds since the player last steered. */
+  private idle = 0;
+  private readonly spot = new THREE.Vector3();
+  private readonly now: ViewSetting & { swing: number } = { ...VIEWS.explore, swing: 0 };
+  /** Share of the full distance that is free of walls. */
+  private open = 1;
+  private pair = 0;
+  private readonly foe = new THREE.Vector3();
+  private readonly nudge = { x: 0, y: 0 };
+  private readonly dir = new THREE.Vector3();
+  private readonly right = new THREE.Vector3();
+  private readonly look = new THREE.Vector3();
+  private readonly head = new THREE.Vector3();
+  private readonly want = new THREE.Vector3();
+
+  constructor(private readonly solids: Solids) {}
+
+  /** Jumps straight behind the subject. */
+  reset(s: Subject): void {
+    this.yaw = s.heading;
+    this.pitch = VIEWS[this.mode].pitch;
+    this.spot.copy(s.at);
+    this.open = 1;
+    this.pair = 0;
+    Object.assign(this.now, { swing: 0 }, VIEWS[this.mode]);
+  }
+
+  turn(dx: number, dy: number): void {
+    if (Math.abs(dx) + Math.abs(dy) < 1e-5) return;
+    this.idle = 0;
+    if (this.pair > 0.5) {
+      // While locked on, steering leans the view and then lets go.
+      this.nudge.x = clamp(this.nudge.x - dx, -0.9, 0.9);
+      this.nudge.y = clamp(this.nudge.y + dy, -0.35, 0.6);
+      return;
+    }
+    this.yaw = wrap(this.yaw - dx);
+    this.pitch = clamp(this.pitch + dy, VIEW.minPitch, VIEW.maxPitch);
+  }
+
+  update(dt: number, s: Subject, target: THREE.Vector3 | null): void {
+    const { now, camera } = this;
+    const want = VIEWS[this.mode];
+    const speed = this.mode === 'stealth' || this.mode === 'aim' ? 7 : 4.5;
+    now.distance = damp(now.distance, want.distance, speed, dt);
+    now.fov = damp(now.fov, want.fov, speed, dt);
+    now.up = damp(now.up, want.up, speed, dt);
+    now.side = damp(now.side, want.side, speed, dt);
+    now.swing = damp(now.swing, want.swing ?? 0, speed, dt);
+
+    // Sideways the view keeps up closely. Up and down it is softer, so jumps and stairs do not shake it.
+    this.spot.x = damp(this.spot.x, s.at.x, 13, dt);
+    this.spot.z = damp(this.spot.z, s.at.z, 13, dt);
+    this.spot.y = damp(this.spot.y, s.at.y, 8, dt);
+
+    this.pair = damp(this.pair, target ? 1 : 0, 5, dt);
+    this.idle += dt;
+    let extra = 0;
+    if (target) {
+      if (this.pair < 0.05) this.foe.copy(target);
+      this.foe.lerp(target, 1 - Math.exp(-10 * dt));
+      const dx = this.foe.x - this.spot.x;
+      const dz = this.foe.z - this.spot.z;
+      const gap = Math.hypot(dx, dz);
+      this.nudge.x *= Math.exp(-1.6 * dt);
+      this.nudge.y *= Math.exp(-1.6 * dt);
+      const aim = Math.atan2(dx, dz) + now.swing + this.nudge.x;
+      this.yaw = wrap(this.yaw + wrap(aim - this.yaw) * (1 - Math.exp(-6.5 * dt)));
+      this.pitch = damp(this.pitch, want.pitch + this.nudge.y, 5, dt);
+      extra = clamp((gap - 2.6) * 0.32, 0, 2.6);
+    } else if (this.follow && this.idle > VIEW.driftAfter && s.speed > 0.8) {
+      const off = wrap(s.heading - this.yaw);
+      // Running toward the camera is a choice, so it is left alone.
+      const pull = smooth(0.06, 0.6, Math.abs(off)) * (1 - smooth(1.9, 2.6, Math.abs(off)));
+      const ease = smooth(VIEW.driftAfter, VIEW.driftAfter + 0.8, this.idle);
+      this.yaw = wrap(this.yaw + Math.sign(off) * pull * ease * VIEW.drift * Math.min(1, s.speed / 3) * dt);
+      this.pitch = damp(this.pitch, want.pitch, 0.7 * ease, dt);
+    }
+
+    const { dir, right, look, head } = this;
+    dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
+    right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    head.copy(this.spot).setY(this.spot.y + now.up);
+    look.copy(head).addScaledVector(right, now.side);
+    if (this.pair > 0.01) {
+      // Leans toward the middle of the pair so both stay in the frame.
+      const k = this.pair * 0.3;
+      const gap = Math.min(1, 3.4 / Math.max(0.1, Math.hypot(this.foe.x - this.spot.x, this.foe.z - this.spot.z)));
+      look.x += (this.foe.x - this.spot.x) * k * gap;
+      look.z += (this.foe.z - this.spot.z) * k * gap;
+      look.y += clamp(this.foe.y - this.spot.y, -2, 2) * k;
+    }
+    this.want.copy(look).addScaledVector(dir, -(now.distance + extra));
+    const free = this.solids.clear(head.x, head.y, head.z, this.want.x, this.want.y, this.want.z, VIEW.radius);
+    // In at once, out slowly.
+    this.open = free < this.open ? damp(this.open, free, 32, dt) : damp(this.open, free, 3.2, dt);
+    const k = Math.min(this.open, lerp(free, 1, 0.04));
+    camera.position.lerpVectors(head, this.want, Math.max(0.06, k));
+    const floor = this.solids.ground.height(camera.position.x, camera.position.z) + 0.22;
+    if (camera.position.y < floor) camera.position.y = floor;
+    // Pulled in close it looks over his shoulder instead of into his back.
+    this.want.copy(camera.position).add(dir);
+    camera.lookAt(this.want);
+    camera.fov = now.fov + (1 - k) * 6;
+    camera.updateProjectionMatrix();
+  }
+}

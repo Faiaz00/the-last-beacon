@@ -14,6 +14,10 @@ in vec4 aTurn;
 in vec4 aTint;
 void letter() {
   if (aPos.w <= 0.0) { hide(); return; }
+#ifndef SHADOW
+  /* Never a leaf pressed against the lens. */
+  if (distance(aPos.xyz, uCamPos) < 1.3) { hide(); return; }
+#endif
   vec2 q = (position.xy - vec2(0.0, 0.5)) * vec2(1.0, 1.4) * aPos.w;
   vec3 v = vec3(q, 0.0);
   vec4 t = aTurn;

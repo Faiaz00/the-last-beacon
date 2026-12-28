@@ -1,39 +1,41 @@
 import * as THREE from 'three';
 import { TAU } from '../core/math';
 import { Mat } from '../materials/table';
+import type { Manner } from './animator';
 import { MeshBuilder, type Paint, type Ring, type Skin } from './builder';
 import type { RibbonDef } from './ribbons';
 import { Bone, REST } from './skeleton';
 
-const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
-const mix = (a: number, b: number, t: number): Skin => ({ bones: [a, b], weights: [1 - t, t] });
-const at = (v: THREE.Vector3, s: number): THREE.Vector3 => V(v.x * s, v.y, v.z);
+export const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+export const mix = (a: number, b: number, t: number): Skin => ({ bones: [a, b], weights: [1 - t, t] });
+export const at = (v: THREE.Vector3, s: number): THREE.Vector3 => V(v.x * s, v.y, v.z);
 
 export interface Body {
   geometry: THREE.BufferGeometry;
   ribbons: RibbonDef[];
+  manner: Manner;
 }
 
 const SKIN: Paint = { color: 0xc58d63, mat: Mat.skin, gloss: 0.06 };
 
 /** Weights for the trunk by height. */
-function trunk(y: number): Skin {
+export function trunk(y: number): Skin {
   if (y < 1.02) return { bones: [Bone.hips] };
   if (y < 1.17) return mix(Bone.hips, Bone.spine, (y - 1.02) / 0.15);
   if (y < 1.3) return mix(Bone.spine, Bone.chest, (y - 1.17) / 0.13);
   return { bones: [Bone.chest] };
 }
 
-function torso(b: MeshBuilder, rows: [y: number, rx: number, rz: number, z?: number][], paint: Paint, sides = 26, square = 2.5, shape?: (turn: number, t: number) => number): void {
+export function torso(b: MeshBuilder, rows: [y: number, rx: number, rz: number, z?: number][], paint: Paint, sides = 26, square = 2.5, shape?: (turn: number, t: number) => number): void {
   b.tube(rows.map(([y, rx, rz, z]) => ({ c: V(0, y, z ?? 0), rx, rz, square, skin: trunk(y), dir: V(0, 1, 0) })), paint, { sides, ...(shape ? { shape } : {}), capEnd: true });
 }
 
-function face(b: MeshBuilder, skin: Paint, o: { beard?: number; scar?: boolean; brow?: number } = {}): void {
+export function face(b: MeshBuilder, skin: Paint, o: { beard?: number; brow?: number; soft?: boolean; lips?: number } = {}): void {
   b.bind(Bone.head);
   const c = V(0, 1.655, 0.012);
   // Skull narrows into the jaw, with a flat plane for the face and hollows at the eyes.
   b.blob(c, V(0.079, 0.114, 0.094), skin, 18, (n) => {
-    const jaw = n.y < -0.1 ? 1 - 0.24 * Math.min(1, (-n.y - 0.1) / 0.8) * (0.6 + 0.4 * Math.abs(n.x)) : 1;
+    const jaw = n.y < -0.1 ? 1 - (o.soft ? 0.31 : 0.24) * Math.min(1, (-n.y - 0.1) / 0.8) * (0.6 + 0.4 * Math.abs(n.x)) : 1;
     const front = n.z > 0.55 ? 1 - 0.07 * (n.z - 0.55) : 1;
     const eyes = Math.exp(-((n.y - 0.1) ** 2) * 90 - (Math.abs(n.x) - 0.38) ** 2 * 26) * (n.z > 0 ? 0.055 : 0);
     const cheek = Math.exp(-((n.y + 0.14) ** 2) * 40 - (Math.abs(n.x) - 0.5) ** 2 * 30) * (n.z > 0 ? 0.035 : 0);
@@ -52,7 +54,7 @@ function face(b: MeshBuilder, skin: Paint, o: { beard?: number; scar?: boolean; 
   );
   const dark: Paint = { color: o.brow ?? 0x16110f, mat: Mat.hair };
   for (const s of [1, -1]) {
-    b.tube([{ c: V(0.012 * s, 1.687, 0.105), rx: 0.006, rz: 0.006 }, { c: V(0.034 * s, 1.696, 0.099), rx: 0.0062, rz: 0.007 }, { c: V(0.056 * s, 1.69, 0.082), rx: 0.002, rz: 0.004 }], dark, { sides: 5, side: V(0, 1, 0) });
+    b.tube([{ c: V(0.012 * s, 1.687, 0.105), rx: 0.006, rz: 0.006 }, { c: V(0.034 * s, 1.696, 0.099), rx: o.soft ? 0.0038 : 0.0062, rz: o.soft ? 0.005 : 0.007 }, { c: V(0.056 * s, 1.69, 0.082), rx: 0.002, rz: 0.004 }], dark, { sides: 5, side: V(0, 1, 0) });
     b.blob(V(0.032 * s, 1.672, 0.09), V(0.0145, 0.006, 0.009), { color: 0xb9a48e, mat: Mat.skin, gloss: 0.15 }, 6);
     b.blob(V(0.031 * s, 1.672, 0.097), V(0.0078, 0.0066, 0.005), { color: 0x120c0a, mat: Mat.skin, gloss: 0.4 }, 5);
     // Upper lid and the shadow beside the nose.
@@ -61,7 +63,7 @@ function face(b: MeshBuilder, skin: Paint, o: { beard?: number; scar?: boolean; 
     b.blob(V(0.08 * s, 1.655, 0.0), V(0.011, 0.027, 0.016), skin, 6);
   }
   b.box(V(0, 1.602, 0.102), V(0.023, 0.0024, 0.006), { color: 0x5a2c22, mat: Mat.skin });
-  b.box(V(0, 1.594, 0.101), V(0.016, 0.0042, 0.005), { color: 0xa5644c, mat: Mat.skin });
+  b.box(V(0, 1.594, 0.101), V(0.016, 0.0042, 0.005), { color: o.lips ?? 0xa5644c, mat: Mat.skin });
   b.tube([{ c: V(0, 1.44, -0.012), rx: 0.075, rz: 0.066, skin: { bones: [Bone.chest] } }, { c: V(0, 1.5, -0.006), rx: 0.056, rz: 0.058, skin: { bones: [Bone.neck] } }, { c: V(0, 1.585, 0), rx: 0.054, rz: 0.058, skin: { bones: [Bone.head] } }], skin, { sides: 12 });
   if (o.beard) {
     b.bind(Bone.head);
@@ -70,7 +72,7 @@ function face(b: MeshBuilder, skin: Paint, o: { beard?: number; scar?: boolean; 
   }
 }
 
-function fist(b: MeshBuilder, s: number, paint: Paint): void {
+export function fist(b: MeshBuilder, s: number, paint: Paint): void {
   b.bind(s > 0 ? Bone.handL : Bone.handR);
   const w = at(REST.wrist, s);
   const down = at(REST.wrist, s).sub(at(REST.elbow, s)).normalize();
@@ -95,7 +97,7 @@ function fist(b: MeshBuilder, s: number, paint: Paint): void {
   b.tube([{ c: thumb, rx: 0.012, rz: 0.012 }, { c: thumb.clone().addScaledVector(inward, 0.03).addScaledVector(down, 0.014).add(V(0, 0, 0.008)), rx: 0.0105, rz: 0.0105 }, { c: thumb.clone().addScaledVector(inward, 0.046).addScaledVector(down, 0.032), rx: 0.008, rz: 0.008 }], paint, { sides: 5, capEnd: true });
 }
 
-function limb(b: MeshBuilder, points: THREE.Vector3[], bones: [number, number], rows: [t: number, rx: number, rz?: number][], paint: Paint, o: { sides?: number; shape?: (turn: number, t: number) => number; loose?: (t: number) => number; dy?: number } = {}): void {
+export function limb(b: MeshBuilder, points: THREE.Vector3[], bones: [number, number], rows: [t: number, rx: number, rz?: number][], paint: Paint, o: { sides?: number; shape?: (turn: number, t: number) => number; loose?: (t: number) => number; dy?: number } = {}): void {
   // t runs 0 to 1 on the first bone and 1 to 2 on the second.
   const p = (t: number): THREE.Vector3 => (t <= 1 ? points[0]!.clone().lerp(points[1]!, t) : points[1]!.clone().lerp(points[2]!, t - 1));
   const rings: Ring[] = rows.map(([t, rx, rz]) => ({ c: p(t), rx, rz: rz ?? rx, skin: mix(bones[0], bones[1], THREE.MathUtils.smoothstep(t, 0.78, 1.22)) }));
@@ -103,8 +105,8 @@ function limb(b: MeshBuilder, points: THREE.Vector3[], bones: [number, number], 
 }
 
 /** Curved blade standing along +y from its grip, edge toward +z. Belongs to the weapon bone. */
-function blade(b: MeshBuilder, o: { length: number; width: number; curve: number; grip: number; guard: number; wrap: number; metal: number; flare?: number }): void {
-  b.bind(Bone.weapon);
+export function blade(b: MeshBuilder, o: { length: number; width: number; curve: number; grip: number; guard: number; wrap: number; metal: number; flare?: number; bone?: number }): void {
+  b.bind(o.bone ?? Bone.weapon);
   const start = 0.1;
   const mid = (v: number): THREE.Vector3 => V(0, start + v * o.length, -o.curve * v * v);
   const wide = (v: number): number => {
@@ -131,7 +133,7 @@ function blade(b: MeshBuilder, o: { length: number; width: number; curve: number
   b.tube([{ c: V(0, start - o.grip, 0.008), rx: 0.0165, rz: 0.021 }, { c: V(0, start - o.grip - 0.018, 0.01), rx: 0.015, rz: 0.019 }], gold, { sides: 9, capEnd: true });
 }
 
-function sheath(b: MeshBuilder, length: number, curve: number, width: number, paint: Paint, band: number): void {
+export function sheath(b: MeshBuilder, length: number, curve: number, width: number, paint: Paint, band: number): void {
   b.bind(Bone.sheath);
   const rings: Ring[] = [];
   for (let i = 0; i <= 10; i++) {
@@ -145,7 +147,7 @@ function sheath(b: MeshBuilder, length: number, curve: number, width: number, pa
   }
 }
 
-function foot(b: MeshBuilder, s: number, sole: Paint, top: Paint, boot: boolean): void {
+export function foot(b: MeshBuilder, s: number, sole: Paint, top: Paint, boot: boolean): void {
   b.bind(s > 0 ? Bone.footL : Bone.footR);
   const a = at(REST.ankle, s);
   b.tube(
@@ -166,7 +168,7 @@ function foot(b: MeshBuilder, s: number, sole: Paint, top: Paint, boot: boolean)
 }
 
 /** Hanging laced plate, slightly curved. */
-function plate(b: MeshBuilder, top: THREE.Vector3, out: THREE.Vector3, w: number, h: number, flare: number, paint: Paint, skin: Skin, bow = 0.12): void {
+export function plate(b: MeshBuilder, top: THREE.Vector3, out: THREE.Vector3, w: number, h: number, flare: number, paint: Paint, skin: Skin, bow = 0.12): void {
   const side = V(0, 1, 0).cross(out).normalize();
   for (const face of [1, -1]) {
     b.sheet(6, 6, w, h, (u, v) => {
@@ -286,7 +288,7 @@ export function buildToma(): Body {
     { bone: Bone.hips, at: V(0.06, 0.99, -0.155), out: V(0.2, -1, -0.5), length: 0.46, width: 0.06, segments: 7, color: 0x222d5c, light: 0.55 },
     { bone: Bone.hips, at: V(0.02, 0.99, -0.158), out: V(-0.1, -1, -0.5), length: 0.36, width: 0.055, segments: 6, color: 0x1c264e, light: 0.55 },
   ];
-  return { geometry: b.build(), ribbons };
+  return { geometry: b.build(), ribbons, manner: { idle: 'stand', walk: 'hilt', scale: 1 } };
 }
 
 export function buildSwordsman(): Body {
@@ -356,5 +358,6 @@ export function buildSwordsman(): Body {
       { bone: Bone.hips, at: V(-0.06, 1.0, 0.165), out: V(0.1, -1, 0.3), length: 0.34, width: 0.055, segments: 5, color: 0x7a2d1f, light: 0.6 },
       { bone: Bone.head, at: V(0, 1.885, -0.004), out: V(0, 0.3, -1), length: 0.24, width: 0.03, segments: 5, color: 0xb8442c, light: 0.9 },
     ],
+    manner: { idle: 'sabreReady', walk: 'keep', scale: 1 },
   };
 }

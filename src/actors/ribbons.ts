@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Mat, type MatId } from '../materials/table';
 import type { Wind } from '../world/wind';
-import type { Skeleton } from './skeleton';
+import { Bone, type Skeleton } from './skeleton';
 
 export interface RibbonDef {
   bone: number;
@@ -24,6 +24,8 @@ interface Ribbon {
   def: RibbonDef;
   p: THREE.Vector3[];
   old: THREE.Vector3[];
+  /** Where it was drawn one step ago. */
+  was: THREE.Vector3[];
   first: number;
 }
 
@@ -36,9 +38,10 @@ export class Ribbons {
   private readonly anchor = new THREE.Vector3();
   private readonly dir = new THREE.Vector3();
   private readonly tmp = new THREE.Vector3();
+  private readonly side = new THREE.Vector3();
   private settled = false;
 
-  constructor(defs: RibbonDef[], private readonly skeleton: Skeleton, private readonly wind: Wind) {
+  constructor(defs: RibbonDef[], private readonly skeleton: Skeleton, private readonly wind: Wind, private readonly scale = 1) {
     let verts = 0;
     const uv: number[] = [];
     const col: number[] = [];
@@ -60,7 +63,7 @@ export class Ribbons {
           idx.push(a - 2, a, a - 1, a - 1, a, a + 1);
         }
       }
-      this.ropes.push({ def, p: Array.from({ length: n }, () => new THREE.Vector3()), old: Array.from({ length: n }, () => new THREE.Vector3()), first: verts });
+      this.ropes.push({ def, p: Array.from({ length: n }, () => new THREE.Vector3()), old: Array.from({ length: n }, () => new THREE.Vector3()), was: Array.from({ length: n }, () => new THREE.Vector3()), first: verts });
       verts += n * 2;
     }
     this.pos = new Float32Array(verts * 3);
@@ -74,20 +77,26 @@ export class Ribbons {
     g.setIndex(idx);
   }
 
-  step(dt: number, time: number, body: { x: number; z: number; ground: number }): void {
+  step(dt: number, time: number, body: { x: number; z: number; ground: number; low: boolean }): void {
     this.ropes.forEach((r, ri) => {
+      r.p.forEach((p, i) => r.was[i]!.copy(p));
       const m = this.skeleton.matrices[r.def.bone]!;
       this.anchor.copy(r.def.at).applyMatrix4(m);
       this.dir.copy(r.def.out).transformDirection(m);
-      const link = r.def.length / r.def.segments;
-      if (!this.settled) {
+      const link = (r.def.length / r.def.segments) * this.scale;
+      // After being moved somewhere else the cloth starts again from the body.
+      if (!this.settled || r.p[0]!.distanceTo(this.anchor) > 1.5) {
         r.p.forEach((p, i) => {
           p.copy(this.anchor).addScaledVector(this.dir, i * link);
           r.old[i]!.copy(p);
+          r.was[i]!.copy(p);
         });
       }
       r.p[0]!.copy(this.anchor);
       r.p[1]!.copy(this.anchor).addScaledVector(this.dir, link);
+      // Cloth tied to the trunk stays on the side it is tied to. Otherwise wind pushes it right through him.
+      const tied = r.def.bone === Bone.hips || r.def.bone === Bone.chest;
+      this.side.set(this.anchor.x - body.x, 0, this.anchor.z - body.z).normalize();
       const gust = this.wind.gustAt(this.anchor.x, this.anchor.z);
       for (let i = 2; i < r.p.length; i++) {
         const p = r.p[i]!;
@@ -117,10 +126,20 @@ export class Ribbons {
         // Stay outside the body and above the ground.
         for (let i = 2; i < r.p.length; i++) {
           const p = r.p[i]!;
+          if (body.low) {
+            p.y = Math.max(p.y, body.ground + 0.02);
+            continue;
+          }
+          if (tied) {
+            const into = (p.x - this.anchor.x) * this.side.x + (p.z - this.anchor.z) * this.side.z;
+            if (into < -0.015) p.addScaledVector(this.side, -0.015 - into);
+            p.y = Math.max(p.y, body.ground + 0.02);
+            continue;
+          }
           const dx = p.x - body.x;
           const dz = p.z - body.z;
           const d = Math.hypot(dx, dz) || 1e-4;
-          const keep = p.y - body.ground > 1.5 ? 0.11 : 0.19;
+          const keep = (p.y - body.ground > 1.5 * this.scale ? 0.11 : 0.19) * this.scale;
           if (d < keep) {
             p.x = body.x + (dx / d) * keep;
             p.z = body.z + (dz / d) * keep;
@@ -128,18 +147,38 @@ export class Ribbons {
           p.y = Math.max(p.y, body.ground + 0.02);
         }
       }
+      // Whatever pushed it around, cloth never stretches or comes off.
+      for (let i = 1; i < r.p.length; i++) {
+        const a = r.p[i - 1]!;
+        const b = r.p[i]!;
+        const l = b.distanceTo(a) || 1e-6;
+        if (l > link * 1.02) b.sub(a).multiplyScalar((link * 1.02) / l).add(a);
+      }
     });
     this.settled = true;
   }
 
-  publish(): void {
+  /** Largest stretch of any piece, 1 is its true length. For tests. */
+  stretch(): number {
+    return Math.max(...this.ropes.map((r) => Math.max(...r.p.slice(1).map((p, i) => (p.distanceTo(r.p[i]!) * r.def.segments) / (r.def.length * this.scale)))));
+  }
+
+  /** Drawn points of one ribbon. For tests. */
+  points(i: number): readonly THREE.Vector3[] {
+    return this.ropes[i]!.p;
+  }
+
+  publish(alpha = 1): void {
     const side = new THREE.Vector3();
     const t = new THREE.Vector3();
     const n = new THREE.Vector3();
+    const p = new THREE.Vector3();
+    const at = (r: Ribbon, i: number, out: THREE.Vector3): THREE.Vector3 => out.lerpVectors(r.was[i]!, r.p[i]!, alpha);
+    const q = new THREE.Vector3();
     for (const r of this.ropes) {
       const m = this.skeleton.matrices[r.def.bone]!;
       for (let i = 0; i < r.p.length; i++) {
-        t.copy(r.p[Math.min(i + 1, r.p.length - 1)]!).sub(r.p[Math.max(i - 1, 0)]!).normalize();
+        at(r, Math.min(i + 1, r.p.length - 1), t).sub(at(r, Math.max(i - 1, 0), q)).normalize();
         side.set(0, 1, 0).cross(t);
         if (side.lengthSq() < 0.02) side.set(1, 0, 0).transformDirection(m);
         // Twists a little along its length, like real cloth.
@@ -148,9 +187,9 @@ export class Ribbons {
         const roll = Math.min(1, i * 0.25) * 1.1;
         side.multiplyScalar(Math.cos(roll)).addScaledVector(n, Math.sin(roll)).normalize();
         n.copy(t).cross(side).normalize();
-        const w = r.def.width * (1 + ((r.def.taper ?? 1) - 1) * (i / r.def.segments)) * 0.5;
+        const w = r.def.width * (1 + ((r.def.taper ?? 1) - 1) * (i / r.def.segments)) * 0.5 * this.scale;
         const o = (r.first + i * 2) * 3;
-        const p = r.p[i]!;
+        at(r, i, p);
         this.pos.set([p.x - side.x * w, p.y - side.y * w, p.z - side.z * w, p.x + side.x * w, p.y + side.y * w, p.z + side.z * w], o);
         this.nor.set([n.x, n.y, n.z, n.x, n.y, n.z], o);
       }

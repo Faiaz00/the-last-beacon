@@ -5,6 +5,7 @@ import { tileNoise } from '../core/noise';
 import type { Rng } from '../core/rng';
 import { Mat } from '../materials/table';
 import type { GrassLayer } from '../world/grass';
+import type { Solids } from '../world/solids';
 import type { TreeKind } from '../world/trees';
 
 /** Parts and settings shared by several places. */
@@ -44,7 +45,8 @@ export const PINE: TreeKind = {
   height: [7, 11], girth: 0.27, branches: 9, crown: 0.4, spread: 2.9, bark: 0x5d4232, leaves: [0x34502e, 0x3d5a33, 0x2c4a30], letters: '*w%Y*vW&', leafSize: 0.19, leavesPerTree: 1100, pads: true, sheds: false,
 };
 
-export function rock(b: MeshBuilder, x: number, y: number, z: number, r: number, rng: Rng, color = 0x7f8184, moss = 0.6): void {
+export function rock(b: MeshBuilder, x: number, y: number, z: number, r: number, rng: Rng, color = 0x7f8184, moss = 0.6, solids?: Solids): void {
+  if (r > 0.3) solids?.add({ kind: 'round', x, z, r: r * 0.88, y0: y - r, y1: y + r * 0.68, thin: r < 0.8 });
   const a = rng.range(0, 9);
   const k = rng.range(3, 5);
   b.blob(V(x, y, z), V(r * rng.range(0.9, 1.25), r * rng.range(0.65, 0.95), r * rng.range(0.85, 1.15)), { color, mat: Mat.rock, variant: moss, gloss: 0.08 }, r > 0.9 ? 8 : 6, (n) => 1 + 0.17 * Math.sin(n.x * k + a) * Math.cos(n.z * k - a) + 0.09 * Math.sin(n.y * 7 + a), true);
@@ -54,7 +56,9 @@ const WOOD: Paint = { color: 0x8a6844, mat: Mat.wood };
 const DARK_WOOD: Paint = { color: 0x5a4230, mat: Mat.wood };
 
 /** A small house: posts, plank or paper walls and a heavy thatched roof. */
-export function house(b: MeshBuilder, x: number, y: number, z: number, turn: number, w: number, d: number, lit: boolean): void {
+export function house(b: MeshBuilder, x: number, y: number, z: number, turn: number, w: number, d: number, lit: boolean, solids?: Solids): void {
+  solids?.add({ kind: 'box', x, z, turn, hx: w, hz: d, y0: y - 1, y1: y + 2.4 });
+  roofSolids(solids, x, y, z, turn, w, d, 0.75, 2.35, 2.55 + d * 0.95);
   b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
   b.box(V(0, 0.25, 0), V(w, 0.35, d), { color: 0x6f6a62, mat: Mat.rock });
   b.box(V(0, 1.5, 0), V(w * 0.92, 1.05, d * 0.9), lit ? { color: 0xd8b070, mat: Mat.wood } : WOOD);
@@ -73,8 +77,15 @@ export function house(b: MeshBuilder, x: number, y: number, z: number, turn: num
 }
 
 /** Fence of uneven stakes between two points. */
-export function fence(b: MeshBuilder, ax: number, az: number, bx: number, bz: number, height: (x: number, z: number) => number, rng: Rng): void {
+export function fence(b: MeshBuilder, ax: number, az: number, bx: number, bz: number, height: (x: number, z: number) => number, rng: Rng, solids?: Solids): void {
   const n = Math.round(Math.hypot(bx - ax, bz - az) / 0.55);
+  const parts = Math.max(1, Math.round(n / 5));
+  for (let i = 0; i < parts; i++) {
+    const k = (i + 0.5) / parts;
+    const [x, z] = [ax + (bx - ax) * k, az + (bz - az) * k];
+    const y = height(x, z);
+    solids?.add({ kind: 'box', x, z, turn: Math.atan2(-(bz - az), bx - ax), hx: Math.hypot(bx - ax, bz - az) / parts / 2, hz: 0.06, y0: y - 0.5, y1: y + 0.85, ledge: true, thin: true });
+  }
   for (let i = 0; i <= n; i++) {
     const x = ax + ((bx - ax) * i) / n;
     const z = az + ((bz - az) * i) / n;
@@ -90,7 +101,8 @@ export function fence(b: MeshBuilder, ax: number, az: number, bx: number, bz: nu
 }
 
 /** The signal fire: a stone ring, a tall crib of timber and brushwood. */
-export function beacon(b: MeshBuilder, x: number, y: number, z: number, rng: Rng): void {
+export function beacon(b: MeshBuilder, x: number, y: number, z: number, rng: Rng, solids?: Solids): void {
+  solids?.add({ kind: 'round', x, z, r: 2.05, y0: y - 1, y1: y + 2.6, thin: true });
   for (let r = 0; r < 2; r++) {
     for (let i = 0; i < 13; i++) {
       const a = ((i + r * 0.5) / 13) * TAU;
@@ -112,4 +124,114 @@ export function beacon(b: MeshBuilder, x: number, y: number, z: number, rng: Rng
     const a = (i / 10) * TAU;
     log(V(x + Math.cos(a) * 1.35, y + 0.4, z + Math.sin(a) * 1.35), V(x + Math.cos(a) * 0.25, y + 3.5 + rng.range(-0.3, 0.3), z + Math.sin(a) * 0.25), 0.085);
   }
+}
+
+/** Two slopes that can be stood on, matching a gabled roof. */
+function roofSolids(solids: Solids | undefined, x: number, y: number, z: number, turn: number, w: number, d: number, eave: number, low: number, high: number): void {
+  for (const s of [1, -1]) {
+    const half = (d + eave) / 2;
+    // Each half is a ramp whose local +z climbs toward the ridge.
+    const t = turn + (s > 0 ? Math.PI : 0);
+    solids?.add({ kind: 'box', x: x + Math.sin(turn) * s * half, z: z + Math.cos(turn) * s * half, turn: t, hx: w + eave * 0.6, hz: half, y0: y + low - 0.25, y1: y + low, rise: high - low, ledge: true });
+  }
+}
+
+const PLASTER: Paint = { color: 0xcbbfa4, mat: Mat.ground };
+const STONE: Paint = { color: 0x8a867c, mat: Mat.rock, variant: 0.35 };
+const STRAW: Paint = { color: 0xb59a5e, mat: Mat.straw };
+
+/** Box in its own turned frame that is both seen and solid. */
+export function block(b: MeshBuilder, solids: Solids, x: number, y0: number, z: number, turn: number, hx: number, h: number, hz: number, paint: Paint, o: { ledge?: boolean; thin?: boolean } = {}): void {
+  b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y0, z));
+  b.box(V(0, h / 2, 0), V(hx, h / 2, hz), paint);
+  b.place(null);
+  solids.add({ kind: 'box', x, z, turn, hx, hz, y0, y1: y0 + h, ...o });
+}
+
+/** Packing crate with corner battens. Always climbable. */
+export function crate(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number, half: number, h: number): void {
+  block(b, solids, x, y, z, turn, half, h, half, WOOD, { ledge: true });
+  b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(V(sx * half, h / 2, sz * half), V(0.045, h / 2 + 0.02, 0.045), DARK_WOOD);
+  for (const s of [-1, 1]) {
+    b.box(V(0, h * 0.86, s * half), V(half, 0.05, 0.03), DARK_WOOD);
+    b.box(V(s * half, h * 0.86, 0), V(0.03, 0.05, half), DARK_WOOD);
+  }
+  b.place(null);
+}
+
+/** Plastered yard wall under a small tiled roof. */
+export function wall(b: MeshBuilder, solids: Solids, ax: number, az: number, bx: number, bz: number, y: number, h: number): void {
+  const len = Math.hypot(bx - ax, bz - az);
+  const turn = Math.atan2(-(bz - az), bx - ax);
+  const [x, z] = [(ax + bx) / 2, (az + bz) / 2];
+  b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
+  b.box(V(0, 0.2, 0), V(len / 2, 0.3, 0.27), STONE);
+  b.box(V(0, h / 2, 0), V(len / 2, h / 2, 0.2), PLASTER);
+  const posts = Math.max(2, Math.round(len / 2.4));
+  for (let i = 0; i <= posts; i++) b.box(V((i / posts - 0.5) * len, h / 2, 0), V(0.07, h / 2, 0.23), DARK_WOOD);
+  for (const s of [1, -1]) {
+    b.sheet(8, 2, len + 0.3, 0.5, (u, v) => V(s * (u - 0.5) * (len + 0.3), h - 0.04 + v * 0.22, s * 0.46 * (1 - v)), { color: 0x4f565e, mat: Mat.roof });
+  }
+  b.tube([{ c: V(-len / 2 - 0.15, h + 0.2, 0), rx: 0.07, rz: 0.07 }, { c: V(len / 2 + 0.15, h + 0.2, 0), rx: 0.07, rz: 0.07 }], { color: 0x3f454c, mat: Mat.roof }, { sides: 7, side: V(0, 1, 0), capStart: true, capEnd: true });
+  b.place(null);
+  solids.add({ kind: 'box', x, z, turn, hx: len / 2, hz: 0.42, y0: y - 1, y1: y + h + 0.16, ledge: true });
+}
+
+/** Stone steps climbing along local -z from (x, z). */
+export function steps(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number, half: number, count: number, rise: number, run: number): void {
+  for (let i = 0; i < count; i++) {
+    const d = -(i + 0.5) * run;
+    const depth = ((count - i) * run) / 2;
+    const c = d - depth + run / 2;
+    block(b, solids, x + Math.sin(turn) * c, y - 0.2, z + Math.cos(turn) * c, turn, half - (i % 2) * 0.04, 0.2 + (i + 1) * rise, depth, STONE);
+  }
+}
+
+/** Straw-wrapped post for sword practice. */
+export function trainingPost(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, rng: Rng): void {
+  const lean = rng.range(-0.05, 0.05);
+  b.tube([{ c: V(x, y - 0.2, z), rx: 0.07, rz: 0.07 }, { c: V(x + lean, y + 1.85, z), rx: 0.06, rz: 0.06 }], DARK_WOOD, { sides: 8, capEnd: true });
+  b.tube([{ c: V(x + lean * 0.3, y + 0.7, z), rx: 0.12, rz: 0.12 }, { c: V(x + lean * 0.5, y + 1.1, z), rx: 0.15, rz: 0.15 }, { c: V(x + lean * 0.8, y + 1.6, z), rx: 0.12, rz: 0.12 }], STRAW, { sides: 11, shape: (t, a) => 1 + 0.05 * Math.sin(t * TAU * 6 + a * 9) });
+  for (const h of [0.85, 1.15, 1.45]) b.tube([{ c: V(x + lean * 0.5, y + h - 0.02, z), rx: 0.155, rz: 0.155 }, { c: V(x + lean * 0.5, y + h + 0.02, z), rx: 0.155, rz: 0.155 }], { color: 0x6b4a30, mat: Mat.straw }, { sides: 11 });
+  solids.add({ kind: 'round', x, z, r: 0.16, y0: y, y1: y + 1.85, thin: true });
+}
+
+/** Open drum tower: tall enough to be seen from everywhere nearby. */
+export function drumTower(b: MeshBuilder, solids: Solids, x: number, y: number, z: number): void {
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      b.tube([{ c: V(x + sx * 1.75, y - 0.2, z + sz * 1.75), rx: 0.17, rz: 0.17 }, { c: V(x + sx * 1.35, y + 8.2, z + sz * 1.35), rx: 0.14, rz: 0.14 }], DARK_WOOD, { sides: 8 });
+      solids.add({ kind: 'round', x: x + sx * 1.7, z: z + sz * 1.7, r: 0.2, y0: y, y1: y + 8, thin: true });
+    }
+  }
+  for (const [h, r] of [[2.7, 1.72], [5.3, 1.55], [8.1, 1.4]] as const) {
+    for (const s of [-1, 1]) {
+      b.box(V(x, y + h, z + s * r), V(r + 0.2, 0.1, 0.08), WOOD);
+      b.box(V(x + s * r, y + h, z), V(0.08, 0.1, r + 0.2), WOOD);
+    }
+  }
+  b.box(V(x, y + 5.45, z), V(1.7, 0.07, 1.7), WOOD);
+  for (const s of [-1, 1]) {
+    b.box(V(x, y + 6.25, z + s * 1.6), V(1.65, 0.05, 0.05), DARK_WOOD);
+    b.box(V(x + s * 1.6, y + 6.25, z), V(0.05, 0.05, 1.65), DARK_WOOD);
+  }
+  // The drum, hung between the posts.
+  b.tube([{ c: V(x - 0.62, y + 6.75, z), rx: 0.5, rz: 0.5 }, { c: V(x, y + 6.75, z), rx: 0.64, rz: 0.64 }, { c: V(x + 0.62, y + 6.75, z), rx: 0.5, rz: 0.5 }], { color: 0x8f2a20, mat: Mat.wood }, { sides: 16, side: V(0, 1, 0) });
+  for (const s of [-1, 1]) b.tube([{ c: V(x + s * 0.62, y + 6.75, z), rx: 0.51, rz: 0.51 }, { c: V(x + s * 0.66, y + 6.75, z), rx: 0.48, rz: 0.48 }], { color: 0xd8c9a4, mat: Mat.skin }, { sides: 16, side: V(0, 1, 0), capEnd: true });
+  for (const s of [1, -1]) {
+    b.sheet(6, 5, 5.4, 2.4, (u, v) => V(x + s * (u - 0.5) * 2 * 2.7 * (1 - v * 0.55), y + 8.1 + 1.7 * v ** 0.8, z + s * 2.5 * (1 - v)), { color: 0x565d66, mat: Mat.roof });
+    b.sheet(6, 5, 5.4, 2.4, (u, v) => V(x + s * 2.65 * (1 - v * 0.62), y + 8.05 + 1.35 * v ** 0.8, z - s * (u - 0.5) * 2 * 2.4 * (1 - v)), { color: 0x4b525a, mat: Mat.roof });
+  }
+}
+
+/** Tall war banner on a pole. The cloth part goes into the swaying mesh. */
+export function bannerPole(b: MeshBuilder, solids: Solids, x: number, y: number, z: number): void {
+  b.tube([{ c: V(x, y - 0.3, z), rx: 0.045, rz: 0.045 }, { c: V(x, y + 4.3, z), rx: 0.03, rz: 0.03 }], { color: 0x3c2c20, mat: Mat.wood }, { sides: 7, capEnd: true });
+  b.tube([{ c: V(x, y + 4.15, z), rx: 0.02, rz: 0.02 }, { c: V(x + 0.75, y + 4.15, z), rx: 0.018, rz: 0.018 }], { color: 0x3c2c20, mat: Mat.wood }, { sides: 5, side: V(0, 1, 0) });
+  solids.add({ kind: 'round', x, z, r: 0.07, y0: y, y1: y + 4.3, thin: true });
+}
+export function bannerCloth(b: MeshBuilder, x: number, y: number, z: number, color: number, mark: number): void {
+  b.sheet(5, 18, 0.7, 2.9, (u, v) => V(x + 0.04 + u * 0.7, y + 1.22 + v * 2.9, z), { color, mat: Mat.cloth, through: 0.4 }, undefined, (u, v) => (0.25 + 0.75 * u) * (1.05 - v) * 0.9);
+  b.sheet(3, 4, 0.4, 0.5, (u, v) => V(x + 0.19 + u * 0.4, y + 3.0 + v * 0.42, z + 0.012), { color: mark, mat: Mat.cloth, through: 0.4 }, undefined, (u, v) => (0.4 + 0.55 * u) * (0.42 - v * 0.14) * 0.9);
 }
