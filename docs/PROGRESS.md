@@ -1,0 +1,19 @@
+# Progress
+
+**Current milestone:** M0, waiting for the user to approve `docs/PLAN.md`.
+
+## Done
+- Spec copied to `docs/SPEC.md`, unchanged.
+- `docs/PLAN.md`, `docs/DECISIONS.md` and `CLAUDE.md` written.
+
+## Next
+1. Get approval of the plan and an answer on decision 15 (originality).
+2. Finish M0: empty project that builds, tests that run, one lit cube proving the needed WebGL2 features.
+3. Start M1.
+
+## Known bugs
+None. There is no code yet.
+
+## Environment
+- MacBook with Apple M4, 16 GB, Retina display. Node 24.16, npm 11.13.
+- Chrome and Safari installed. Firefox and Edge are not.
