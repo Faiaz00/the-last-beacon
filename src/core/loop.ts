@@ -26,7 +26,8 @@ export function startLoop(step: () => void, render: (alpha: number, frameSeconds
   let id = 0;
   const tick = (now: number): void => {
     id = requestAnimationFrame(tick);
-    const dt = (now - last) / 1000;
+    // The first picture can carry a time from before the loop began.
+    const dt = Math.max(0, now - last) / 1000;
     last = now;
     const { steps, alpha } = clock.advance(Math.min(dt, 0.25) * rate());
     for (let i = 0; i < steps; i++) step();

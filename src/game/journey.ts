@@ -17,7 +17,6 @@ export interface Saved {
   health: number;
   shadow: number;
   lit: boolean;
-  help: boolean;
   ping?: PlaceId | null;
   visits?: number;
 }
@@ -42,7 +41,6 @@ export class Journey implements Facts {
   /** 0 is a man everybody can see, 100 is a rumour. */
   shadow = 20;
   lit = false;
-  help = true;
   /** Where he means to go. */
   ping: PlaceId | null = null;
   /** How often he has walked in somewhere. */
@@ -70,7 +68,6 @@ export class Journey implements Facts {
       this.visits = number(s.visits, 0, 0, 1e6);
       if (isPlace(s.ping)) this.ping = s.ping;
       this.lit = s.lit === true;
-      this.help = s.help !== false;
     } catch {
       // A save that cannot be read is the same as none.
     }
@@ -79,7 +76,7 @@ export class Journey implements Facts {
   save(): void {
     const s: Saved = {
       v: 1, at: this.at, from: this.from, visited: [...this.visited], cleared: Object.fromEntries([...this.cleared].map(([p, c]) => [p, [...c]])),
-      taken: [...this.taken], bag: this.bag, health: this.health, shadow: this.shadow, lit: this.lit, help: this.help, ping: this.ping, visits: this.visits,
+      taken: [...this.taken], bag: this.bag, health: this.health, shadow: this.shadow, lit: this.lit, ping: this.ping, visits: this.visits,
     };
     try {
       this.store?.setItem(KEY, JSON.stringify(s));

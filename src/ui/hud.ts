@@ -2,94 +2,133 @@ import * as THREE from 'three';
 import type { Bout } from '../combat/bout';
 import type { Fight } from '../combat/fight';
 import type { Fighter } from '../combat/fighter';
+import type { Emblem } from '../content/emblems';
 import { ITEMS } from '../content/items';
-import { STAMINA } from '../content/movement';
+import { GUARDS, STAMINA } from '../content/movement';
 import { COMBAT, type Tell } from '../content/moves';
 import { WEAPONS } from '../content/weapons';
-import { clamp } from '../core/math';
+import { clamp, smooth } from '../core/math';
 import type { Input } from '../core/input';
 import type { World } from '../world/scene';
-import type { TextGrid, TEXT_COLORS } from './textgrid';
+import { Symbols, WIDE, type Ink } from './symbols';
+import type { TextGrid } from './textgrid';
 
-type Color = keyof typeof TEXT_COLORS;
+/** The sword guard at the bottom left. The blade that grows out of it is his health. */
+const HILT = { x: 62, y: 101, r: 11 } as const;
+const SKILLS = [[33, 91], [16, 101], [33, 111]] as const;
+const FOOD = { r: 9, y: 102, right: 22 } as const;
+const PURSE = { y: 102, right: 50, half: 8 } as const;
+/** So many good parries and dodges until he is trusted to know the buttons. */
+const LEARNT = 3;
 
-/** Bars, marks over heads, prompts and spoken lines, all as letters in the same grid as the world. */
+type Mark = { tell: Tell; left: number; act: Fighter['act']; since: number };
+
+/** What is to be known at a glance while fighting: shapes in the corners, light on them, and nothing in the middle. */
 export class Hud {
   /** Health as it was a moment ago, so a loss can be seen running out. */
   private readonly ghost = new Map<Fighter, number>();
-  private readonly tells = new Map<Fighter, { tell: Tell; left: number }>();
+  private readonly tells = new Map<Fighter, Mark>();
   private readonly woke = new Map<Fighter, number>();
-  private toasts: { text: string; color: Color; left: number }[] = [];
+  private readonly sym: Symbols;
+  /** Signs that appear in the middle for a moment. Some then fly to the corner they belong to. */
+  private pops: { what: Emblem; ink: Ink; age: number; to: 'food' | 'purse' | null; no: boolean }[] = [];
   private lines: { who: string; text: string; left: number }[] = [];
-  private card: { title: string; note: string; left: number } | null = null;
-  /** Seconds the skills stay in view after they mattered. */
+  private card: { title: string; left: number } | null = null;
+  /** Seconds the skills stay in view after they mattered, and how far they are out. */
   private busy = 0;
+  private out = 0;
   private time = 0;
   /** Coins that came in just now. */
   private gain = { n: 0, left: 0 };
+  /** Seconds since things in the corners changed. */
+  private readonly fresh = { arms: 9, food: 9, block: 9 };
+  private readonly learnt = { parry: 0, dodge: 0 };
   /** What somebody is saying to him right now. Stays until he goes on. */
   speech: { who: string; text: string } | null = null;
-  /** Names written over paths and people. */
+  /** Names of paths, and the way to the mark on his map. */
   signs: () => Iterable<{ at: THREE.Vector3; text: string; d: number; goal?: boolean }> = () => [];
+  /** Shows which key does what, as a small picture of the key. */
+  hints = true;
+  /** Also writes what a symbol means. */
+  words = false;
   /** While something else fills the middle, lines and prompts wait. */
   quiet = false;
-  prompt: { key: string; text: string } | null = null;
+  prompt: { key: string; text: string; sign: Emblem } | null = null;
   private readonly p = new THREE.Vector3();
+  private readonly q = new THREE.Vector3();
+  /** Puts one great letter into the world. */
+  flare: (at: THREE.Vector3, tell: Tell, size: number) => void = () => undefined;
 
   constructor(private readonly text: TextGrid, private readonly world: World, private readonly fight: Fight, private readonly bout: Bout, private readonly input: Input) {
+    this.sym = new Symbols(text);
     const { events } = fight;
-    events.on('tell', ({ who, tell }) => void this.tells.set(who, { tell, left: 0.55 }));
+    events.on('tell', ({ who, tell }) => void (tell !== 'white' && this.tells.set(who, { tell, left: 0.6, act: who.act, since: this.world.time })));
     events.on('wake', ({ who }) => void this.woke.set(who, 1.1));
-    events.on('swap', ({ who, arms }) => {
+    events.on('swap', ({ who }) => {
       this.busy = 4;
-      if (!who.team) this.toast(WEAPONS[arms].name, 'gold');
+      if (!who.team) this.fresh.arms = 0;
     });
-    events.on('skill', ({ who, name }) => !who.team && this.toast(name, 'gold'));
-    events.on('shattered', () => this.toast('his shield is broken', 'red'));
-    events.on('riposte', ({ perfect }) => this.toast(perfect ? 'perfect parry' : 'parry', 'gold'));
     events.on('phase', ({ who, line }) => this.say(who.kind.name, line, 4.5));
+    events.on('riposte', ({ who }) => void (who.team && this.learnt.parry++));
     events.on('blow', (b) => {
       this.busy = 4;
-      if (b.from.team === 0 && b.unseen && b.outcome === 'hit') this.toast('from the shadow', 'red');
+      if (b.to.team) return;
+      // He tried to stop what cannot be stopped.
+      if (b.outcome === 'hit' && b.tell === 'red') this.learnt.dodge = Math.min(this.learnt.dodge, LEARNT - 1);
+      if (b.outcome === 'hit' || b.outcome === 'block') this.fresh.block = 0;
     });
     bout.events.on('camp', ({ camp }) => {
       this.busy = 6;
-      if (camp.line) this.say(this.speaker(camp.who[0]?.enemy), camp.line, 4);
+      if (camp.line && camp.boss) this.say(this.fight.fighters[(camp.who[0]?.enemy ?? 0) + 1]?.kind.name ?? '', camp.line, 4);
     });
-    bout.events.on('cleared', ({ camp }) => {
-      this.toast(`${camp.title}: quiet now`, 'gold');
-      if (camp.farewell) this.say('Toma', camp.farewell, 4.5);
-    });
+    bout.events.on('cleared', ({ camp }) => void (camp.farewell && this.say('Toma', camp.farewell, 3.5)));
   }
 
-  private speaker(enemy = 0): string {
-    return this.fight.fighters[enemy + 1]?.kind.name ?? '';
-  }
-
-  toast(text: string, color: Color = 'paper'): void {
-    this.toasts = [...this.toasts.filter((t) => t.text !== text), { text, color, left: 2.4 }].slice(-4);
+  /** Shows a sign for a moment. `no` shakes it: that does not work. */
+  pop(what: Emblem, o: { ink?: Ink; to?: 'food' | 'purse'; no?: boolean } = {}): void {
+    this.pops = [...this.pops.filter((p) => p.what !== what), { what, ink: o.ink ?? (o.no ? 'red' : 'gold'), age: 0, to: o.to ?? null, no: o.no ?? false }].slice(-3);
   }
   earned(n: number): void {
-    this.gain = { n: (this.gain.left > 0 ? this.gain.n : 0) + n, left: 3 };
+    this.gain = { n: (this.gain.left > 0 ? this.gain.n : 0) + n, left: 2.6 };
   }
   say(who: string, text: string, seconds = 4): void {
     this.lines.push({ who, text, left: seconds });
   }
-  title(title: string, note: string): void {
-    this.card = { title, note, left: 4.2 };
+  title(title: string): void {
+    this.card = { title, left: 3 };
   }
 
-  private centre(row: number, text: string, color: Color, size: 1 | 2 | 3 = 2, shade?: number): void {
+  private centre(row: number, text: string, color: Ink, size: 1 | 2 | 3 = 2, shade?: number): void {
     this.text.write(Math.round(this.text.cols / 2 - (text.length * size) / 2), row, text, color, size, shade);
   }
 
-  private bar(col: number, row: number, width: number, now: number, was: number, color: Color, size: 1 | 2 = 2, full = '#'): void {
-    const a = now <= 0 ? 0 : Math.max(1, Math.round(clamp(now, 0, 1) * width));
-    const b = Math.max(0, Math.round(clamp(was, 0, 1) * width) - a);
-    const { text } = this;
-    text.write(col, row, full.repeat(a), color, size);
-    text.write(col + a * size, row, '/'.repeat(b), 'red', size);
-    text.write(col + (a + b) * size, row, '.'.repeat(Math.max(0, width - a - b)), 'dim', size);
+  /**
+   * How much is left of something, as a strip `h` rows high. Its end wears down through finer letters, a slow light
+   * runs along it, and what was just lost burns away behind. `lean` cuts the end like the tip of a blade.
+   */
+  private strip(col: number, row: number, w: number, h: number, now: number, was: number, ink: Ink, o: { full?: string; light?: string; parts?: number; soon?: number; lean?: number; empty?: string } = {}): void {
+    const { text, time } = this;
+    const { full = '#', light = '%', parts = 1, soon = 0, lean = 0, empty = '.' } = o;
+    const [fill, burnt, coming] = [clamp(now, 0, 1) * w, clamp(was, 0, 1) * w, clamp(now + soon, 0, 1) * w];
+    for (let y = 0; y < h; y++) {
+      const end = w - lean * (h - 1 - y);
+      for (let i = 0; i < end; i++) {
+        // A gap between two parts.
+        if (parts > 1 && i > 0 && Math.floor((i * parts) / w) !== Math.floor(((i - 1) * parts) / w)) {
+          text.write(col + i, row + y, ' ', 'dim', 1, 0.8);
+          continue;
+        }
+        const k = fill - i;
+        let ch = empty;
+        let color: Ink = 'dim';
+        if (k > 0) {
+          ch = k > 1.5 ? (Math.sin((i + y) * 0.13 - time * 2.6) > 0.93 ? light : full) : '|';
+          color = k > 1.5 ? ink : 'paper';
+        } else if (i < burnt) [ch, color] = ['/', 'scarlet'];
+        else if (i < coming) [ch, color] = ['+', ink];
+        text.write(col + i, row + y, ch, color, 1, 0.82);
+      }
+    }
   }
 
   private was(f: Fighter, dt: number): number {
@@ -105,140 +144,232 @@ export class Hud {
     this.time += dt;
     this.busy = Math.max(0, this.busy - dt);
     if (this.fight.hunters().length) this.busy = Math.max(this.busy, 1.5);
+    this.out = clamp(this.out + (this.busy > 0 ? dt : -dt) * 5, 0, 1);
+    for (const k of ['arms', 'food', 'block'] as const) this.fresh[k] += dt;
     this.names(camera);
     this.heads(dt, camera, target);
-    this.own(dt);
-    this.boss(dt);
-    const { text, input } = this;
-    const pad = input.device === 'pad';
-    if (this.quiet) return;
+    this.own(dt, target);
+    this.carried(dt);
+    this.boss();
+    if (!this.quiet) this.middle(dt);
+  }
+
+  /** Signs, prompts and what is said. Most of the time there is nothing here. */
+  private middle(dt: number): void {
+    const { sym, time, text } = this;
+    const pad = this.input.device === 'pad';
+    const down = time % 1.1 > 0.72;
     if (this.prompt) {
-      const { key, text: what } = this.prompt;
-      const w = (key.length + what.length + 4) * 2;
-      const col = Math.round(text.cols / 2 - w / 2);
-      text.write(col, 93, ` ${key} `, 'gold');
-      text.write(col + (key.length + 2) * 2, 93, `${what} `, 'paper');
+      const { key, text: what, sign } = this.prompt;
+      const x = Math.round(text.cols * 0.66);
+      sym.disc(x + 9, 90, 6.4, 0.7);
+      sym.press(x - 8, 90, key, down);
+      sym.emblem(x + 9, 90, down ? 4.6 : 4.2, sign, 'paper', { shade: 0.7 });
+      if (this.words) text.write(x - 12, 99, ` ${what} `, 'paper');
     }
-    this.toasts = this.toasts.filter((t) => (t.left -= dt) > 0);
-    this.toasts.forEach((t, i) => this.centre(22 + i * 3, ` ${t.text} `, t.color));
-    if (this.speech) {
-      this.centre(97, ` ${this.speech.who} `, 'gold');
-      this.wrapped(99, this.speech.text);
+    this.pops = this.pops.filter((p) => (p.age += dt) < (p.to ? 1.15 : 1.4));
+    for (const p of this.pops) {
+      const go = p.to ? smooth(0.55, 1.1, p.age) : 0;
+      const end = text.cols - (p.to === 'purse' ? PURSE.right : FOOD.right);
+      const x = text.cols / 2 + (end - text.cols / 2) * go + (p.no ? Math.round(Math.sin(p.age * 38) * 3 * (1 - smooth(0.2, 0.6, p.age))) : 0);
+      const y = 72 - 5 * smooth(0, 0.18, p.age) + (FOOD.y - 67) * go * go;
+      if (p.age > 1.2 && Math.sin(p.age * 40) > 0) continue;
+      const big = 6 + 2 * (1 - smooth(0, 0.16, p.age)) - 1.5 * go;
+      sym.disc(x, y, big + 2.2, 0.7);
+      sym.emblem(x, y, big, p.what, p.ink, { shade: 0.7 });
+      if (p.to && go >= 1) this.fresh.food = 0;
     }
+    if (this.speech) this.spoken(this.speech.who, this.speech.text);
     const line = this.speech ? undefined : this.lines[0];
     if (line) {
       line.left -= dt;
-      this.centre(97, ` ${line.who} `, 'gold');
-      this.wrapped(99, line.text);
+      this.spoken(line.who, line.text);
       if (line.left <= 0) this.lines.shift();
     }
     if (this.card) {
+      const { title } = this.card;
       this.card.left -= dt * (this.fight.hunters().length ? 4 : 1);
-      this.centre(30, ` ${this.card.title} `, 'paper', 3);
-      this.centre(34, ` ${this.card.note} `, 'dim');
+      const age = 3 - this.card.left;
+      this.centre(26, ` ${title.slice(0, Math.ceil(age * 26))} `, 'paper', 3, 0.5);
+      // One stroke of a brush under it.
+      const w = Math.round(title.length * 3.4 * smooth(0.1, 0.9, age));
+      for (let i = 0; i < w; i++) text.write(Math.round(text.cols / 2 - title.length * 1.7) + i, 30 + (Math.sin(i * 0.12) > 0.5 ? 1 : 0), i < 4 ? '#' : i > w - 6 ? '-' : Math.sin(i * 0.5 - time * 5) > 0.7 ? '%' : '=', 'gold', 1, 0.3);
       if (this.card.left <= 0) this.card = null;
     }
     const cut = this.bout.phase === 'firstCut' ? this.bout.cut : null;
-    if (cut && !cut.done) this.centre(84, cut.holding ? ' wait until he moves, then let go ' : pad ? ' hold X ' : ' hold the left mouse button ', cut.holding ? 'paper' : 'gold');
+    // Hold it. When to let go, only the other man can tell him.
+    if (cut && !cut.done) sym.press(text.cols / 2, 86, pad ? 'X' : 'left', cut.holding || down, cut.holding ? 'paper' : 'gold');
     if (this.bout.phase === 'lost' && this.bout.frame > 70) {
       this.centre(48, ' The beacon stays dark ', 'red', 3);
-      if (this.bout.frame > 120) this.centre(54, pad ? ' B   rise again ' : ' E   rise again ', 'paper');
+      if (this.bout.frame > 120) {
+        sym.press(text.cols / 2 - 7, 60, pad ? 'B' : 'E', down);
+        sym.emblem(text.cols / 2 + 8, 60, 4, 'rise', 'paper');
+      }
     }
   }
 
-  /** Long lines go over two rows, between the bars and the skills. */
-  private wrapped(row: number, words: string): void {
-    const most = 52;
+  /** Long lines go over two rows, between the corners. */
+  private spoken(who: string, words: string): void {
+    const most = 50;
     const out: string[] = [''];
     for (const w of words.split(' ')) {
       if (out[out.length - 1]!.length + w.length + 1 > most) out.push('');
       out[out.length - 1] += `${out[out.length - 1] ? ' ' : ''}${w}`;
     }
-    out.forEach((l, i) => this.centre(row + i * 2, ` ${l} `, 'paper'));
+    this.centre(106, ` ${who} `, 'gold');
+    out.forEach((l, i) => this.centre(109 + i * 2, ` ${l} `, 'paper'));
   }
 
   private names(camera: THREE.PerspectiveCamera): void {
     const { text, p } = this;
     if (this.fight.hunters().length) return;
     for (const { at, text: name, d, goal } of this.signs()) {
-      if (goal) this.way(camera, at, name, d);
-      if (goal || d > 34) continue;
+      if (goal) this.way(camera, at, d);
+      if (d > 20) continue;
       p.copy(at).project(camera);
       if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.9) continue;
-      const size = d < 18 ? 2 : 1;
-      text.write(Math.round((p.x * 0.5 + 0.5) * text.cols - ((name.length + 2) * size) / 2), clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 4, 88), ` ${name} `, d < 14 ? 'gold' : 'paper', size, 0.5);
+      text.write(Math.round((p.x * 0.5 + 0.5) * text.cols - name.length - 2), clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 4, 88), ` ${name} `, goal ? 'blue' : 'paper', 2, 0.45);
     }
   }
 
-  /** The path to the mark on his map. It is shown at the edge of the view while he looks elsewhere. */
-  private way(camera: THREE.PerspectiveCamera, at: THREE.Vector3, name: string, d: number): void {
-    const { text, p } = this;
+  /** The path to the mark on his map: arrows that run toward it. */
+  private way(camera: THREE.PerspectiveCamera, at: THREE.Vector3, d: number): void {
+    const { text, p, sym } = this;
     p.copy(at).applyMatrix4(camera.matrixWorldInverse);
     const behind = p.z > 0;
-    const side = p.x;
+    const side = Math.sign(p.x) || 1;
     p.copy(at).project(camera);
-    const off = behind || Math.abs(p.x) > 0.72;
-    const words = off ? (side > 0 ? ` ${name}  ${Math.round(d)} m >> ` : ` << ${name}  ${Math.round(d)} m `) : ` v ${name}  ${Math.round(d)} m v `;
-    const w = words.length * 2;
-    const nudge = Math.round(Math.sin(this.time * 4) * 1.4);
-    const col = off ? (side > 0 ? text.cols - w - 5 + nudge : 5 - nudge) : clamp(Math.round((p.x * 0.5 + 0.5) * text.cols - w / 2), 4, text.cols - w - 4);
-    text.write(col, off ? 58 : clamp(Math.round((0.5 - p.y * 0.5) * text.rows) + nudge, 12, 80), words, 'blue', 2, 0.75);
+    const step = Math.floor(this.time * 5) % 4;
+    if (behind || Math.abs(p.x) > 0.8) {
+      for (let i = 0; i < 3; i++) text.write(side > 0 ? text.cols - 20 + i * 5 : 16 - i * 5, 57, side > 0 ? '>' : '<', i === step ? 'paper' : 'blue', 3, 0.5);
+      return;
+    }
+    if (d < 20) return;
+    const [x, y] = [Math.round((p.x * 0.5 + 0.5) * text.cols), clamp(Math.round((0.5 - p.y * 0.5) * text.rows) - 6, 10, 78)];
+    sym.emblem(x, y - 6, 4, 'mark', 'blue', { shade: 0.5 });
+    for (let i = 0; i < 2; i++) text.write(x - 1, y + i * 2, 'v', i === step % 2 ? 'paper' : 'blue', 2, 0.5);
   }
 
-  /** Health, breath, resolve and what he holds. */
-  private own(dt: number): void {
-    const { text, time, fight, input } = this;
-    const p = fight.player;
-    const k = p.health / p.kind.health;
-    const pad = input.device === 'pad';
+  /** The bottom left: sword guard, blade, scabbard, flames and the crests of the skills. */
+  private own(dt: number, target: Fighter | null): void {
+    const { text, time, sym, fresh } = this;
+    const p = this.fight.player;
     const m = p.mover;
     const w = WEAPONS[p.arms];
-    text.write(5, 103, ` ${w.name}${m.drawn && !w.ready ? `, ${m.guard} guard` : ''} `, 'paper');
-    text.write(5, 106, ' health ', 'paper');
-    this.bar(23, 106, 32, k, this.was(p, dt), k < 0.3 && time % 1 < 0.55 ? 'gold' : k < 0.3 ? 'red' : 'paper');
-    text.write(89, 106, ` ${Math.ceil(p.health)} `, k < 0.3 ? 'red' : 'paper');
-    text.write(5, 109, ' breath ', 'paper');
-    this.bar(23, 109, 32, (m.stamina ?? 0) / STAMINA.most, 0, m.winded ? 'red' : 'blue', 2, '=');
-    if (m.winded) text.write(89, 109, ' winded ', 'red');
-    text.write(5, 112, ' resolve ', 'paper');
+    const { x, y, r } = HILT;
+    const k = p.health / p.kind.health;
+    const low = k < 0.3;
+    const from = x + Math.round(r * WIDE) - 4;
+    // Better armour makes the blade longer.
+    const long = Math.round(p.kind.health * 0.6);
+    const hurt = p.sinceHurt < 20;
+    const jolt = hurt ? Math.round(Math.sin(p.sinceHurt * 1.9) * 2 * (1 - p.sinceHurt / 20)) : 0;
+    this.strip(from, y - 6 + jolt, long, 3, k, this.was(p, dt), low ? (Math.sin(time * 9) > 0 ? 'scarlet' : 'red') : 'green', { lean: 2, soon: p.mending / p.kind.health, light: '@' });
+    text.write(from + long, y - 4 + jolt, '>', low ? 'red' : 'dim', 1, 0.82);
+    // The scabbard is his block. Broken, it is put together again piece by piece.
+    const s = p.ward;
+    const wide = Math.round(s.most * 0.62);
+    const gone = s.gone > 0;
+    const share = gone ? 1 - s.gone / s.wait : s.now / s.most;
+    const rattle = fresh.block < 0.25 ? Math.round(Math.sin(fresh.block * 60)) : 0;
+    const [full, ink]: [string, Ink] = gone ? ['/', 'red'] : p.warded ? ['X', 'paper'] : [share < 0.35 ? '-' : '=', share < 0.35 ? 'red' : 'gold'];
+    if (gone || p.warded || share < 1 || this.busy > 0) this.strip(from + 2 + rattle, y - 1, wide, 2, share, 0, ink, { full, light: gone ? '/' : '%', parts: Math.max(2, Math.round(s.most / 22)), empty: gone ? 'x' : '.' });
     for (let i = 0; i < COMBAT.resolve; i++) {
       // Small flames that lean from side to side.
       const on = p.resolve >= i + 1;
       const lean = Math.sin(time * 4.2 + i * 1.9);
-      text.write(25 + i * 7, 112, on ? (lean > 0.35 ? ' ) ' : lean < -0.35 ? ' ( ' : ' | ') : ' . ', on ? 'gold' : 'dim');
+      if (on || this.busy > 0) text.write(from + 3 + i * 5, y + 3, on ? (lean > 0.35 ? ')' : lean < -0.35 ? '(' : '|') : '.', on ? 'gold' : 'dim', 2, 0.7);
     }
-    const s = p.shield;
-    const wait = Math.ceil(s.gone / 60);
-    text.write(5, 115, ' shield ', 'paper');
-    // Broken: the bar fills with the time until he has another.
-    if (s.gone > 0) this.bar(23, 115, 32, 1 - s.gone / s.wait, 0, 'red', 2, '/');
-    else this.bar(23, 115, 32, s.now / s.most, 0, s.since < 12 ? 'paper' : s.now / s.most < 0.35 ? 'red' : 'gold', 2, p.shielded ? 'H' : '=');
-    if (s.gone > 0) text.write(89, 115, ` broken ${wait} s `, 'red');
-    else if (p.pack) text.write(89, 115, ` ${'|'.repeat(p.pack.gear.shield + 1)} `, 'dim');
-    this.gain.left = Math.max(0, this.gain.left - dt);
-    const item = p.pack?.ready;
-    const right = text.cols - 58;
-    const name = item ? `${ITEMS[item].name} x${p.pack!.items[item]}` : p.resolve ? 'mend, 1 resolve' : 'nothing to eat';
-    text.write(right, 112, ` ${pad ? 'RB+A' : 'R'} `, 'gold');
-    text.write(right + 12, 112, `${name} `, item ? 'paper' : 'dim');
-    if (p.pack) {
-      text.write(right, 115, ` ${pad ? 'Start' : 'I'} `, 'gold');
-      text.write(right + 12, 115, `bag, ${p.pack.coins} coins `, this.gain.left > 0 ? 'gold' : 'paper');
-      if (this.gain.left > 0) text.write(right + 12, 100 + Math.round((this.gain.left / 3) * 2), ` +${this.gain.n} coins `, 'gold', 2, 0.6);
+    this.crests(w.skills, w.ink);
+    // The guard itself, with what he holds. Its rim is his breath, one piece for each dash.
+    const turn = 1 - smooth(0, 0.22, fresh.arms);
+    sym.disc(x, y, r + 1.2);
+    sym.arc(x, y, r + 1, 0, 1, (a) => (Math.sin(a * Math.PI * 16 + time * 0.8) > 0.2 ? '=' : '-'), hurt ? 'scarlet' : w.ink);
+    const breath = (m.stamina ?? 0) / STAMINA.most;
+    const n = Math.round(STAMINA.most / STAMINA.dodge);
+    for (let i = 0; i < n; i++) {
+      const part = clamp(breath * n - i, 0, 1);
+      const [a, b] = [(i + 0.06) / n, (i + 0.94) / n];
+      const tired: Ink = Math.sin(time * 12) > 0 ? 'scarlet' : 'red';
+      for (const d of [0, 0.8]) {
+        sym.arc(x, y, r - 0.9 - d, a, b, '.', 'dim');
+        sym.arc(x, y, r - 0.9 - d, a, a + (b - a) * part, part < 1 ? '+' : '#', m.winded ? tired : part < 1 ? 'dim' : 'paper');
+      }
     }
-    if (this.busy > 0) {
-      w.skills.forEach((s, i) => {
-        const can = p.resolve >= s.resolve;
-        text.write(right, 103 + i * 3, ` ${pad ? ['RB+X', 'RB+Y', 'RB+B'][i] : 'ZXV'[i]} `, can ? 'gold' : 'dim');
-        text.write(right + 12, 103 + i * 3, `${s.name} ${'|'.repeat(s.resolve)} `, can ? 'paper' : 'dim');
+    if (turn > 0) {
+      // Another weapon: a ring of light opens from the middle.
+      sym.arc(x, y, r * (1 - turn), 0, 1, '*', 'paper');
+    }
+    if (turn < 0.6) sym.emblem(x, y, 7.4 * (1 - 0.5 * turn), p.arms, m.drawn ? w.ink : 'dim', { time });
+    // High, middle, low: a notch at the rim. The one that beats the man in front of him glows.
+    if (!w.ready && m.drawn) {
+      const want = target?.kind.weak;
+      GUARDS.forEach((g, i) => {
+        const [gx, gy] = [x - Math.round(Math.sqrt((r + 2.6) ** 2 - ((i - 1) * 5) ** 2) * WIDE), y + (i - 1) * 5];
+        const on = m.guard === g;
+        const wants = want === g;
+        text.write(gx - 1, gy - 1, on ? '>' : wants ? (Math.sin(time * 8) > 0 ? '*' : '+') : '-', wants ? 'yellow' : on ? 'paper' : 'dim', 2, 0.8);
       });
     }
+  }
+
+  /** The skills come out beside the guard when somebody is near, and go again. */
+  private crests(skills: readonly { move: string; resolve: number }[], ink: Ink): void {
+    if (this.out <= 0) return;
+    const { sym, text } = this;
+    const pad = this.input.device === 'pad';
+    const { resolve } = this.fight.player;
+    skills.forEach((s, i) => {
+      const [tx, ty] = SKILLS[i]!;
+      const k = smooth(0, 1, this.out);
+      const [cx, cy] = [Math.round(HILT.x + (tx - HILT.x) * k), Math.round(HILT.y + (ty - HILT.y) * k)];
+      const can = resolve >= s.resolve;
+      sym.crest(cx, cy, 8, clamp(resolve / s.resolve, 0, 1), can ? ink : 'dim');
+      sym.emblem(cx, cy - (this.hints ? 1.5 : 0), 3.75, s.move as Emblem, can ? 'paper' : 'dim', { shade: 0.84 });
+      if (this.hints && k > 0.95) text.write(cx - 1, cy + 4, pad ? 'XYB'[i]! : 'ZXV'[i]!, can ? 'gold' : 'dim', 2, 0.84);
+    });
+  }
+
+  /** The bottom right: what he can eat, and his purse. */
+  private carried(dt: number): void {
+    const { text, sym, time, fresh } = this;
+    const p = this.fight.player;
+    if (!p.pack) return;
+    const x = text.cols - FOOD.right;
+    const { y, r } = FOOD;
+    const item = p.pack.ready;
+    const many = item ? p.pack.items[item] : 0;
+    // It calls for him when he is hurt.
+    const wanted = p.health < p.kind.health * 0.4 && (many > 0 || p.resolve >= 1);
+    const beat = wanted ? 0.7 * Math.max(0, Math.sin(time * 7)) : 1.6 * (1 - smooth(0, 0.3, fresh.food));
+    sym.disc(x, y, r + 0.6 + beat);
+    const most = item ? ITEMS[item].most : 1;
+    for (let i = 0; i < most; i++) sym.arc(x, y, r + beat, (i + 0.08) / most, (i + 0.92) / most, i < many ? '#' : '.', i < many ? (wanted ? 'yellow' : 'green') : 'dim');
+    sym.emblem(x, y - 1.5, 4.5, item ?? 'fire', item ? 'paper' : p.resolve >= 1 ? 'gold' : 'dim', { time: item ? time + 2 : 0 });
+    if (this.hints) text.write(x - 1, y + 4, this.input.device === 'pad' ? 'A' : 'R', many || p.resolve >= 1 ? 'gold' : 'dim', 2, 0.86);
+    this.gain.left = Math.max(0, this.gain.left - dt);
+    const cx = text.cols - PURSE.right;
+    const got = this.gain.left > 0;
+    sym.crest(cx, y, PURSE.half, 1, got ? 'gold' : 'dim');
+    // The coin turns on its edge.
+    sym.emblem(cx, y - 2.5, 3, 'coin', 'gold', { shade: 0.84, squeeze: 0.15 + 0.85 * Math.abs(Math.sin(time * (got ? 7 : 0.9))) });
+    const sum = String(p.pack.coins);
+    text.write(Math.round(cx - sum.length), y + 2, sum, got ? 'gold' : 'paper', 2, 0.84);
+    if (got) text.write(cx - 4, y - 12 - Math.round((1 - this.gain.left / 2.6) * 5), `+${this.gain.n}`, 'gold', 2, 0.5);
   }
 
   /** What stands over the heads of enemies: how much is left in them, and what they know. */
   private heads(dt: number, camera: THREE.PerspectiveCamera, target: Fighter | null): void {
     const { text, world, fight, p } = this;
-    for (const [f, t] of this.tells) if ((t.left -= dt) <= 0 || f.dead) this.tells.delete(f);
+    // A mark stays until the blow has fallen.
+    for (const [f, t] of this.tells) {
+      const a = t.act;
+      const over = a?.move ? f.act !== a || a.frame > a.move.windup + a.move.active : (t.left -= dt) <= 0;
+      if (!over && !f.dead) continue;
+      this.tells.delete(f);
+      // A red one came down and he was not there.
+      if (t.tell === 'red' && a?.move && fight.player.sinceHurt > 30 && fight.player.reach(f) < 6) this.learnt.dodge++;
+    }
     for (const [f, t] of this.woke) t - dt <= 0 ? this.woke.delete(f) : this.woke.set(f, t - dt);
     const me = fight.player;
     for (const f of fight.fighters) {
@@ -248,43 +379,100 @@ export class Hud {
       if (d > 24) continue;
       p.set(f.x, f.mover.y + (f.mover.crouched ? 1.5 : 2.02) * f.figure.manner.scale, f.z);
       const { x, y, z } = camera.position;
-      if (world.solids.clear(x, y, z, p.x, p.y, p.z, 0.02) < 0.97) continue;
+      const aside = this.q.copy(p).applyMatrix4(camera.matrixWorldInverse).x;
+      const hidden = world.solids.clear(x, y, z, p.x, p.y, p.z, 0.02) < 0.97;
       p.project(camera);
-      if (p.z > 1 || Math.abs(p.x) > 1.05) continue;
+      const outside = p.z > 1 || Math.abs(p.x) > 0.97;
+      const told = this.tells.get(f);
+      if (told && outside && d < 7) this.aside(told, aside);
+      if (hidden || outside) continue;
       const col = Math.round((p.x * 0.5 + 0.5) * text.cols);
       const row = clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 12, text.rows - 24);
-      const w = d < 6 ? 24 : d < 12 ? 18 : 12;
-      const left = col - Math.round(w / 2);
-      if (f.kind.phases && f.aware) {
-        // His strength stands at the top of the view.
-      } else if (!f.dead || f.sinceHurt < 40) {
-        const color: Color = f === target ? 'gold' : 'paper';
-        this.bar(left, row - 3, w, f.health / f.kind.health, was, color, 1);
-        if (d < 12) this.bar(left, row - 2, w, f.health / f.kind.health, was, color, 1);
-        if (d < 12 && f.aware) this.bar(left, row - 1, w, f.posture / f.kind.posture, 0, f.broken ? 'red' : 'blue', 1, '=');
-        if (f === target && d < 9) text.write(col - f.kind.name.length, row - 6, f.kind.name, 'paper', 2, 0.5);
-      }
-      const tell = this.tells.get(f)?.tell;
-      const high = row - 10;
-      if (tell) text.write(col - 1, high, tell === 'white' ? '*' : tell === 'gold' ? '!' : 'X', tell === 'white' ? 'paper' : tell === 'gold' ? 'gold' : 'red', 3, 0.4);
-      else if (f.broken) text.write(col - 3, high, 'x_x', 'gold', 2, 0.5);
-      else if (this.woke.has(f)) text.write(col - 1, high, '!', 'red', 3, 0.4);
-      else if (!f.aware && f.notice > 0.04) text.write(col - 1, high, '?', f.notice > 0.6 ? 'gold' : 'paper', f.notice > 0.4 ? 3 : 2, 0.4);
+      const boss = !!f.kind.phases && f.aware;
+      if (!boss) this.plate(f, col, row, d, was, f === target);
+      const top = boss ? row - 3 : row - 6;
+      if (told) this.mark(told, f, col, top, d, camera);
+      else if (this.woke.has(f)) text.write(col - 1, top - 3, '!', 'red', 3, 0.4);
+      else if (!f.aware && f.notice > 0.04) text.write(col - 1, top - 3, '?', f.notice > 0.6 ? 'gold' : 'paper', f.notice > 0.4 ? 3 : 2, 0.4);
     }
   }
 
-  private boss(dt: number): void {
+  /** A thin line between two points: health, and under it his balance. */
+  private plate(f: Fighter, col: number, row: number, d: number, was: number, chosen: boolean): void {
+    const { text, time } = this;
+    // Nothing over men who are whole and far off, or do not know of him yet.
+    if (!chosen && !f.aware && f.health >= f.kind.health) return;
+    const near = d < 10;
+    const w = Math.round((near ? 26 : 16) * (0.8 + f.kind.health / 260));
+    const left = col - Math.round(w / 2);
+    const y = row - 4;
+    const k = f.health / f.kind.health;
+    const angry = f.temper > 0;
+    this.strip(left, y, w, near ? 2 : 1, k, was, f.stunned || f.broken ? 'yellow' : angry ? 'scarlet' : chosen ? 'gold' : 'paper');
+    if (f.aware && near) this.strip(left + 2, y + 2, w - 4, 1, f.posture / f.kind.posture, 0, f.posture < f.kind.posture * 0.3 ? 'red' : 'blue', { full: '=', light: '~', empty: ' ' });
+    if (chosen) {
+      const beat = Math.round(0.5 + 0.5 * Math.sin(time * 5));
+      text.write(left - 4 - beat, y, '<', 'gold', 2, 0.6);
+      text.write(left + w + 2 + beat, y, '>', 'gold', 2, 0.6);
+    }
+    // Fury burns on top of the line.
+    if (angry) for (let i = 0; i < w; i += 2) text.write(left + i, y - 1 - (Math.sin(i * 1.7 + time * 6) > 0.3 ? 1 : 0), Math.sin(i * 0.9 - time * 4) > 0 ? '^' : "'", 'scarlet', 1, 0.3);
+  }
+
+  /** The great asterisk over a man who is about to strike: yellow can be turned, red has to be dodged. A ring closes on it as the blow comes. */
+  private mark(told: Mark, f: Fighter, col: number, top: number, d: number, camera: THREE.PerspectiveCamera): void {
+    const { text, p } = this;
+    const age = this.world.time - told.since;
+    const move = told.act?.move;
+    const left = move && f.act === told.act ? clamp((move.windup - told.act!.frame) / (move.warn ?? 30), 0, 1) : 0.4;
+    const gold = told.tell === 'gold';
+    const color: Ink = gold ? 'yellow' : 'scarlet';
+    const big = (d < 11 ? 1 : 0.62) * smooth(0, 0.09, age) * (1 + 0.09 * Math.sin(age * 24)) * (1 + 0.35 * (1 - left));
+    // High up in the view it stands beside him, so it never leaves the picture.
+    const [cx, cy] = top - 6 < 14 ? [col + (col < text.cols / 2 ? 26 : -26), Math.max(20, top + 4)] : [col, top - 6];
+    const depth = -this.q.copy(p.set(f.x, f.mover.y + 2, f.z)).applyMatrix4(camera.matrixWorldInverse).z;
+    p.project(camera);
+    p.set((cx / text.cols) * 2 - 1, 1 - (cy / text.rows) * 2, p.z).unproject(camera);
+    this.flare(p, told.tell, 0.2 * big * depth * Math.tan((camera.fov * Math.PI) / 360));
+    const r = 5.6 * big + left * 9;
+    for (let i = 0; i < 16; i++) {
+      const a = ((i + 0.5) / 16) * Math.PI * 2 + age * 1.5;
+      text.write(Math.round(cx + Math.sin(a) * r * WIDE), Math.round(cy - Math.cos(a) * r), '+', color, 1, 0.55);
+    }
+    // Until he has done it a few times, the button is shown, and it goes down when it should.
+    if (d < 11 && this.hints && this.learnt[gold ? 'parry' : 'dodge'] < LEARNT) {
+      const pad = this.input.device === 'pad';
+      this.sym.press(Math.round(cx + 22), Math.round(cy), gold ? (pad ? 'LB' : 'right') : pad ? 'LT' : 'Q', left < 0.22, color);
+    }
+    if (d < 11 && this.words) text.write(Math.round(cx - 7), Math.round(cy) - 11, gold ? ' parry ' : ' dodge ', color, 2, 0.6);
+  }
+
+  /** Somebody he cannot see is about to strike: the mark waits at the side he comes from. */
+  private aside(told: Mark, side: number): void {
+    const { text, time } = this;
+    const nudge = Math.round(Math.sin(time * 16) * 1.5);
+    text.write(side > 0 ? text.cols - 16 + nudge : 5 + nudge, 50, side > 0 ? '* >' : '< *', told.tell === 'gold' ? 'yellow' : 'scarlet', 3, 0.75);
+  }
+
+  /** A captain has a name, and a long line at the top with a point for every time he will rise again. */
+  private boss(): void {
     const b = this.bout.boss;
     if (!b) return;
-    const was = this.ghost.get(b) ?? 1;
-    const { text } = this;
-    const w = 72;
-    const left = Math.round(text.cols / 2 - w);
-    this.centre(4, ` ${b.kind.name}, ${b.kind.title} `, 'gold');
-    this.bar(left, 7, w, b.health / b.kind.health, was, 'red', 2);
-    // Where his next phase begins.
-    for (const ph of b.kind.phases ?? []) if (b.health / b.kind.health > ph.at) text.write(left + Math.round(ph.at * w) * 2, 7, '|', 'gold');
-    this.bar(left, 9, w * 2, b.posture / b.kind.posture, 0, 'blue', 1, '=');
-    void dt;
+    const { text, time } = this;
+    const w = 132;
+    const left = Math.round(text.cols / 2 - w / 2);
+    const k = b.health / b.kind.health;
+    this.centre(3, ` ${b.kind.name} `, 'paper', 2, 0.5);
+    this.strip(left, 6, w, 2, k, this.ghost.get(b) ?? 1, b.stunned || b.broken ? 'yellow' : b.temper > 0 ? 'scarlet' : 'gold', { light: '@', parts: 6 });
+    this.strip(left + 6, 8, w - 12, 1, b.posture / b.kind.posture, 0, 'blue', { full: '=', light: '~', empty: ' ' });
+    // Two waves run out from the ends.
+    for (const s of [-1, 1]) {
+      const at = s < 0 ? left - 3 : left + w + 2;
+      for (let i = 0; i < 18; i++) text.write(at + s * i, 7 + Math.round(Math.sin(i * 0.55 - time * 2.4) * 1.2 * (1 - i / 22)), i === 0 ? (s < 0 ? '<' : '>') : i > 13 ? '.' : i % 5 === 0 ? 'o' : '~', i < 6 ? 'gold' : 'dim', 1, 0.4);
+    }
+    for (const ph of b.kind.phases ?? []) {
+      const on = k > ph.at;
+      text.write(left + Math.round(ph.at * w) - 1, 9, on ? 'V' : '.', on ? 'paper' : 'dim', 2, 0.6);
+    }
   }
 }

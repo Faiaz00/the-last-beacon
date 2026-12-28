@@ -115,8 +115,8 @@ describe('the journey', () => {
     const a = new Journey(store);
     const pack = a.pack();
     pack.coins = 130;
-    expect(pack.improve('shield')).toBe(true);
-    expect(pack.improve('shield')).toBe(true);
+    expect(pack.improve('guard')).toBe(true);
+    expect(pack.improve('guard')).toBe(true);
     expect(pack.improve('sword')).toBe(false);
     pack.coins = 9;
     expect([pack.buy('riceBall'), pack.buy('riceBall'), pack.coins]).toEqual([true, false, 1]);
@@ -124,7 +124,7 @@ describe('the journey', () => {
     a.ping = 'cape';
     a.save();
     const b = new Journey(store);
-    expect([b.pack().coins, b.pack().gear.shield, b.pack().gear.sword, b.ping]).toEqual([1, 2, 0, 'cape']);
+    expect([b.pack().coins, b.pack().gear.guard, b.pack().gear.sword, b.ping]).toEqual([1, 2, 0, 'cape']);
     const old = new Journey(memory('{"v":1,"at":"river","visited":["yard"],"cleared":{},"taken":[],"bag":{"items":{"gourd":2},"charms":[],"item":"gourd","arms":"sword"}}'));
     expect([old.at, old.ping, old.pack().coins, old.pack().gear.armour, old.pack().items.gourd]).toEqual(['river', null, 0, 0, 2]);
     const odd = new Journey(memory('{"v":1,"ping":"moon","bag":{"coins":-4,"gear":{"sword":99,"armour":"x"}}}'));

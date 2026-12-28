@@ -2,17 +2,17 @@ import type { Fighter } from '../combat/fighter';
 import { GLYPHS } from '../content/emblems';
 import { GEAR, TOP, type GearName } from '../content/gear';
 import { CHARMS, ITEMS, type ItemName } from '../content/items';
-import { HELP } from '../content/keys';
 import type { PlaceId } from '../content/places';
 import { WEAPONS, type Arms } from '../content/weapons';
 import { Events } from '../core/events';
 import type { Journey } from '../game/journey';
+import { paper } from './paper';
 import { Scroll } from './scroll';
 import type { TEXT_COLORS, TextGrid } from './textgrid';
 
 type Color = keyof typeof TEXT_COLORS;
-export type Tab = 'bag' | 'upgrades' | 'map' | 'keys';
-const TABS: readonly Tab[] = ['bag', 'upgrades', 'map', 'keys'];
+export type Tab = 'bag' | 'upgrades' | 'map';
+const TABS: readonly Tab[] = ['bag', 'upgrades', 'map'];
 
 /** Something he decided on a page. */
 export type Order =
@@ -23,13 +23,13 @@ type Card = { gear: GearName } | { item: ItemName };
 /** Two rows of four, the same in the bag and among the upgrades. */
 const CARDS: readonly Card[] = [
   { gear: 'sword' }, { gear: 'daggers' }, { gear: 'nunchucks' }, { gear: 'armour' },
-  { item: 'riceBall' }, { item: 'gourd' }, { item: 'salve' }, { gear: 'shield' },
+  { item: 'riceBall' }, { item: 'gourd' }, { item: 'salve' }, { gear: 'guard' },
 ];
 const ACROSS = 4;
 const CARD = { left: 14, top: 22, w: 70, h: 31, dx: 74, dy: 34 } as const;
 const isArms = (g: GearName): g is Arms => g in WEAPONS;
 
-/** Everything there is to look up while the world stands still: what he carries, what can be made better, the island, the keys. */
+/** Everything there is to look up while the world stands still: what he carries, what can be made better, the island. */
 export class Book {
   open = false;
   tab: Tab = 'bag';
@@ -78,7 +78,6 @@ export class Book {
       if (this.scroll.move(dx, dy)) this.events.emit('pick', null);
       return;
     }
-    if (this.tab === 'keys') return;
     const col = ((this.at % ACROSS) + dx + ACROSS) % ACROSS;
     const row = (Math.floor(this.at / ACROSS) + dy + 2) % 2;
     this.choose(row * ACROSS + col);
@@ -143,10 +142,9 @@ export class Book {
     if (this.tab === 'map') return { do: 'go', to: this.scroll.picked };
     const c = CARDS[this.at]!;
     if (this.tab === 'upgrades') return 'gear' in c ? { do: 'improve', gear: c.gear } : { do: 'buy', item: c.item };
-    if (this.tab !== 'bag') return null;
     if ('item' in c) return { do: 'eat', item: c.item };
     if (isArms(c.gear)) return { do: 'hold', arms: c.gear };
-    this.answer(c.gear === 'shield' ? (me.shield.gone ? 'it needs a moment' : 'hold the right mouse button to stand behind it') : 'he is wearing it', false);
+    this.answer(c.gear === 'guard' ? (me.ward.gone ? 'it needs a moment' : 'it is on his sword: hold the right mouse button to block') : 'he is wearing it', false);
     return null;
   }
 
@@ -156,25 +154,12 @@ export class Book {
     this.zones = [];
     if (this.tab === 'map') this.scroll.draw(text, dt, journey!, here!, this.note, pad);
     else {
-      this.paper(text);
-      if (this.tab === 'keys') this.keys(text, pad);
-      else this.cards(text, me, pad);
+      paper(text, this.time);
+      this.cards(text, me, pad);
     }
     this.head(text, me);
     const { col, row, shown } = this.pointer;
     if (shown && !pad) text.write(Math.round(col) - 1, Math.round(row) - 1, Math.sin(this.time * 6) > 0 ? '+' : 'x', 'gold', 2, 0.9);
-  }
-
-  /** Slow water of letters behind everything. */
-  private paper(text: TextGrid): void {
-    const t = this.time;
-    for (let y = 0; y < text.rows; y++) {
-      for (let x = 0; x < text.cols; x++) {
-        const w = Math.sin(x * 0.045 + 1.4 * Math.sin(y * 0.08 + t * 0.21) - t * 0.42) + 0.7 * Math.sin(y * 0.17 - x * 0.021 + t * 0.33);
-        const edge = Math.abs(w - 1.15) < 0.05;
-        text.put(x, y, edge ? '-' : w > 1.42 && (x + y * 3) % 7 === 0 ? '.' : ' ', edge ? 'blue' : 'dim', 0.96);
-      }
-    }
   }
 
   private head(text: TextGrid, me: Fighter): void {
@@ -201,7 +186,7 @@ export class Book {
     const shop = this.tab === 'upgrades';
     const { time: t } = this;
     const held = me.wants ?? me.arms;
-    text.write(14, 11, shop ? 'what coins can do. enemies further along the paths are harder: go there prepared' : `health ${Math.ceil(me.health)} of ${me.kind.health}   shield ${Math.round(me.shield.most)}   breath ${Math.round(me.mover.stamina ?? 0)}   resolve ${me.resolve}`, 'paper', 2, 0.97);
+    text.write(14, 11, shop ? 'what coins can do. enemies further along the paths are harder: go there prepared' : `health ${Math.ceil(me.health)} of ${me.kind.health}   block ${Math.round(me.ward.most)}   breath ${Math.round(me.mover.stamina ?? 0)}   resolve ${me.resolve}`, 'paper', 2, 0.97);
     const charms = [...pack.charms].map((c) => `${CHARMS[c].name}: ${CHARMS[c].note}`).join(', ');
     text.write(14, 15, shop ? 'coins come from everyone he beats, and from every group that is gone' : charms || 'no charm yet. one is lying somewhere on the island', charms && !shop ? 'gold' : 'dim', 2, 0.97);
     CARDS.forEach((c, i) => {
@@ -225,7 +210,7 @@ export class Book {
       if (shop) mid(26, cost === null ? 'nothing better exists' : full ? 'his bag is full' : `${cost} coins`, can ? 'gold' : cost === null ? 'dim' : 'red');
       else if (gear && isArms(gear)) mid(26, gear === held ? 'in his hand' : '', 'gold');
       else if ('item' in c) mid(26, c.item === pack.ready ? 'next for R' : '', 'gold');
-      else mid(26, gear === 'shield' && me.shield.gone ? 'broken, back soon' : 'worn', gear === 'shield' && me.shield.gone ? 'red' : 'gold');
+      else mid(26, gear === 'guard' && me.ward.gone ? 'arms tired, back soon' : 'worn', gear === 'guard' && me.ward.gone ? 'red' : 'gold');
       const go = (): Order | null => {
         this.choose(i);
         return this.act(me);
@@ -264,7 +249,7 @@ export class Book {
       const g = GEAR[c.gear];
       const level = pack.gear[c.gear];
       put(92, g.names[level]!, 'gold', 3);
-      const about = isArms(c.gear) ? WEAPONS[c.gear].note : c.gear === 'shield' ? 'stops heavy blows too, but never the red ones' : 'keeps some of every blow off him';
+      const about = isArms(c.gear) ? WEAPONS[c.gear].note : c.gear === 'guard' ? 'how long he can hold a block. a red mark goes through all of them' : 'keeps some of every blow off him';
       put(97, `now: ${g.effect(level)}.  ${about}`, 'paper');
       if (shop) put(100, level < TOP ? `next: ${g.names[level + 1]}, ${g.effect(level + 1)}` : 'this is as good as it gets', level < TOP ? 'blue' : 'dim');
       doing = shop ? 'make it better' : isArms(c.gear) ? 'take it in hand' : '';
@@ -289,23 +274,5 @@ export class Book {
   private foot(text: TextGrid, pad: boolean, doing: string): void {
     const own = doing ? (pad ? `A: ${doing}    ` : `E or click: ${doing}    `) : '';
     text.write(14, 114, pad ? ` ${own}stick: choose    LT RT: page    B: close ` : ` ${own}arrows or mouse: choose    Tab: next page    Esc: close `, 'dim', 2, 0.97);
-  }
-
-  private keys(text: TextGrid, pad: boolean): void {
-    text.write(14, 11, pad ? 'gamepad' : 'keyboard and mouse', 'dim', 2, 0.97);
-    HELP.forEach(([keys, stick, what], i) => {
-      const glow = Math.sin(this.time * 1.6 - i * 0.45) > 0.93;
-      text.write(14, 16 + i * 4, ` ${(pad ? stick : keys).padEnd(13)}`, 'gold', 2, 0.97);
-      text.write(48, 16 + i * 4, `${what} `, glow ? 'gold' : 'paper', 2, 0.97);
-    });
-    const col = 176;
-    const rows: [string, Color][] = [
-      ['how to stay alive', 'gold'], ['', 'dim'], ['a white mark over him: block it or parry it', 'paper'], ['a gold mark: heavy. shield or parry', 'gold'], ['a red mark: nothing stops it. dash with Q', 'red'], ['', 'dim'],
-      ['tap right just before the blow lands:', 'paper'], ['his own strength goes back into him', 'paper'], ['hold right: the shield takes it instead,', 'paper'], ['until it breaks. then wait for it', 'paper'], ['', 'dim'],
-      ['from behind and unseen, one cut is worth three', 'paper'], ['', 'dim'], ['Backspace twice: forget everything he did', 'dim'],
-    ];
-    rows.forEach(([s, color], i) => text.write(col, 16 + i * 4, s, color, 2, 0.97));
-    if (this.note) text.write(col, 16 + rows.length * 4 + 2, this.note.text, 'red', 2, 0.97);
-    this.foot(text, pad, '');
   }
 }

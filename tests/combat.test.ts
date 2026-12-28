@@ -11,7 +11,7 @@ import { FirstCut } from '../src/combat/firstcut';
 import { judge, OPEN, recover, segmentGap, toll } from '../src/combat/rules';
 import { COMBAT, FIRST_CUT, MOVES } from '../src/content/moves';
 import { KINDS } from '../src/content/fighters';
-import { GAIN, SHIELDS } from '../src/content/gear';
+import { GAIN, WARDS } from '../src/content/gear';
 import { STAMINA } from '../src/content/movement';
 import { Rng } from '../src/core/rng';
 import { arena, figure, Hands, play, STEP } from './bot';
@@ -21,10 +21,12 @@ describe('rules', () => {
     const at = (parryAge: number): string => judge('white', { ...OPEN, parryAge });
     expect([0, 3, 4, 8, 9].map(at)).toEqual(['perfect', 'perfect', 'parry', 'parry', 'hit']);
   });
-  it('block stops white attacks from the front only', () => {
+  it('block stops everything but red from the front only', () => {
     expect(judge('white', { ...OPEN, blocking: true })).toBe('block');
     expect(judge('white', { ...OPEN, blocking: true, off: 2.4 })).toBe('hit');
-    expect(judge('gold', { ...OPEN, blocking: true })).toBe('hit');
+    expect(judge('gold', { ...OPEN, blocking: true })).toBe('block');
+    // A parry only asks when, not where.
+    expect(judge('gold', { ...OPEN, parryAge: 6, off: 2.4 })).toBe('parry');
     expect(judge('gold', { ...OPEN, parryAge: 2 })).toBe('perfect');
     expect(judge('red', { ...OPEN, parryAge: 0, blocking: true })).toBe('hit');
   });
@@ -148,10 +150,11 @@ describe('on real bodies', () => {
     const perfect = answer('sabreSlash', 'block', 2);
     expect(perfect.blows[0]?.outcome).toBe('perfect');
     expect(perfect.resolve).toBe(1);
-    // The shield stops heavy blows as well, but nothing stops a red one.
-    expect(answer('sabreChop', 'block', 20, true).blows[0]?.outcome).toBe('block');
+    // Light attacks can be blocked and turned, but nothing stops a red one.
+    expect(answer('sabreLeap', 'block', 20, true).blows[0]?.outcome).toBe('block');
+    expect(answer('sabreLeap', 'block', 2).blows[0]?.outcome).toBe('perfect');
     expect(answer('spearSweep', 'block', 20, true).blows[0]?.outcome).toBe('hit');
-    expect(answer('sabreChop', 'block', 2).blows[0]?.outcome).toBe('perfect');
+    expect(answer('sabreChop', 'block', 2).blows[0]?.outcome).toBe('hit');
     expect(answer('spearSweep', 'block', 2).blows[0]?.outcome).toBe('hit');
     const away = answer('spearSweep', 'dodge', 5);
     expect(away.blows[0]?.outcome).toBe('perfectDodge');
@@ -189,7 +192,7 @@ describe('on real bodies', () => {
     expect(p.act).toBeNull();
     expect(p.resolve).toBe(1);
   });
-  it('the shield wears down, breaks, is gone for some seconds and comes back whole', () => {
+  it('the block wears down, breaks, is gone for some seconds and comes back whole', () => {
     const a = arena(['toma', 'swordsman']);
     const [p, foe] = [a.fight.player, a.fight.fighters[1]!];
     let [broke, blocks] = [0, 0];
@@ -206,15 +209,15 @@ describe('on real bodies', () => {
     expect(blocks).toBeGreaterThanOrEqual(3);
     expect(blocks).toBeLessThanOrEqual(6);
     expect(p.health).toBe(100);
-    expect(p.shielded).toBe(false);
+    expect(p.warded).toBe(false);
     const before = blocks;
     foe.order = { move: 'sabreSlash', wait: 0 };
     a.run(75);
     expect(blocks).toBe(before);
     expect(p.health).toBeLessThan(100);
-    a.run(SHIELDS[0]!.back * 60);
-    expect(p.shield).toMatchObject({ gone: 0, now: SHIELDS[0]!.most });
-    expect(p.shielded).toBe(true);
+    a.run(WARDS[0]!.back * 60);
+    expect(p.ward).toMatchObject({ gone: 0, now: WARDS[0]!.most });
+    expect(p.warded).toBe(true);
   });
   it('a parry hurts the one who struck, a perfect one more', () => {
     const lost = (before: number): number => {
@@ -223,6 +226,43 @@ describe('on real bodies', () => {
     };
     expect(lost(6)).toBe(KINDS.swordsman.health - COMBAT.parry.harm);
     expect(lost(2)).toBe(KINDS.swordsman.health - COMBAT.parry.perfectHarm);
+  });
+  it('a parried light attack hurts and stuns for three seconds, and gives his block back', () => {
+    const a = arena(['toma', 'swordsman']);
+    const [p, foe] = [a.fight.player, a.fight.fighters[1]!];
+    let [stuns, left] = [0, 0];
+    a.fight.events.on('riposte', (r) => { if (r.stun) stuns++; });
+    a.hands.face = foe;
+    a.run(30);
+    Object.assign(p.ward, { now: 0, gone: 200 });
+    foe.target = p;
+    foe.health = 1000;
+    foe.order = { move: 'sabreLeap', wait: 0 };
+    a.run(400, () => {
+      if (foe.act?.name === 'sabreLeap' && foe.act.frame === MOVES.sabreLeap!.windup - 1) a.hands.press('block');
+      if (foe.stunned) left++;
+      if (foe.stunned && left === 1) expect(p.ward.gone).toBeLessThan(110);
+    });
+    expect(stuns).toBe(1);
+    expect(foe.health).toBeLessThanOrEqual(1000 - COMBAT.parry.harm * COMBAT.stun.harm);
+    expect(left).toBeGreaterThanOrEqual(175);
+    expect(left).toBeLessThanOrEqual(190);
+  });
+  it('the mouse wheel goes round through his weapons', () => {
+    const a = arena(['toma']);
+    const seen = (['nextWeapon', 'nextWeapon', 'nextWeapon', 'lastWeapon'] as const).map((k) => {
+      a.hands.press(k);
+      a.run(30);
+      return a.fight.player.arms;
+    });
+    expect(seen).toEqual(['daggers', 'nunchucks', 'sword', 'nunchucks']);
+  });
+  it('everyone who fights has all three kinds of attack', () => {
+    for (const [name, kind] of Object.entries(KINDS)) {
+      if (name === 'toma') continue;
+      const all = [kind.plans, ...(kind.phases ?? []).map((p) => p.plans)].flat().flatMap((p) => p.moves);
+      expect([...new Set(all.map((m) => MOVES[m]!.tell))].sort(), name).toEqual(['gold', 'red', 'white']);
+    }
   });
   it('what he bought is felt in a fight', () => {
     const hit = (gear: number): number => {
@@ -266,8 +306,8 @@ describe('on real bodies', () => {
     const moves: string[] = [];
     a.fight.events.on('begin', (b) => void (b.who === a.fight.player && moves.push(b.move)));
     a.hands.press('light');
-    a.run(70, (f) => { if (f === 22) a.hands.press('guardUp'); if (f === 24) a.hands.press('light'); });
-    expect(moves).toEqual(['middle1', 'high2']);
+    a.run(70, (f) => { if (f === 22) a.hands.press('guardTurn'); if (f === 24) a.hands.press('light'); });
+    expect(moves).toEqual(['middle1', 'low2']);
   });
   it('skills and healing cost resolve', () => {
     const a = arena(['toma', 'swordsman']);

@@ -169,7 +169,7 @@ export function strike(shape: string, m: Pick<Move, 'windup' | 'active' | 'recov
 
 const mixHand = (a: HandKey, b: HandKey, t: number): HandKey => ({ p: a.p.clone().lerp(b.p, t), grip: mixDir(a.grip, b.grip, t), pole: a.pole.clone().lerp(b.pole, t) });
 
-export type React = 'flinch' | 'knock' | 'recoil' | 'deflect' | 'stagger' | 'die' | 'finished' | 'heal' | 'await';
+export type React = 'flinch' | 'knock' | 'recoil' | 'deflect' | 'stagger' | 'stunned' | 'die' | 'finished' | 'heal' | 'await';
 
 /** Hangs the weapon low, whoever holds it and however. */
 function droop(k: Key, w: number): Key {
@@ -228,6 +228,26 @@ export function react(kind: React, base: Key, f: number, frames: number, x: numb
     const reel = Math.sin(f * 0.19) * 0.5 + Math.sin(f * 0.11 + 1) * 0.5;
     const k = carry(base, V(0.05 * reel * w, -0.17 * w, -0.05 * w), V((0.3 + 0.05 * Math.sin(f * 0.23)) * w, 0.22 * reel * w, 0.12 * reel * w));
     return { key: droop(nod({ ...k, spine: k.spine.clone().add(V(0.28 * w, 0, 0)) }, 0.26 * w, 0.2 * reel * w), w), feet: 0 };
+  }
+  if (kind === 'stunned') {
+    // His own blow rang through him. He is thrown back, then his knees give, he reels in circles with his head rolling, and
+    // near the end he shakes it off.
+    const thrown = f < 5 ? smooth(0, 5, f) : 1 - smooth(8, 30, f);
+    const wake = smooth(frames - 34, frames - 18, f) * (1 - smooth(frames - 8, frames, f));
+    const w = smooth(6, 26, f) * (1 - smooth(frames - 22, frames, f));
+    const a = f * 0.105;
+    // Every second and a half one knee gives way and catches again.
+    const dip = Math.max(0, Math.sin(f * 0.07 - 0.6)) ** 4 * w;
+    const [sx, sz] = [Math.sin(a) * w, Math.cos(a) * w];
+    const k = carry(base, V(0.11 * sx, -0.1 * w - 0.13 * dip + 0.02 * thrown, 0.05 * sz - 0.13 * thrown), V(0.2 * w + 0.14 * sz - 0.42 * thrown, 0.2 * sx - 0.5 * side * thrown, -0.26 * sx));
+    const shake = Math.sin(f * 0.9) * 0.55 * wake;
+    const lolling = nod({ ...k, spine: k.spine.clone().add(V(0.2 * w + 0.12 * dip, 0, -0.14 * sx)) }, 0.34 * w + 0.3 * Math.sin(a * 1.7) * w - 0.35 * thrown, 0.42 * Math.sin(a * 1.3 + 0.8) * w + shake);
+    lolling.head.z += 0.4 * Math.cos(a * 1.7) * w;
+    const key = droop(lolling, w);
+    // The free hand goes up to his head.
+    const up = smooth(26, 44, f) * (1 - smooth(frames - 40, frames - 24, f));
+    if (up > 0 && key.blade && key.handL.p.distanceTo(key.blade.grip) > 0.2) key.handL = { p: key.handL.p.clone().lerp(V(0.13 + 0.09 * sx, 1.44 - 0.1 * w - 0.13 * dip, 0.24), up), grip: key.handL.grip, pole: key.handL.pole.clone().lerp(V(1, -0.5, 0.1), up) };
+    return { key, feet: 0 };
   }
   if (kind === 'heal') {
     const w = smooth(0, 12, f) * (1 - smooth(frames - 10, frames, f));

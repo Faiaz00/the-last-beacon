@@ -12,14 +12,16 @@ import type { Input } from '../core/input';
 import type { Pipeline } from '../render/pipeline';
 import { Hud } from '../ui/hud';
 import { Book, type Order, type Tab } from '../ui/book';
+import { Menu, type Choice, type Sheet } from '../ui/menu';
 import { Wheel } from '../ui/wheel';
 import type { World } from '../world/scene';
 import { Effects } from './effects';
 import type { Journey } from './journey';
+import { Settings } from './settings';
 import { Roam } from './roam';
 import { FINAL } from '../content/ending';
 import { GAIN, GEAR } from '../content/gear';
-import { HELP } from '../content/keys';
+import { VIEW_REACH } from '../content/settings';
 import { ITEMS } from '../content/items';
 import { PLACES, type Place, type PlaceId } from '../content/places';
 
@@ -35,17 +37,18 @@ export class Play {
   /** Only in places that belong to the island. */
   readonly roam: Roam | null = null;
   readonly book = new Book();
+  readonly menu: Menu;
+  /** The book was opened from the pause page, and goes back there. */
+  private nested = false;
   /** Where he is going, and how he gets there. */
   goal: { to: PlaceId; from: PlaceId | null } | null = null;
   /** An unlit hill is seen with eyes that are used to the dark. */
   private night = 1;
   private stick = false;
-  private sure = false;
   /** He wants to begin again. */
   restart = false;
   /** Seconds since the beacon caught. */
   private since = -1;
-  help = true;
   /** 0 dark, 1 fully lit. Used when arriving, leaving and falling. */
   light = 0;
   dark = false;
@@ -55,20 +58,21 @@ export class Play {
   private readonly aim = new THREE.Vector3();
   private readonly base: { exposure: number; saturation: number };
   private hurt = 0;
-  private frames = 0;
-  private spent = 0;
-  private fps = 0;
 
-  constructor(readonly world: World, readonly input: Input, private readonly pipe: Pipeline, readonly journey: Journey | null = null, place: Place | null = null) {
+  constructor(readonly world: World, readonly input: Input, private readonly pipe: Pipeline, readonly journey: Journey | null = null, place: Place | null = null, readonly settings = new Settings(null)) {
     if (!world.fight || !world.bout) throw new Error('This place was not opened to be played');
     this.fight = world.fight;
     this.bout = world.bout;
     const me = world.player;
     this.pilot = new Pilot(input, me, () => this.alive());
     this.fight.player.input = this.pilot;
+    this.pilot.threat = () => this.threat();
     this.rig = new CameraRig(world.solids);
     this.effects = new Effects(world, this.fight, this.rig, pipe.glyphs.big);
     this.hud = new Hud(pipe.text, world, this.fight, this.bout, input);
+    this.hud.flare = (at, tell, size) => this.effects.flare(at, tell, size);
+    this.menu = new Menu(settings);
+    this.menu.where = { name: place?.name ?? '', note: place?.note ?? '', mapped: !!journey };
     const { exposure, saturation } = pipe.look;
     this.base = { exposure: exposure.value, saturation: saturation.value };
     this.fight.events.on('blow', (b) => {
@@ -89,7 +93,20 @@ export class Play {
       });
     }
     input.onLetGo = () => this.pause();
+    this.suit();
     this.look();
+  }
+
+  /** Takes over what he set to his liking. */
+  suit(): void {
+    const { now } = this.settings;
+    this.input.speed = 2 ** ((now.look - 5) / 2.5);
+    this.input.flip = now.flip === 1;
+    this.pilot.assist = now.turn === 1;
+    this.rig.shake = now.shake / 10;
+    this.rig.reach = VIEW_REACH[now.view] ?? 1;
+    this.hud.words = now.words === 1;
+    this.hud.hints = now.hints === 1;
   }
 
   /** The view closes, and the next place opens behind it. */
@@ -108,6 +125,20 @@ export class Play {
 
   private alive(): Actor[] {
     return this.fight.fighters.filter((f) => f.team === 1 && !f.dead && !f.away).map((f) => f.figure as Actor);
+  }
+  private watched: Fighter | null = null;
+  /** Who his block should point at: first the one whose blow is on its way, then the one he looks at, then the closest. */
+  private threat(): Actor | null {
+    const me = this.fight.player;
+    const near = this.fight.hunters().filter((f) => me.reach(f) < 9);
+    const score = (f: Fighter): number => {
+      const a = f.act;
+      const coming = a?.kind === 'attack' && a.frame <= a.move!.windup + a.move!.active;
+      // Between two of them he does not swing back and forth.
+      return me.reach(f) - (coming ? 12 - (a.move!.windup - a.frame) * 0.1 : 0) - (f === this.target ? 3 : 0) - (f === this.watched ? 0.8 : 0);
+    };
+    this.watched = near.sort((a, b) => score(a) - score(b))[0] ?? null;
+    return (this.watched?.figure as Actor | undefined) ?? null;
   }
   get target(): Fighter | null {
     return this.pilot.target ? this.world.fighters.get(this.pilot.target) ?? null : null;
@@ -130,7 +161,8 @@ export class Play {
     }
     me.target = this.target;
     if (this.roam && !bout.mayCall && input.presses.waiting('interact') && this.roam.use()) input.presses.take('interact');
-    for (const [key, tab] of [['map', 'map'], ['bag', 'bag'], ['menu', 'bag']] as const) if (input.presses.take(key) && !wheel.open) this.unroll(tab);
+    for (const tab of ['map', 'bag'] as const) if (input.presses.take(tab) && !wheel.open) this.unroll(tab);
+    if (input.presses.take('menu')) this.pause();
     if (bout.phase === 'firstCut' && bout.rival) pilot.target = bout.rival.figure as Actor;
     if (wheel.open !== (input.held('wheel') && !me.dead)) {
       if (!wheel.open) wheel.begin();
@@ -140,7 +172,7 @@ export class Play {
           if (c.arms !== me.arms || !me.mover.drawn) input.presses.press((['weapon1', 'weapon2', 'weapon3'] as const)[ARMS.indexOf(c.arms)]!);
         } else if (c) {
           me.pack!.item = c.item;
-          if (me.pack!.items[c.item]) this.hud.toast('press R to use it', 'dim');
+          if (me.pack!.items[c.item]) this.hud.pop(c.item, { to: 'food' });
         }
       }
     }
@@ -158,14 +190,14 @@ export class Play {
     const me = fight.player;
     const pad = input.device === 'pad';
     const other = this.roam?.prompt;
-    if (this.roam?.talking && other) return { key: pad ? 'B' : 'E', text: other };
+    if (this.roam?.talking && other) return { key: pad ? 'B' : 'E', ...other };
     if (me.dead || me.act || bout.phase === 'firstCut') return null;
-    if (bout.mayCall) return { key: pad ? 'B' : 'E', text: 'call him out' };
+    if (bout.mayCall) return { key: pad ? 'B' : 'E', text: 'call him out', sign: 'duel' };
     const quiet = fight.foes(me).find((o) => !o.aware && me.reach(o) < 2.6 && Math.abs(Math.sin((me.bearing(o) - me.mover.heading) / 2)) < 0.68);
-    if (quiet) return { key: pad ? 'X' : 'left mouse', text: 'strike from the shadow' };
+    if (quiet) return { key: pad ? 'X' : 'left', text: 'strike from the shadow', sign: 'shadow' };
     const weak = fight.foes(me).find((o) => o.broken && me.reach(o) < 2.6 && o.act?.name !== 'spent');
-    if (weak) return { key: pad ? 'X' : 'left mouse', text: weak.kind.phases ? 'a great blow' : 'end it' };
-    if (other) return { key: pad ? 'B' : 'E', text: other };
+    if (weak) return { key: pad ? 'X' : 'left', text: weak.finishable ? 'end it' : 'strike', sign: weak.finishable ? 'end' : 'strike' };
+    if (other) return { key: pad ? 'B' : 'E', ...other };
     return null;
   }
 
@@ -174,14 +206,22 @@ export class Play {
     return this.roam ? this.roam.calm : this.fight.hunters().length === 0;
   }
 
-  /** The mouse was let go with Esc, or the window lost it. */
-  pause(): void {
-    this.unroll('bag');
+  /** Esc, or the window lost the mouse. This works at any time, even in the middle of a blow. */
+  pause(sheet: Sheet = 'pause'): void {
+    if (this.still || this.goal || this.dark || this.ended) return;
+    if (this.wheel.open) this.wheel.end();
+    this.still = true;
+    this.input.page = true;
+    this.menu.begin(sheet);
+  }
+
+  private get occupied(): boolean {
+    return this.bout.phase === 'firstCut' || this.fight.player.dead;
   }
 
   unroll(tab: Tab): void {
-    if (this.still || this.goal || this.dark || this.ended || this.bout.phase === 'firstCut' || this.fight.player.dead) return;
-    this.sure = false;
+    if (this.still || this.goal || this.dark || this.ended || this.occupied) return;
+    this.nested = false;
     this.still = true;
     this.input.page = true;
     this.book.begin(tab, this.roam?.place.id ?? null);
@@ -190,40 +230,48 @@ export class Play {
 
   private fold(): void {
     this.still = false;
-    this.book.close();
+    if (this.menu.open) this.menu.close();
+    if (this.book.open) this.book.close();
     this.input.page = false;
   }
 
-  /** On the page with the keys, twice in a row forgets everything. */
-  forget(): void {
-    const { book } = this;
-    if (!book.open || !this.roam) return;
-    if (book.tab !== 'keys') book.turn('keys');
-    if (this.sure) {
+  /** What he chose behind Esc. */
+  private decide(c: Choice): void {
+    const { menu, book } = this;
+    if (c.do === 'resume') return this.fold();
+    if (c.do === 'again') {
       this.restart = true;
       this.input.page = false;
+      return;
     }
-    this.sure = true;
-    book.answer('Backspace again forgets everything. any other key keeps it', false);
+    if (this.occupied) return menu.refuse('not at this moment');
+    menu.open = false;
+    this.nested = true;
+    book.begin(c.tab, this.roam?.place.id ?? null);
   }
 
-  /** The hands while the world stands still for the book. */
+  /** The hands while the world stands still for a page. */
   private read(dt: number): void {
-    const { input, book, pipe } = this;
+    const { input, book, menu, pipe } = this;
+    const page = menu.open ? menu : book;
     const me = this.fight.player;
     input.poll(dt);
     const p = input.presses;
-    if (input.device === 'keys' && input.pointer.inside) book.hover(input.pointer.x * pipe.text.cols, input.pointer.y * pipe.text.rows);
+    if (input.device === 'keys' && input.pointer.inside) page.hover(input.pointer.x * pipe.text.cols, input.pointer.y * pipe.text.rows);
     const { x, y } = input.move;
     const pushed = Math.hypot(x, y) > 0.6;
-    if (pushed && !this.stick) book.move(Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0, Math.abs(y) > Math.abs(x) ? -Math.sign(y) : 0);
+    if (pushed && !this.stick) page.move(Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0, Math.abs(y) > Math.abs(x) ? -Math.sign(y) : 0);
     this.stick = pushed;
     const codes = input.typed();
     // The same page with a gamepad.
     for (const [a, code] of [['jump', 'KeyE'], ['light', 'KeyP'], ['interact', 'Escape'], ['menu', 'Escape'], ['map', 'Escape'], ['wheel', 'Tab'], ['dodge', 'WheelUp']] as const) if (p.take(a)) codes.push(code);
     for (const code of codes) {
       if (!this.still) return;
-      if (code !== 'Backspace') this.sure = false;
+      if (menu.open) {
+        const choice = menu.press(code);
+        if (choice) this.decide(choice);
+        continue;
+      }
       const order = book.press(code, me);
       if (order) this.obey(order);
     }
@@ -240,7 +288,10 @@ export class Play {
       return true;
     };
     switch (o.do) {
-      case 'close': return this.fold();
+      case 'close':
+        if (!this.nested) return this.fold();
+        book.open = false;
+        return this.menu.begin();
       case 'hold':
         if (o.arms !== me.arms) me.wants = o.arms;
         else me.wants = null;
@@ -294,7 +345,7 @@ export class Play {
     const m = me.mover;
     me.seen(alpha, this.at);
     const look = this.input.takeLook();
-    if (this.still && this.book.open) this.read(dt);
+    if (this.still && (this.book.open || this.menu.open)) this.read(dt);
     if (this.wheel.open) this.wheel.push(look.x, look.y);
     else if (!this.still) rig.turn(look.x, look.y);
     const act = fight.player.act;
@@ -312,22 +363,12 @@ export class Play {
     this.hurt = Math.max(0, this.hurt - dt * 3.2);
     const weak = 1 - smooth(0.1, 0.35, fight.player.health / fight.player.kind.health);
     if (this.journey?.lit) this.night = damp(this.night, 1, 0.9, dt);
-    L.exposure.value = this.base.exposure * this.night * this.light * (1 - 0.72 * lost) * (1 - 0.28 * this.hurt);
+    L.exposure.value = this.base.exposure * 2 ** ((this.settings.now.bright - 5) * 0.16) * this.night * this.light * (1 - 0.72 * lost) * (1 - 0.28 * this.hurt);
     L.saturation.value = this.base.saturation * (1 - 0.8 * lost) * (1 - 0.3 * weak) * (1 - 0.35 * this.hurt) * (1 - 0.25 * bout.hush);
     return rig.camera;
   }
 
-  toggleHelp(): void {
-    this.help = !this.help;
-  }
-
   write(dt: number): void {
-    this.frames++;
-    this.spent += dt;
-    if (this.spent >= 0.5) {
-      this.fps = Math.round(this.frames / this.spent);
-      this.frames = this.spent = 0;
-    }
     const { input } = this;
     const { text } = this.pipe;
     text.clear();
@@ -335,6 +376,7 @@ export class Play {
       this.book.draw(text, dt, this.fight.player, this.journey, this.roam && { place: this.roam.place.id, heading: this.world.player.heading }, input.device === 'pad');
       return;
     }
+    if (this.menu.open) return this.menu.draw(text, dt, this.fight.player, input.device === 'pad');
     if (this.dark) return;
     if (this.since >= 0) {
       this.ending();
@@ -343,16 +385,7 @@ export class Play {
     this.hud.quiet = this.wheel.open;
     this.hud.draw(dt, this.rig.camera, this.target);
     if (this.wheel.open) this.wheel.draw(text, dt, this.fight.player.arms, this.fight.player.pack!);
-    if (!this.help) {
-      text.write(4, 3, ' H  keys   I  bag   M  map ', 'dim', 2, 0.4);
-      return;
-    }
-    HELP.forEach(([keys, pad, what], i) => {
-      text.write(4, 3 + i * 2, ` ${(input.device === 'pad' ? pad : keys).padEnd(12)}`, 'gold');
-      text.write(32, 3 + i * 2, `${what} `);
-    });
-    text.write(4, 5 + HELP.length * 2, ` H  hide this `, 'dim');
-    text.write(text.cols - 20, 3, ` ${String(this.fps).padStart(3)} fps `, 'dim');
+    this.effects.dizzy();
   }
 
   /** The fire has caught. What it was for is told in a few lines, and then he may go on walking. */

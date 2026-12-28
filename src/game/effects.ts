@@ -1,11 +1,12 @@
+import { smooth } from '../core/math';
+import { Bone } from '../actors/skeleton';
 import * as THREE from 'three';
 import type { Actor } from '../actors/actor';
 import type { Blow, Fight } from '../combat/fight';
 import type { Fighter } from '../combat/fighter';
+import type { Tell } from '../content/moves';
 import type { CameraRig } from '../camera/rig';
-import { wrap } from '../actors/mover';
 import { Rng } from '../core/rng';
-import { GuardWall } from '../world/guardwall';
 import { Bursts } from '../world/bursts';
 import { codes } from '../world/letters';
 import type { World } from '../world/scene';
@@ -17,6 +18,8 @@ const EMBER: Rgb = [2.6, 0.75, 0.18];
 const INK: Rgb = [0.75, 0.06, 0.05];
 const STEEL: Rgb = [1.7, 1.8, 1.95];
 const GOLD: Rgb = [3.0, 1.7, 0.4];
+const MARK: Rgb = [3.0, 2.6, 0.12];
+const ALARM: Rgb = [2.1, 0.015, 0.01];
 const JADE: Rgb = [0.7, 2.0, 1.0];
 const FOAM: Rgb = [0.75, 0.85, 0.95];
 
@@ -30,7 +33,6 @@ const [DASH, RING, STAR, GLOW] = codes('-o*+') as [number, number, number, numbe
 /** Everything a blow throws into the air, and the push it gives the view. Never feeds back into the fight. */
 export class Effects {
   readonly bursts: Bursts;
-  private readonly wall: GuardWall;
   private readonly rng = new Rng(4242);
   private readonly p = new THREE.Vector3();
   private readonly ground: Rgb;
@@ -38,7 +40,6 @@ export class Effects {
 
   constructor(private readonly world: World, private readonly fight: Fight, private readonly rig: CameraRig, big: THREE.Texture) {
     this.bursts = new Bursts(big, world.list);
-    this.wall = new GuardWall(big, world.list);
     const c = new THREE.Color(world.def.terrain.colors.path);
     this.ground = [c.r * 1.5 + 0.05, c.g * 1.5 + 0.05, c.b * 1.5 + 0.05];
     const { events } = fight;
@@ -46,9 +47,10 @@ export class Effects {
       events.on('blow', (b) => this.blow(b)),
       events.on('tell', ({ who, tell }) => {
         const tip = who.edge[1];
-        const color = tell === 'white' ? WHITE : tell === 'gold' ? GOLD : ([3.6, 0.35, 0.2] as const);
-        this.put(tip, STAR, color, 0.34, 0.24);
-        this.throw(tip, 6, color, HOT, 1.6, 0.2, 0.05);
+        if (tell === 'white') return this.put(tip, STAR, STEEL, 0.12, 0.12);
+        const color = tell === 'gold' ? MARK : ALARM;
+        this.put(tip, STAR, color, 0.16, 0.2);
+        this.throw(tip, 10, color, HOT, 1.8, 0.26, 0.055);
       }),
       events.on('broken', ({ who }) => {
         const at = this.chest(who);
@@ -68,10 +70,9 @@ export class Effects {
         this.throw(b, perfect ? 26 : 12, perfect ? WHITE : GOLD, HOT, 5, 0.35, 0.07, { along: true });
       }),
       events.on('shattered', ({ who }) => {
-        for (const p of this.wall.pieces()) {
-          const v = this.rng.range(1.2, 3.4);
-          this.bursts.add({ x: p.x, y: p.y, z: p.z, vx: p.ox * v, vy: this.rng.range(0.6, 3), vz: p.oz * v, life: this.rng.range(0.6, 1.2), code: p.code, color: EMBER, size: 0.12, drag: 0.8, gravity: 8, glow: true, spin: this.rng.range(-4, 4) }, world.time);
-        }
+        // Splinters of steel fly off his blade.
+        const [near, far] = who.edge;
+        for (let i = 0; i < 5; i++) this.throw(this.p.lerpVectors(near, far, i / 4).clone(), 9, i % 2 ? STEEL : EMBER, SHARD, 4, 0.8, 0.075, { gravity: 8, up: 1.2 });
         this.ring(this.feet(who), EMBER, 1.6);
         this.rig.kick(0, 1, 0, 80);
       }),
@@ -104,6 +105,36 @@ export class Effects {
 
   dispose(): void {
     for (const off of this.offs) off();
+  }
+
+  /** The great asterisk over a man about to strike, drawn anew for every picture so it stays with him. */
+  flare(at: THREE.Vector3, tell: Tell, size: number): void {
+    // A dark one behind it keeps it clear in front of red leaves and bright sky.
+    this.bursts.hold({ x: at.x, y: at.y - size * 0.02, z: at.z, code: STAR, color: [0, 0, 0], size: size * 1.3, glow: true });
+    this.bursts.hold({ x: at.x, y: at.y, z: at.z, code: STAR, color: tell === 'gold' ? MARK : ALARM, size, glow: true });
+  }
+
+  /** Stars that go round the head of everyone who is stunned. They go out one after another until he is himself again. */
+  dizzy(): void {
+    const { time } = this.world;
+    for (const f of this.fight.fighters) {
+      if (!f.stunned || f.dead || f.away) continue;
+      const { frame, frames } = f.act!;
+      const head = this.p.setFromMatrixPosition(f.figure.skeleton.frames[Bone.head]!);
+      const out = smooth(4, 16, frame);
+      const [n, tail] = [5, 3];
+      const left = Math.min(n, (1 - frame / frames) * (n + 0.4));
+      for (let i = 0; i < n; i++) {
+        const size = Math.min(1, Math.max(0, left - i) * 3);
+        if (size <= 0) continue;
+        for (let k = tail; k >= 0; k--) {
+          const a = (i / n) * Math.PI * 2 + time * 5.2 - k * 0.17;
+          const r = 0.36 * out;
+          const y = head.y + 0.3 + 0.07 * Math.sin(a * 2 + 1) + 0.04 * Math.sin(time * 7);
+          this.bursts.hold({ x: head.x + Math.sin(a) * r, y, z: head.z + Math.cos(a) * r, code: k ? GLOW : STAR, color: k ? GOLD : MARK, size: (k ? 0.05 - 0.01 * k : 0.15) * size, glow: true });
+        }
+      }
+    }
   }
 
   private chest(f: Fighter): THREE.Vector3 {
@@ -147,7 +178,6 @@ export class Effects {
   private blow(b: Blow): void {
     const { at, way, outcome, to, from, heavy } = b;
     const mine = to.team === 0;
-    if (outcome === 'block' && mine) this.wall.struck(Math.max(-1, Math.min(1, wrap(to.bearing(from) - to.mover.heading) / 1.12)), Math.max(0, Math.min(1, (at.y - to.mover.y - 0.16) / 1.62)), this.world.time);
     const push = (k: number, punch = 0): void => this.rig.kick(way.x * k, way.y * k * 0.7, way.z * k, punch);
     if (outcome === 'hit') {
       const n = b.crit || b.unseen ? 46 : heavy ? 34 : 18;
@@ -156,7 +186,10 @@ export class Effects {
       this.put(at, STAR, WHITE, heavy ? 0.42 : 0.28, 0.1);
       push(mine ? 2.1 : heavy ? 1.6 : 0.8, heavy ? 70 : 26);
     } else if (outcome === 'block') {
-      this.throw(at, heavy ? 22 : 12, SPARK, HOT, 3.4, 0.32, 0.055, { way, along: true });
+      // Steel on steel: sparks run down both blades.
+      this.throw(at, heavy ? 26 : 16, SPARK, HOT, 3.8, 0.34, 0.055, { way, along: true });
+      this.throw(at, 6, WHITE, HOT, 1.6, 0.16, 0.05, { up: 0.6 });
+      this.put(at, STAR, SPARK, 0.24, 0.08);
       push(heavy ? 1.3 : 0.6);
     } else if (outcome === 'parry') {
       this.throw(at, 26, SPARK, HOT, 5.4, 0.42, 0.06, { along: true, up: 0.8 });
@@ -179,9 +212,6 @@ export class Effects {
   step(): void {
     const { world, fight, rng, bursts } = this;
     const { time } = world;
-    const me = fight.player;
-    this.wall.wear(me.pack?.gear.shield ?? 0);
-    this.wall.step(1 / 60, me.x, me.mover.y, me.z, me.mover.heading, me.shielded, me.shield.now / me.shield.most);
     for (const f of fight.fighters) {
       if (f.away) continue;
       const m = f.mover;

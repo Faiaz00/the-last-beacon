@@ -349,7 +349,7 @@ export class Bout {
       // He is already moving when he is seen to move.
       rival.act!.frame = Math.max(0, rival.act!.move!.windup - 30);
       rival.bound = true;
-      this.fight.events.emit('tell', { who: rival, tell: 'white' });
+      this.fight.events.emit('tell', { who: rival, tell: 'gold' });
     }
     if (phase === 'won') {
       player.bound = false;
@@ -393,7 +393,7 @@ export class Bout {
     rival.mover.z = player.z - (z / d) * Math.min(d, 1.3);
     player.suffer('knock', COMBAT.knock, x / d, z / d, 1.5, 1);
     const at = player.edge[0].clone().set(player.x, player.mover.y + 1.2, player.z);
-    this.fight.events.emit('blow', { from: rival, to: player, outcome: 'hit', heavy: true, move: 'firstCut', at, way: at.clone().set(x / d, 0, z / d), suited: false, unseen: false, crit: false, health: 0 });
+    this.fight.events.emit('blow', { from: rival, to: player, outcome: 'hit', heavy: true, tell: 'white', move: 'firstCut', at, way: at.clone().set(x / d, 0, z / d), suited: false, unseen: false, crit: false, health: 0 });
     rival.pause = player.pause = 7;
     this.charge();
   }

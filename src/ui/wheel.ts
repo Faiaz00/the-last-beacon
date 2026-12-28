@@ -67,13 +67,17 @@ export class Wheel {
       const x = cx + Math.sin(a) * 33 * 1.62 * grow;
       const y = cy - Math.cos(a) * 33 * grow;
       const art = GLYPHS['arms' in choice ? choice.arms : choice.item];
-      const color = on ? 'gold' : has ? 'paper' : 'dim';
+      const color = on ? 'gold' : has ? ('arms' in choice ? WEAPONS[choice.arms].ink : 'paper') : 'dim';
       const w = Math.max(...art.map((l) => l.length));
       art.forEach((l, i) => text.write(Math.round(x - w), Math.round(y - art.length - 1 + i * 2), l.padEnd(w), color, 2, on ? 0.85 : 0.6));
-      const name = 'arms' in choice ? WEAPONS[choice.arms].name + (choice.arms === arms ? ' *' : '') : `${ITEMS[choice.item].name} x${pack.items[choice.item]}`;
-      text.write(Math.round(x - name.length - 2), Math.round(y + art.length), ` ${name} `, color);
+      if ('item' in choice) {
+        // One point for each he has, and an empty one for each he could carry.
+        const most = ITEMS[choice.item].most;
+        for (let i = 0; i < most; i++) text.write(Math.round(x - most * 1.5 + i * 3), Math.round(y + art.length + 1), i < pack.items[choice.item] ? 'o' : '.', i < pack.items[choice.item] ? 'green' : 'dim', 2, 0.6);
+      } else if (choice.arms === arms) text.write(Math.round(x - 3), Math.round(y + art.length + 1), '===', 'gold', 2, 0.6);
     }
-    const note = !this.pick ? 'push toward one, then let go' : 'arms' in this.pick ? WEAPONS[this.pick.arms].note : ITEMS[this.pick.item].note;
-    text.write(Math.round(cx - note.length - 2), cy - 1, ` ${note} `, 'paper');
+    // The needle in the middle points where he is pushing.
+    const l = Math.hypot(this.x, this.y);
+    for (let i = 1; i < 9; i++) text.write(Math.round(cx - 1 + (this.x / Math.max(l, 0.01)) * i * 1.9 * Math.min(1, l / 0.2)), Math.round(cy - 1 + (this.y / Math.max(l, 0.01)) * i * 1.25 * Math.min(1, l / 0.2)), i > 6 ? '*' : '+', this.pick ? 'gold' : 'dim', 2, 0.6);
   }
 }

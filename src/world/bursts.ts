@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import type { DrawList } from '../render/drawlist';
+import { G } from '../render/globals';
 import { freeLetterMaterials, stripGeometry } from './letters';
 
 const COUNT = 900;
+/** Slots at the end for letters that are placed anew for every picture. */
+const HELD = 64;
 
 const VERT = /* glsl */ `
 in vec3 position;
@@ -67,6 +70,8 @@ export class Bursts {
   private from = Infinity;
   private to = -1;
   private whole = false;
+  private held = 0;
+  private shown = 0;
 
   constructor(big: THREE.Texture, list: DrawList) {
     const geo = stripGeometry(1);
@@ -74,29 +79,42 @@ export class Bursts {
     geo.setAttribute('aGo', this.go);
     geo.setAttribute('aInk', this.ink);
     geo.setAttribute('aHow', this.how);
-    geo.instanceCount = COUNT;
+    geo.instanceCount = COUNT + HELD;
     const mesh = new THREE.Mesh(geo);
     mesh.frustumCulled = false;
     list.add({ mesh, ...freeLetterMaterials(VERT, {}, big, { depthWrite: false }), order: 4 });
   }
 
   private row(fill = 0): THREE.InstancedBufferAttribute {
-    return new THREE.InstancedBufferAttribute(new Float32Array(COUNT * 4).fill(fill), 4).setUsage(THREE.DynamicDrawUsage);
+    return new THREE.InstancedBufferAttribute(new Float32Array((COUNT + HELD) * 4).fill(fill), 4).setUsage(THREE.DynamicDrawUsage);
   }
 
   add(l: Letter, time: number): void {
     const i = this.next;
     this.next = (i + 1) % COUNT;
-    this.born.setXYZW(i, l.x, l.y, l.z, time + (l.delay ?? 0));
-    this.go.setXYZW(i, l.vx ?? 0, l.vy ?? 0, l.vz ?? 0, l.life);
-    this.ink.setXYZW(i, l.color[0], l.color[1], l.color[2], l.code + (l.glow ? 0.5 : 0));
-    this.how.setXYZW(i, l.size, l.drag ?? 0, l.gravity ?? 0, l.how === 'along' ? 10 : l.how === 'stay' ? 20 : (l.spin ?? 0));
+    this.set(i, l, time);
     if (i < this.from && this.to >= 0 && i === 0) this.whole = true;
     this.from = Math.min(this.from, i);
     this.to = Math.max(this.to, i);
   }
 
+  /** Shows a letter in the next picture only. */
+  hold(l: Omit<Letter, 'life'>): void {
+    if (this.held < HELD) this.set(COUNT + this.held++, { ...l, life: 1e3 }, G.uTime.value - 0.01);
+  }
+
+  private set(i: number, l: Letter, time: number): void {
+    this.born.setXYZW(i, l.x, l.y, l.z, time + (l.delay ?? 0));
+    this.go.setXYZW(i, l.vx ?? 0, l.vy ?? 0, l.vz ?? 0, l.life);
+    this.ink.setXYZW(i, l.color[0], l.color[1], l.color[2], l.code + (l.glow ? 0.5 : 0));
+    this.how.setXYZW(i, l.size, l.drag ?? 0, l.gravity ?? 0, l.how === 'along' ? 10 : l.how === 'stay' ? 20 : (l.spin ?? 0));
+  }
+
   publish(): void {
+    for (let i = this.held; i < this.shown; i++) this.go.setW(COUNT + i, -1);
+    if (this.held || this.shown) [this.whole, this.to] = [true, COUNT];
+    this.shown = this.held;
+    this.held = 0;
     if (this.to < 0) return;
     for (const a of [this.born, this.go, this.ink, this.how]) {
       a.clearUpdateRanges();

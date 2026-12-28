@@ -177,6 +177,9 @@ export class Mover {
     this.handFrames = frames;
   }
 
+  /** The guard he is on his way to, past the middle one. */
+  private onTo = -1;
+
   private hands(c: Command): void {
     if (this.hand !== 'none' && ++this.handFrame >= this.handFrames) {
       if (this.hand === 'sheathe') this.drawn = false;
@@ -199,12 +202,17 @@ export class Mover {
     }
     if (c.take('weapon1')) return act('sheathe', MOVE.sheathe);
     const i = GUARDS.indexOf(this.guard);
-    let want = i;
-    if (c.take('guardUp')) want = Math.max(0, i - 1);
-    if (c.take('guardDown')) want = Math.min(2, i + 1);
+    let want = this.hand === 'none' && this.onTo >= 0 ? this.onTo : i;
+    if (this.hand === 'none') this.onTo = -1;
+    if (c.take('guardTurn')) want = (i + 1) % GUARDS.length;
     if (c.take('guardHigh')) want = 0;
     if (c.take('guardMiddle')) want = 1;
     if (c.take('guardLow')) want = 2;
+    if (Math.abs(want - i) === 2) {
+      // From low to high the blade passes the middle, or the arms would have to snap.
+      this.onTo = want;
+      want = 1;
+    }
     if (want !== i) {
       this.guard = GUARDS[want]!;
       act('guard', MOVE.guardSwitch);

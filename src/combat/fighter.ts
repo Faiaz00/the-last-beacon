@@ -5,7 +5,7 @@ import { react, strike, type React } from '../actors/cuts';
 import { REST_COMMAND, wrap, type Command } from '../actors/mover';
 import type { Action } from '../content/controls';
 import type { Kind } from '../content/fighters';
-import { GAIN, GUARD, SHIELDS, type GearName } from '../content/gear';
+import { GAIN, GUARD, WARDS, type GearName } from '../content/gear';
 import { CHARMS, ITEMS, type ItemName } from '../content/items';
 import { ARMS, WEAPONS, type Arms, type Edge } from '../content/weapons';
 import { STAMINA } from '../content/movement';
@@ -84,8 +84,8 @@ export class Fighter {
   pack: Pack | null = null;
   /** Harm his blows do, times this. */
   power = 1;
-  /** What the shield still takes, how long there is none, and frames since it was struck. Only Toma has one. */
-  readonly shield = { now: SHIELDS[0]!.most, most: SHIELDS[0]!.most, gone: 0, wait: 1, since: NEVER };
+  /** What his block still takes, how long he has none, and frames since it was struck. Only Toma's wears out. */
+  readonly ward = { now: WARDS[0]!.most, most: WARDS[0]!.most, gone: 0, wait: 1, since: NEVER };
   /** Health that still flows back, and how fast. */
   private mend = { left: 0, rate: 0 };
   /** An enemy who has not seen anyone yet, and how sure he is that something is there, 0 to 1. */
@@ -119,7 +119,7 @@ export class Fighter {
       get face() { return me.input.face; },
       take: (a) => {
         if (me.pass.delete(a)) return true;
-        if (me.act || me.bound || a === 'light' || a === 'heavy' || a === 'block' || a === 'heal' || a.startsWith('skill') || a === 'weapon1' || a === 'weapon2' || a === 'weapon3') return false;
+        if (me.act || me.bound || a === 'light' || a === 'heavy' || a === 'block' || a === 'heal' || a.startsWith('skill') || a === 'weapon1' || a === 'weapon2' || a === 'weapon3' || a === 'nextWeapon' || a === 'lastWeapon') return false;
         return me.input.take(a);
       },
     };
@@ -165,9 +165,17 @@ export class Fighter {
   get broken(): boolean {
     return this.act?.kind === 'stagger';
   }
+  /** Helpless because his light attack was turned back at him. */
+  get stunned(): boolean {
+    return this.act?.kind === 'stagger' && this.act.name === 'stunned';
+  }
+  /** Can be ended with one cut. */
+  get finishable(): boolean {
+    return this.broken && this.act!.name !== 'spent' && (this.kind.phases ? this.health <= this.kind.health * COMBAT.mercy : !this.stunned || this.health <= this.kind.health * COMBAT.stun.end);
+  }
   /** Weapon raised in defence, held or just tapped. */
   get covering(): boolean {
-    return this.mover.drawn && !this.bound && (!this.act || this.act.guarded) && ((this.input.block && !this.shield.gone) || this.parryAge < COMBAT.parry.window + 3) && this.mover.mode !== 'dodge' && this.mover.mode !== 'roll';
+    return this.mover.drawn && !this.bound && (!this.act || this.act.guarded) && ((this.input.block && !this.ward.gone) || this.parryAge < COMBAT.parry.window + 3) && this.mover.mode !== 'dodge' && this.mover.mode !== 'roll';
   }
   private get mine(): boolean {
     return this.team === 0;
@@ -185,29 +193,40 @@ export class Fighter {
     if (!this.mine) return;
     this.kind = { ...this.kind, health: COMBAT.health + GAIN.health * this.level('armour') };
     this.power = 1 + GAIN.weapon * this.level(this.arms);
-    const { most } = SHIELDS[this.level('shield')]!;
-    const s = this.shield;
+    const { most } = WARDS[this.level('guard')]!;
+    const s = this.ward;
     if (most !== s.most) Object.assign(s, { now: s.gone ? 0 : most, most });
   }
   /** Holding the guard up now. */
-  get shielded(): boolean {
-    return this.mine && this.covering && this.input.block && !this.shield.gone;
+  get warded(): boolean {
+    return this.mine && this.covering && this.input.block && !this.ward.gone;
   }
-  /** Takes a blow on the shield. False when that was too much for it. */
+  /** Takes a blow on the blade. False when that was too much for him. */
   bear(n: number): boolean {
-    const s = this.shield;
+    const s = this.ward;
     s.now = Math.max(0, s.now - n);
     s.since = 0;
     if (s.now > 0) return true;
-    s.gone = s.wait = Math.round(SHIELDS[this.level('shield')]!.back * 60);
+    s.gone = s.wait = Math.round(WARDS[this.level('guard')]!.back * 60);
     return false;
   }
-  private mendShield(dt: number): void {
-    const s = this.shield;
+  /** A good parry gives his arms back their strength, even while the block is broken. */
+  earn(share: number): void {
+    const s = this.ward;
+    if (s.gone > 0) s.gone = Math.round(s.gone * (1 - share));
+    if (s.gone === 0) s.now = Math.min(s.most, s.now + s.most * share);
+  }
+  private mendWard(dt: number): void {
+    const s = this.ward;
     s.since++;
     if (s.gone > 0) {
       if (--s.gone === 0) s.now = s.most;
-    } else if (s.since > GUARD.after) s.now = Math.min(s.most, s.now + s.most * GUARD.refill * (this.shielded ? GUARD.holding : 1) * dt);
+    } else if (s.since > GUARD.after) s.now = Math.min(s.most, s.now + s.most * GUARD.refill * (this.warded ? GUARD.holding : 1) * dt);
+  }
+
+  /** Health a salve still has to give. */
+  get mending(): number {
+    return this.mend.left;
   }
 
   reach(o: Fighter): number {
@@ -223,7 +242,7 @@ export class Fighter {
     const pair = !!a && (a.name === 'finisher' || a.name === 'firstCut' || a.kind === 'finished');
     return {
       dodge: m.mode === 'dodge' || m.mode === 'roll' ? m.frame : 0, rolling: m.mode === 'roll', safe: m.safe,
-      parryAge: this.parryAge, blocking: this.covering && this.input.block && !this.shield.gone, shield: this.mine, off: wrap(this.bearing(from) - m.heading),
+      parryAge: this.parryAge, blocking: this.covering && this.input.block && !this.ward.gone, off: wrap(this.bearing(from) - m.heading),
       helpless: this.bound || !this.aware || (!!a && !a.guarded) || !m.drawn || m.mode === 'air' || m.mode === 'climb', untouchable: this.dead || this.away || pair,
     };
   }
@@ -245,7 +264,7 @@ export class Fighter {
         if (act.move) return { key: strike(act.move.shape ?? act.name, act.move, act.frame + act.charge * 0.02, from, home), feet: act.move.spin && act.frame > act.move.windup && act.frame <= act.move.windup + act.move.active ? 0.55 : 0 };
         const h = this.mover.heading;
         const [s, c] = [Math.sin(h), Math.cos(h)];
-        return react(act.kind as React, home, act.frame, act.frames, act.x * c - act.z * s, act.x * s + act.z * c, act.side);
+        return react(act.name === 'stunned' ? 'stunned' : (act.kind as React), home, act.frame, act.frames, act.x * c - act.z * s, act.x * s + act.z * c, act.side);
       },
     };
     this.part = part;
@@ -326,7 +345,7 @@ export class Fighter {
     this.figure.down = false;
     this.stage = 0;
     this.mend.left = 0;
-    Object.assign(this.shield, { now: this.shield.most, gone: 0, since: NEVER });
+    Object.assign(this.ward, { now: this.ward.most, gone: 0, since: NEVER });
     this.wants = null;
     if (this.mover.stamina !== null) this.mover.stamina = STAMINA.most;
     this.mover.winded = false;
@@ -358,7 +377,7 @@ export class Fighter {
     if (this.side > 0) this.side--;
     if (this.comboLeft > 0 && --this.comboLeft === 0) this.combo = 0;
     if (!this.broken && !this.dead) this.posture = recover(this.posture, this.kind.posture, this.sinceLoss, this.covering, dt);
-    if (this.mine) this.mendShield(dt);
+    if (this.mine) this.mendWard(dt);
     this.heal(dt);
     this.listen();
     if (this.act) this.perform(this.act, dt);
@@ -458,7 +477,7 @@ export class Fighter {
       const g = m.guard;
       const order = ['high', 'middle', 'low'] as const;
       const i = order.indexOf(g);
-      const want = input.take('guardUp') ? Math.max(0, i - 1) : input.take('guardDown') ? Math.min(2, i + 1) : input.take('guardHigh') ? 0 : input.take('guardMiddle') ? 1 : input.take('guardLow') ? 2 : i;
+      const want = input.take('guardTurn') ? (i + 1) % order.length : input.take('guardHigh') ? 0 : input.take('guardMiddle') ? 1 : input.take('guardLow') ? 2 : i;
       if (want !== i) {
         m.guard = order[want]!;
         // Flowing Guard: after a hit the combo carries on in the new guard.
@@ -473,6 +492,9 @@ export class Fighter {
     }
     if ((chain || !a) && grounded && (m.hand === 'none' || m.hand === 'guard')) {
       for (const [i, key] of (['weapon1', 'weapon2', 'weapon3'] as const).entries()) if (input.take(key)) this.wants = ARMS[i]!;
+      // The mouse wheel goes round through all he carries.
+      const by = input.take('nextWeapon') ? 1 : input.take('lastWeapon') ? -1 : 0;
+      if (by) this.wants = ARMS[(ARMS.indexOf(this.arms) + by + ARMS.length) % ARMS.length]!;
       if (this.wants) {
         if (a) this.end();
         return this.arm(this.wants);
@@ -513,8 +535,8 @@ export class Fighter {
       return this.attack(w.draw);
     }
     const weak = foes.find((o) => o.broken && this.reach(o) < COMBAT.finishReach && Math.abs(wrap(this.bearing(o) - m.heading)) < 1.6);
-    if (weak && (!weak.kind.phases || weak.health <= weak.kind.health * COMBAT.mercy)) return this.finish(weak);
-    if (weak && weak.act!.name !== 'spent') return this.attack(w.counter, { crit: true });
+    if (weak?.finishable) return this.finish(weak);
+    if (weak && weak.act!.name !== 'spent' && !weak.stunned) return this.attack(w.counter, { crit: true });
     if (this.counter > 0) return this.attack(w.counter);
     if (this.side > 0) return this.attack(w.side);
     if (m.running && m.speed > 3.4) return this.attack(w.running);
@@ -558,7 +580,9 @@ export class Fighter {
       if (a.frame >= a.frames) {
         if (this.dead || a.kind === 'await') a.frame = a.frames;
         else {
-          if (a.kind === 'stagger') this.posture = this.kind.posture;
+          if (a.kind === 'stagger' && a.name !== 'stunned') this.posture = this.kind.posture;
+          // A boss who was made a fool of does not wait to answer.
+          if (a.name === 'stunned' && this.kind.phases) this.temper = COMBAT.temper.frames;
           this.end();
         }
       }

@@ -26,7 +26,7 @@ export const ACTS: Act[] = [
   { name: 'dodge eight ways', frames: 480, play: (f) => { const a = (Math.floor(f / 60) * Math.PI) / 4; const on = f % 60 > 14 && f % 60 < 24; return { lock: true, ahead: on ? Math.cos(a) : 0, left: on ? Math.sin(a) : 0, ...(f % 60 === 20 ? { press: 'dodge' as const } : {}) }; } },
   { name: 'dodge into roll', frames: 260, play: (f) => ({ ahead: f % 130 > 14 && f % 130 < 60 ? 1 : 0, ...(f % 130 === 20 || f % 130 === 38 ? { press: 'dodge' as const } : {}) }) },
   { name: 'draw and sheathe', frames: 260, sword: true, play: (f) => ({ ...once(f, 20, 'weapon1'), ...once(f, 130, 'weapon1') }) },
-  { name: 'three guards', frames: 330, sword: true, play: (f) => ({ lock: true, ...once(f, 5, 'light'), ...once(f, 80, 'guardUp'), ...once(f, 150, 'guardDown'), ...once(f, 200, 'guardDown'), ...once(f, 270, 'guardUp') }) },
+  { name: 'three guards', frames: 330, sword: true, play: (f) => ({ lock: true, ...once(f, 5, 'light'), ...once(f, 80, 'guardTurn'), ...once(f, 150, 'guardTurn'), ...once(f, 210, 'guardTurn'), ...once(f, 270, 'guardTurn') }) },
   { name: 'circle in guard', frames: 360, sword: true, play: (f) => ({ lock: true, left: f % 180 < 90 ? 1 : -1, ahead: f > 180 ? 0.6 : 0, ...once(f, 5, 'light') }) },
   { name: 'block', frames: 200, sword: true, play: (f) => ({ lock: true, block: f > 40 && f < 150, ahead: f > 80 && f < 130 ? -1 : 0, ...once(f, 5, 'light') }) },
   { name: 'run with the blade out', frames: 260, sword: true, play: (f) => ({ ahead: f > 40 ? 1 : 0, run: f > 100, turn: 0.6, ...once(f, 5, 'light') }) },

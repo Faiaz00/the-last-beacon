@@ -88,7 +88,7 @@ export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: num
   const log: Record<string, number> = {};
   const count = (k: string): void => void (log[k] = (log[k] ?? 0) + 1);
   fight.events.on('blow', (b) => count(`${b.to.team ? 'enemy' : 'toma'} ${b.outcome}`));
-  fight.events.on('shattered', () => count('shield broken'));
+  fight.events.on('shattered', () => count('guard broken'));
   fight.events.on('riposte', () => count('riposte'));
   fight.events.on('broken', (b) => count(`${b.who.team ? 'enemy' : 'toma'} broken`));
   const luck = fight.rng;
@@ -120,8 +120,8 @@ export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: num
         }
         plan = null;
       }
-      // Behind the shield while something is coming that he does not mean to answer.
-      if (o.hold && nerve > 0 && threat && !plan && !p.act && !p.shield.gone && threat.act!.move!.tell !== 'red') hands.block = true;
+      // Blade up while something is coming that he does not mean to answer.
+      if (o.hold && nerve > 0 && threat && !plan && !p.act && !p.ward.gone && threat.act!.move!.tell !== 'red') hands.block = true;
       if (food && p.health < p.kind.health / 2 && !threat && !p.act) hands.press('heal');
       const open = !threat || nerve === 0;
       if (rest > 0) rest--;

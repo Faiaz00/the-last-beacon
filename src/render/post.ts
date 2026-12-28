@@ -34,7 +34,7 @@ uniform sampler2DArray uBig;
 uniform vec2 uGrid;
 uniform vec3 uShadowTint, uLightTint;
 uniform float uSaturation, uBloom, uSeed;
-uniform vec3 uTextColors[8];
+uniform vec3 uTextColors[9];
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   vec3 c = texture(uScreen, vUv).rgb;

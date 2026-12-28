@@ -12,7 +12,6 @@ await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout:
 await page.evaluate((code) => {
   const { play } = window.beacon;
   play.still = true;
-  play.help = false;
   play.light = 1;
   play.input.capture = () => {};
   const later = [];

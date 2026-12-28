@@ -8,7 +8,8 @@ export interface PackData {
   item: ItemName;
   arms: Arms;
   coins?: number;
-  gear?: Partial<Record<GearName, number>>;
+  /** Saves from before the block belonged to the sword call it a shield. */
+  gear?: Partial<Record<GearName | 'shield', number>>;
 }
 
 /** What Toma carries: food and medicine, charms, and which of his weapons he reaches for. */
@@ -19,7 +20,7 @@ export class Pack {
   readonly arms: readonly Arms[] = ARMS;
   coins = 0;
   /** How far each thing has been made better, 0 to 4. */
-  readonly gear: Record<GearName, number> = { sword: 0, daggers: 0, nunchucks: 0, armour: 0, shield: 0 };
+  readonly gear: Record<GearName, number> = { sword: 0, daggers: 0, nunchucks: 0, armour: 0, guard: 0 };
 
   constructor(data?: Partial<PackData>) {
     const start = data?.items ?? START_BAG;
@@ -29,7 +30,7 @@ export class Pack {
     if (data?.item && data.item in ITEMS) this.item = data.item;
     const whole = (v: unknown, most: number): number => Math.max(0, Math.min(most, Math.floor(Number(v) || 0)));
     this.coins = whole(data?.coins, 99999);
-    for (const g of GEAR_NAMES) this.gear[g] = whole(data?.gear?.[g], TOP);
+    for (const g of GEAR_NAMES) this.gear[g] = whole(data?.gear?.[g] ?? (g === 'guard' ? data?.gear?.shield : 0), TOP);
   }
 
   /** Puts one in the bag. False when it is full. */

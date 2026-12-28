@@ -14,7 +14,7 @@ async function open(at, save) {
   if (save) await page.addInitScript((s) => { if (!sessionStorage.getItem('once')) { localStorage.setItem('the-last-beacon', JSON.stringify(s)); sessionStorage.setItem('once', '1'); } }, save);
   await page.goto(`${base}${save ? '' : `?new&at=${at}`}`);
   await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 20000 });
-  await page.evaluate(() => { window.beacon.play.help = false; });
+  await page.evaluate(() => {  });
   const state = () => page.evaluate(() => { const { play } = window.beacon; const m = play.world.player.mover; const p = play.fight.player; return { place: play.roam?.place.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), z: +m.z.toFixed(2), prompt: play.hud.prompt?.text ?? null, bag: { ...p.pack.items }, charms: [...p.pack.charms], health: p.health, arms: p.arms, phase: play.bout.phase, speech: play.hud.speech?.text ?? null, map: play.book.open, picked: play.book.scroll.picked, shadow: play.journey?.shadow, foes: play.fight.fighters.slice(1).map((f) => [f.kind.name, Math.round(f.health), f.dead, f.away, f.aware]) }; });
   const put = (x, z, heading) => page.evaluate(([a, b, h]) => { const { play } = window.beacon; play.world.player.mover.place(a, b, h); play.rig.yaw = h; play.pilot.target = null; }, [x, z, heading]);
   const check = (name, ok, note) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(note)}`); if (!ok) problems.push(name); };
@@ -60,7 +60,7 @@ const parts = {
     await page.keyboard.press('d', { delay: 80 }); await wait(200); s = await state(); check('D picks the river', s.picked === 'river', s); await shot('map-river');
     await page.keyboard.press('d', { delay: 80 }); await wait(200); await page.keyboard.press('e'); await wait(300); s = await state(); check('unwalked places are refused', s.map && s.picked === 'bamboo', s);
     await page.keyboard.press('a', { delay: 80 }); await wait(200); await page.keyboard.press('e'); await wait(2500); s = await state(); check('E travels', !s.map && s.place === 'river', s);
-    await page.keyboard.press('m'); await wait(200); await page.keyboard.press('Backspace'); await wait(200); await page.keyboard.press('Backspace'); await wait(1200); s = await state(); check('Backspace twice starts over', s.place === 'yard' && s.health === 100 && s.phase !== 'over', s);
+    for (const k of ['Escape', 'ArrowUp', 'Enter', 'Enter']) { await page.keyboard.press(k); await wait(200); } await wait(1200); s = await state(); check('starting again from the pause page', s.place === 'yard' && s.health === 100 && s.phase !== 'over', s);
   },
   async ending() {
     const { page, state, put, check, shot, wait } = await open(null, saved({ at: 'beacon', from: 'bamboo', visited: ['yard', 'beacon'], cleared: { ...ALL, beacon: [0] } }));

@@ -6,6 +6,10 @@ export const TEXT_COLORS = {
   gold: 2,
   red: 3,
   blue: 4,
+  yellow: 5,
+  scarlet: 6,
+  green: 7,
+  violet: 8,
 } as const;
 
 /** Authored characters that override the picture: HUD, dialogue and menus. */
@@ -17,9 +21,10 @@ export class TextGrid {
     new THREE.Vector3(1.0, 0.8, 0.36),
     new THREE.Vector3(0.95, 0.32, 0.24),
     new THREE.Vector3(0.55, 0.72, 0.95),
-    new THREE.Vector3(1, 1, 1),
-    new THREE.Vector3(1, 1, 1),
-    new THREE.Vector3(1, 1, 1),
+    new THREE.Vector3(1.0, 0.92, 0.1),
+    new THREE.Vector3(1.0, 0.13, 0.08),
+    new THREE.Vector3(0.5, 0.86, 0.48),
+    new THREE.Vector3(0.76, 0.6, 1.0),
   ];
   private readonly data: Uint8Array<ArrayBuffer>;
 

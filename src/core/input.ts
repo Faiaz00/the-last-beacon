@@ -56,6 +56,12 @@ export class Input {
   /** The pointer was let go by the browser, usually with Esc. */
   onLetGo: () => void = () => undefined;
 
+  /** How fast looking around is, and whether up and down are swapped. */
+  speed = 1;
+  flip = false;
+  /** When the wheel last moved, and when it last counted. */
+  private readonly spun = { at: -1e4, counted: -1e4 };
+
   constructor(private readonly canvas: HTMLCanvasElement) {
     const press = (code: string): void => {
       this.device = 'keys';
@@ -84,8 +90,10 @@ export class Input {
     });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (this.free) return void this.raw.push(e.deltaY < 0 ? 'WheelUp' : 'WheelDown');
-      if (Math.abs(e.deltaY) >= 4) press(e.deltaY < 0 ? 'WheelUp' : 'WheelDown');
+      if (!this.notch(e.deltaY)) return;
+      const code = e.deltaY < 0 ? 'WheelUp' : 'WheelDown';
+      if (this.free) this.raw.push(code);
+      else press(code);
     }, { passive: false });
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -116,6 +124,17 @@ export class Input {
 
   get locked(): boolean {
     return document.pointerLockElement === this.canvas;
+  }
+
+  /** One turn of the wheel is one step, however many messages it sends. A trackpad that rolls on by itself is ignored. */
+  private notch(delta: number): boolean {
+    const { spun } = this;
+    const now = performance.now();
+    const rested = now - spun.at > 90;
+    spun.at = now;
+    if (Math.abs(delta) < 1 || now - spun.counted < (rested ? 90 : 320) || (!rested && Math.abs(delta) < 30)) return false;
+    spun.counted = now;
+    return true;
   }
 
   /** While a page is open the pointer belongs to it. */
@@ -179,7 +198,7 @@ export class Input {
   }
 
   takeLook(): { x: number; y: number } {
-    const out = { ...this.turned };
+    const out = { x: this.turned.x * this.speed, y: this.turned.y * this.speed * (this.flip ? -1 : 1) };
     this.turned.x = this.turned.y = 0;
     return out;
   }

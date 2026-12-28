@@ -1,7 +1,7 @@
 import type { KindName } from './fighters';
 
 /** Everything that can be made better, in the order the menu shows it. */
-export const GEAR_NAMES = ['sword', 'daggers', 'nunchucks', 'armour', 'shield'] as const;
+export const GEAR_NAMES = ['sword', 'daggers', 'nunchucks', 'armour', 'guard'] as const;
 export type GearName = (typeof GEAR_NAMES)[number];
 /** Better than this is not made on Tsushima. */
 export const TOP = 4;
@@ -9,15 +9,15 @@ export const TOP = 4;
 /** Share of extra harm a weapon does per level, share of harm armour keeps off, and health it adds. */
 export const GAIN = { weapon: 0.22, armour: 0.125, health: 12 } as const;
 
-export interface Shield {
-  /** What it takes before it breaks, and seconds until there is a new one. */
+export interface Ward {
+  /** What his block takes before it breaks, and seconds until he can hold one again. */
   most: number;
   back: number;
 }
-export const SHIELDS: readonly Shield[] = [{ most: 62, back: 5 }, { most: 95, back: 4.6 }, { most: 135, back: 4.1 }, { most: 185, back: 3.6 }, { most: 245, back: 3 }];
+export const WARDS: readonly Ward[] = [{ most: 62, back: 5 }, { most: 95, back: 4.6 }, { most: 135, back: 4.1 }, { most: 185, back: 3.6 }, { most: 245, back: 3 }];
 
-/** What holding the guard costs: heavy blows take more of it, and it comes back after a pause. */
-export const GUARD = { heavy: 1.55, after: 80, refill: 0.3, holding: 0.35, stagger: 30 } as const;
+/** What holding a block costs: light attacks with a mark take more of it, and it comes back after a pause. A parry gives this share back at once, and takes the same share off the wait. */
+export const GUARD = { marked: 1.4, after: 80, refill: 0.3, holding: 0.35, stagger: 30, parry: 0.5, perfect: 1 } as const;
 
 export interface Gear {
   /** The name at every level. */
@@ -31,7 +31,7 @@ export const GEAR: Record<GearName, Gear> = {
   daggers: { names: ['Twin daggers', 'Honed daggers', 'Tide-steel daggers', 'Night daggers', 'The two that wait'], costs: [35, 75, 130, 200], effect: harm },
   nunchucks: { names: ['Nunchucks', 'Oak nunchucks', 'Iron-capped nunchucks', 'Bronze nunchucks', 'Thunder and its brother'], costs: [35, 75, 130, 200], effect: harm },
   armour: { names: ['Beach-worn armour', 'Mended armour', 'Laced armour', 'Lacquered armour', 'Armour of thirty-one men'], costs: [50, 100, 170, 260], effect: (l) => (l ? `${Math.round(100 * GAIN.armour * l)}% less harm, +${GAIN.health * l} health` : 'it has been in the sea') },
-  shield: { names: ['Split oak shield', 'Hide-bound shield', 'Iron-rimmed shield', 'Bronze shield', 'Temple gate shield'], costs: [40, 90, 160, 240], effect: (l) => `takes ${SHIELDS[l]!.most}, back after ${SHIELDS[l]!.back} s` },
+  guard: { names: ['Cracked hand guard', 'Bound hand guard', 'Iron hand guard', 'Bronze hand guard', 'Hand guard of gate iron'], costs: [40, 90, 160, 240], effect: (l) => `a block takes ${WARDS[l]!.most}, back after ${WARDS[l]!.back} s` },
 };
 
 /** Places are not equally dangerous. Every step up makes the men there harder to kill and harder to stand up to. */

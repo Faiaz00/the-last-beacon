@@ -31,11 +31,13 @@ export interface Weapon {
   cover?: PoseName;
   skills: readonly Skill[];
   edges: readonly Edge[];
+  /** The colour that stands for it on screen. */
+  ink: 'blue' | 'violet' | 'gold';
 }
 
 export const WEAPONS: Record<Arms, Weapon> = {
   sword: {
-    name: 'Long sword', note: 'three guards, reach and weight', combo: 3,
+    ink: 'blue', name: 'Long sword', note: 'three guards, reach and weight', combo: 3,
     light: (g, n) => sword(g, n as 1 | 2 | 3), heavy: (g) => sword(g, 'Heavy'), charged: (g) => sword(g, 'Charged'),
     running: 'running', jumping: 'jumping', counter: 'counter', side: 'sideCut', draw: 'drawCut', silent: 'silent', finisher: 'finisher',
     skills: [
@@ -46,7 +48,7 @@ export const WEAPONS: Record<Arms, Weapon> = {
     edges: [{ bone: Bone.weapon, from: 0.16, to: 0.96 }],
   },
   daggers: {
-    name: 'Twin daggers', note: 'fast and close, deadly from behind', combo: 4,
+    ink: 'violet', name: 'Twin daggers', note: 'fast and close, deadly from behind', combo: 4,
     light: (_, n) => `dag${n}`, heavy: () => 'dagHeavy', charged: () => 'dagCharged',
     running: 'dagRunning', jumping: 'dagJumping', counter: 'dagCounter', side: 'dagSide', draw: 'dagDraw', silent: 'dagSilent', finisher: 'dagFinisher', ready: 'daggerReady', cover: 'daggerCover',
     skills: [
@@ -57,7 +59,7 @@ export const WEAPONS: Record<Arms, Weapon> = {
     edges: [{ bone: Extra.daggerR, from: 0.08, to: 0.47 }, { bone: Extra.daggerL, from: 0.08, to: 0.47 }],
   },
   nunchucks: {
-    name: 'Nunchucks', note: 'break balance, sweep a crowd', combo: 4,
+    ink: 'gold', name: 'Nunchucks', note: 'break balance, sweep a crowd', combo: 4,
     light: (_, n) => `chuck${n}`, heavy: () => 'chuckHeavy', charged: () => 'chuckCharged',
     running: 'chuckRunning', jumping: 'chuckJumping', counter: 'chuckCounter', side: 'chuckSide', draw: 'chuckDraw', silent: 'chuckSilent', finisher: 'chuckFinisher', ready: 'chuckReady', cover: 'chuckCover',
     skills: [

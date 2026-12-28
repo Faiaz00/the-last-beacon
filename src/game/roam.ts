@@ -9,6 +9,7 @@ import type { KindName } from '../content/fighters';
 import { PLACES, type Exit, type Person, type Place, type PlaceId } from '../content/places';
 import { Events } from '../core/events';
 import { Rng } from '../core/rng';
+import type { Emblem } from '../content/emblems';
 import type { Hud } from '../ui/hud';
 import type { Bursts } from '../world/bursts';
 import { Finds, type Thing } from '../world/finds';
@@ -106,20 +107,20 @@ export class Roam {
   }
 
   /** What E would do right now. */
-  private option(): { text: string; act: () => void } | null {
+  private option(): { text: string; sign: Emblem; act: () => void } | null {
     const m = this.me.mover;
     const { said, place, journey } = this;
-    if (said) return { text: said.at < said.lines.length - 1 ? 'go on' : 'nod', act: () => this.next() };
+    if (said) return { text: said.at < said.lines.length - 1 ? 'go on' : 'nod', sign: 'next', act: () => this.next() };
     if (this.fight.player.act || this.fight.player.dead) return null;
     const thing = this.finds.near(m.x, m.y, m.z);
-    if (thing) return { text: `take the ${nameOf(thing.what).toLowerCase()}`, act: () => this.take(thing) };
+    if (thing) return { text: `take the ${nameOf(thing.what).toLowerCase()}`, sign: 'take', act: () => this.take(thing) };
     if (!this.calm) return null;
     const near = this.people.find(({ person, actor }) => !actor.hidden && this.distance(person.x, person.z) < 2.3);
-    if (near) return { text: `speak to ${near.person.name}`, act: () => this.speak(near.person) };
+    if (near) return { text: `speak to ${near.person.name}`, sign: 'speak', act: () => this.speak(near.person) };
     const { fire } = place;
     if (fire && !journey.lit && this.distance(fire.x, fire.z) < fire.reach) {
-      if (journey.bosses < 3) return { text: 'look at the wood', act: () => this.hud.say('Toma', this.refusal(), 4.5) };
-      if (journey.beaten(place.id)) return { text: 'light the beacon', act: () => this.light() };
+      if (journey.bosses < 3) return { text: 'look at the wood', sign: 'speak', act: () => this.hud.say('Toma', this.refusal(), 4.5) };
+      if (journey.beaten(place.id)) return { text: 'light the beacon', sign: 'fire', act: () => this.light() };
     }
     return null;
   }
@@ -129,8 +130,9 @@ export class Roam {
     return left.length === 1 ? `Not yet. While ${left[0]!.name.toLowerCase()} is theirs, they would put it out within the hour.` : `Not yet. ${left.length === 3 ? 'Three' : 'Two'} of them hold the paths. They would put it out within the hour.`;
   }
 
-  get prompt(): string | null {
-    return this.option()?.text ?? null;
+  get prompt(): { text: string; sign: Emblem } | null {
+    const o = this.option();
+    return o && { text: o.text, sign: o.sign };
   }
 
   /** True when the press was used. */
@@ -154,9 +156,11 @@ export class Roam {
     const pack = this.fight.player.pack!;
     if (isCharm(l.what)) {
       pack.charms.add(l.what);
-      this.hud.toast(`${CHARMS[l.what].name}: ${CHARMS[l.what].note}`, 'gold');
-    } else if (pack.add(l.what)) this.hud.toast(`${ITEMS[l.what].name}  ${ITEMS[l.what].note}`, 'gold');
-    else return this.hud.toast(`he cannot carry another ${ITEMS[l.what].name.toLowerCase()}`, 'dim');
+      this.hud.pop('charm');
+      // A charm works from now on, and only words can tell how.
+      this.hud.say(CHARMS[l.what].name, CHARMS[l.what].note, 4);
+    } else if (pack.add(l.what)) this.hud.pop(l.what, { to: 'food' });
+    else return this.hud.pop(l.what, { no: true });
     l.taken = true;
     if (l.key) this.journey.taken.add(l.key);
     this.events.emit('take', { what: l.what });
@@ -186,7 +190,7 @@ export class Roam {
     this.journey.taken.add(key);
     if (person.gift) {
       this.fight.player.pack!.add(person.gift);
-      this.hud.toast(`${person.name} gives him: ${ITEMS[person.gift].name.toLowerCase()}`, 'gold');
+      this.hud.pop(person.gift, { to: 'food' });
       this.events.emit('take', { what: person.gift satisfies ItemName });
     }
     this.keep();
@@ -250,7 +254,7 @@ export class Roam {
         this.events.emit('leave', { exit: out });
       } else if (this.frame - this.warned > 180) {
         this.warned = this.frame;
-        this.hud.toast('not while they are after him', 'red');
+        this.hud.pop('duel', { no: true });
       }
     }
     const { x, z, r } = place.bounds;
@@ -260,7 +264,7 @@ export class Roam {
     m.z = z + ((m.z - z) / d) * r;
     if (this.frame - this.warned > 240) {
       this.warned = this.frame;
-      this.hud.toast('no path leads on from here', 'dim');
+      this.hud.pop('mark', { no: true });
     }
   }
 
@@ -278,7 +282,6 @@ export class Roam {
       const d = this.distance(e.x, e.z);
       yield { at: at.set(e.x, this.world.terrain.height(e.x, e.z) + 2.7, e.z), text: PLACES[e.to].name, d, goal: e.to === next };
     }
-    for (const { person, actor } of this.people) if (!actor.hidden) yield { at: at.set(person.x, actor.mover.y + 1.95 * actor.manner.scale, person.z), text: person.name, d: this.distance(person.x, person.z) + 12 };
   }
 
   dispose(): void {

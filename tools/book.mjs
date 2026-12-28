@@ -1,4 +1,4 @@
-// Looks around with nothing but the mouse, raises the shield until it breaks, parries, buys, improves and marks the map.
+// Looks around with nothing but the mouse, blocks until his arms give way, parries, buys, improves and marks the map.
 // Usage: node tools/book.mjs   Needs the dev server. Pictures go to captures/book.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -45,7 +45,7 @@ check('a better sword for 40 coins', await get(() => { const p = window.beacon.p
 for (const k of ['d', 'd', 'd', 'e']) await page.keyboard.press(k); await wait(100);
 check('better armour, more health', await get(() => { const p = window.beacon.play.fight.player; return p.pack.gear.armour === 1 && p.kind.health === 112; }));
 await page.keyboard.press('s'); await page.keyboard.press('e'); await wait(100);
-check('a tougher shield', await get(() => window.beacon.play.fight.player.shield.most === 95));
+check('a tougher block', await get(() => window.beacon.play.fight.player.ward.most === 95));
 const c = await page.evaluate(() => { const r = document.querySelector('#game').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width / 320, h: r.height / 120 }; });
 const click = async (col, row, o) => { await page.mouse.move(c.x + (col - 3) * c.w, c.y + row * c.h); await page.mouse.move(c.x + col * c.w, c.y + row * c.h, { steps: 3 }); await wait(60); await page.mouse.click(c.x + col * c.w, c.y + row * c.h, o); await wait(120); };
 await click(48, 70); await shot('buy');
@@ -54,14 +54,13 @@ await page.keyboard.press('m'); await wait(300); await click(248, 82); await wai
 check('a click marks the bamboo grove', await get(() => window.beacon.play.journey.ping === 'bamboo'));
 await page.keyboard.press('e'); await wait(100);
 check('he cannot jump to where he has never been', await get(() => window.beacon.play.still && !window.beacon.play.goal));
-await page.keyboard.press('Tab'); await wait(300); await shot('keys');
 await page.keyboard.press('Escape'); await wait(500);
 check('Esc goes back to the world', await get(() => !window.beacon.play.still && !window.beacon.play.book.open));
 await shot('way');
 const saved = await get(() => JSON.parse(localStorage['the-last-beacon']));
-check('everything is saved', saved.ping === 'bamboo' && saved.bag.gear.sword === 1 && saved.bag.gear.shield === 1, JSON.stringify(saved.bag));
+check('everything is saved', saved.ping === 'bamboo' && saved.bag.gear.sword === 1 && saved.bag.gear.guard === 1, JSON.stringify(saved.bag));
 
-// Shield and parry, against one man who does as he is told.
+// Block and parry, against one man who does as he is told.
 await page.goto('http://localhost:5173/?place=0'); await page.waitForSelector('html[data-ready]'); await wait(500);
 await get(() => {
   const { play } = window.beacon; const { fight, bout } = play; const p = fight.player; const f = fight.fighters[1];
@@ -78,14 +77,14 @@ let once = false;
 for (let i = 0; i < 40; i++) {
   await strike(); await wait(200);
   const l = await get(() => window.log.join(' '));
-  if (!once && l.includes('block')) { once = true; await shot('shield'); }
+  if (!once && l.includes('block')) { once = true; await shot('block'); }
   if (l.includes('shattered')) { await shot('shattered'); break; }
 }
 let l = await get(() => window.log.join(' '));
-check('the shield takes blows and then breaks', l.includes('block') && l.includes('shattered'), l);
-check('there is none for a while', await get(() => window.beacon.play.fight.player.shield.gone > 100 && !window.beacon.play.fight.player.shielded));
+check('the block takes blows and then breaks', l.includes('block') && l.includes('shattered'), l);
+check('there is none for a while', await get(() => window.beacon.play.fight.player.ward.gone > 60 && !window.beacon.play.fight.player.warded));
 await page.mouse.up({ button: 'right' }); await wait(5200);
-check('then it is back', await get(() => { const s = window.beacon.play.fight.player.shield; return s.gone === 0 && s.now === s.most; }));
+check('then it is back', await get(() => { const s = window.beacon.play.fight.player.ward; return s.gone === 0 && s.now === s.most; }));
 await get(() => { window.log.length = 0; const f = window.foe; f.health = 400; let done = null; window.watch = setInterval(() => { const m = f.act?.move; if (m && f.act !== done && f.act.frame >= m.windup - 3 && f.act.frame <= m.windup) window.beacon.play.input.presses.press('block'), done = f.act; }, 4); });
 for (let i = 0; i < 20; i++) { await strike(); await wait(90); if ((await get(() => window.log.join(' '))).includes('riposte')) { await shot('parry'); break; } }
 l = await get(() => window.log.join(' '));

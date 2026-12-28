@@ -18,6 +18,7 @@ export interface Blow {
   outcome: Exclude<Outcome, 'none' | 'dodge'>;
   heavy: boolean;
   move: string;
+  tell: Tell;
   /** Where steel met, and which way it was going. */
   at: THREE.Vector3;
   way: THREE.Vector3;
@@ -43,8 +44,8 @@ export type FightEvents = {
   blow: Blow;
   broken: { who: Fighter };
   /** A turned blow came back to the one who struck it. */
-  riposte: { who: Fighter; by: Fighter; health: number; perfect: boolean };
-  /** The shield gave way. */
+  riposte: { who: Fighter; by: Fighter; health: number; perfect: boolean; stun: boolean };
+  /** His block gave way. */
   shattered: { who: Fighter };
   dead: { who: Fighter; by: Fighter | null };
   charged: { who: Fighter };
@@ -153,7 +154,7 @@ export class Fight {
       const at = this.at.set(o.x, o.mover.y + (a.frame === 19 ? 1.1 : 0.8), o.z).clone();
       f.pause = o.pause = a.frame === 19 ? 5 : 11;
       a.frame++;
-      this.events.emit('blow', { from: f, to: o, outcome: 'hit', heavy: true, move: 'finisher', at, way: this.wayOf(f), suited: false, unseen: false, crit: true, health: a.frame > 40 ? o.kind.health : 0 });
+      this.events.emit('blow', { from: f, to: o, outcome: 'hit', heavy: true, move: 'finisher', tell: 'white', at, way: this.wayOf(f), suited: false, unseen: false, crit: true, health: a.frame > 40 ? o.kind.health : 0 });
       if (o.act!.frame < 60 && a.frame > 40) {
         f.resolve = Math.min(COMBAT.resolve, f.resolve + 1);
         this.events.emit('dead', { who: o, by: f });
@@ -260,7 +261,7 @@ export class Fight {
     const way = this.wayOf(f);
     const h = o.mover.heading;
     const side = way.x * Math.cos(h) - way.z * Math.sin(h) >= 0 ? 1 : -1;
-    const blow: Blow = { from: f, to: o, outcome, heavy, move: act.name, at: this.at.clone(), way, suited, unseen, crit, health: outcome === 'hit' ? t.health : 0 };
+    const blow: Blow = { from: f, to: o, outcome, heavy, move: act.name, tell: move.tell, at: this.at.clone(), way, suited, unseen, crit, health: outcome === 'hit' ? t.health : 0 };
     f.pause = Math.max(f.pause, pause);
     o.pause = Math.max(o.pause, pause);
     o.resolve = Math.min(COMBAT.resolve, o.resolve + t.resolve);
@@ -275,6 +276,7 @@ export class Fight {
       const perfect = outcome === 'perfect';
       o.parryAge = 999;
       o.suffer('deflect', perfect ? 16 : 12, 0, 0, 0, side);
+      this.meet(o, f);
       if (perfect) {
         o.counter = COMBAT.parry.counterFrames;
         this.slowDown(COMBAT.slow.perfect);
@@ -282,12 +284,15 @@ export class Fight {
       f.sinceLoss = 0;
       f.posture -= t.back;
       if (o.team === 0) {
-        // His own strength comes back at him.
-        const harm = (perfect ? COMBAT.parry.perfectHarm : COMBAT.parry.harm) * o.power;
+        // His own strength comes back at him. A light attack thrown back leaves him reeling.
+        const stun = move.tell === 'gold';
+        const harm = (perfect ? COMBAT.parry.perfectHarm : COMBAT.parry.harm) * o.power * (stun ? COMBAT.stun.harm : 1);
+        o.earn(perfect ? GUARD.perfect : GUARD.parry);
         f.health -= harm;
         f.sinceHurt = 0;
-        this.events.emit('riposte', { who: f, by: o, health: harm, perfect });
+        this.events.emit('riposte', { who: f, by: o, health: harm, perfect, stun });
         if (this.spent(f, o, -x, -z, 0.6, side) || this.stirred(f, -x, -z, side)) return;
+        if (stun) return this.stun(f, -x, -z);
       }
       if (f.posture <= 0) this.crack(f, -x, -z);
       else if (!move.firm) f.suffer('recoil', perfect ? COMBAT.parry.perfectRecoil : COMBAT.parry.recoil, -x, -z, 0.35, side);
@@ -296,9 +301,12 @@ export class Fight {
     act.landed = act.landed || outcome === 'hit';
     if (f.team === 0 && outcome === 'hit') this.tally[f.arms]++;
     if (outcome === 'block' && o.team === 0) {
-      // The shield takes it, until it cannot.
+      // His arms take it, until they cannot.
       act.bounced = true;
-      if (o.bear((move.breaks ? 1e4 : t.posture) * f.power * (move.tell === 'white' ? 1 : GUARD.heavy))) return o.suffer('deflect', 10, x, z, heavy ? 0.7 : COMBAT.block.push, side);
+      if (o.bear((move.breaks ? 1e4 : t.posture) * f.power * (move.tell === 'white' ? 1 : GUARD.marked))) {
+        o.suffer('deflect', 10, x, z, heavy ? 0.7 : COMBAT.block.push, side);
+        return this.meet(o, f);
+      }
       this.events.emit('shattered', { who: o });
       this.slowDown(COMBAT.slow.dodge);
       return o.suffer('knock', GUARD.stagger, x, z, 1.1, side);
@@ -322,7 +330,14 @@ export class Fight {
       o.act!.frame = Math.max(o.act!.frame, COMBAT.broken - 24);
       return;
     }
-    if (o.broken) return;
+    if (o.broken) {
+      // Blows on a stunned man add up, until one cut can end it.
+      if (o.stunned && o.posture <= 0) {
+        o.act!.name = 'stagger';
+        this.events.emit('broken', { who: o });
+      }
+      return;
+    }
     if (o.posture <= 0) return this.crack(o, x, z);
     if (o.act?.move?.firm) return;
     // Once the warning has shown, a small cut does not stop what is coming. It has to be answered.
@@ -368,6 +383,22 @@ export class Fight {
     o.posture = 0;
     o.suffer('stagger', o.team === 0 ? COMBAT.block.broken : COMBAT.broken, x, z, 0.5);
     this.events.emit('broken', { who: o });
+  }
+
+  /** Three seconds in which he can do nothing. */
+  private stun(o: Fighter, x: number, z: number): void {
+    const gone = o.posture <= 0;
+    o.posture = Math.max(0, o.posture);
+    o.suffer('stagger', COMBAT.stun.frames, x, z, 0.5);
+    if (gone) this.events.emit('broken', { who: o });
+    else o.act!.name = 'stunned';
+  }
+
+  /** Turns to whoever the blade came from. */
+  private meet(o: Fighter, from: Fighter): void {
+    if (o.team !== 0) return;
+    o.mover.drive.face = o.bearing(from);
+    o.mover.drive.turn = 26;
   }
 
   /** He knows now, and so does everyone close enough to hear. */

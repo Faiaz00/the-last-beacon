@@ -16,7 +16,7 @@ await Promise.all([0, 1].map(async () => {
     await page.goto(`${base}?new&at=${id === 'map' ? 'yard' : id}`);
     await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 20000 });
     const ready = Date.now() - t;
-    await page.evaluate(() => { window.beacon.play.help = false; });
+    await page.evaluate(() => {  });
     if (id === 'map') {
       await page.evaluate(() => { for (const p of ['river', 'village', 'ridge', 'cape']) window.beacon.play.journey.visited.add(p); });
       await page.keyboard.press('m');

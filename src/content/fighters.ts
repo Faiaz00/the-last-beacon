@@ -53,11 +53,12 @@ const main = (from: number, to: number): Edge => ({ bone: Bone.weapon, from, to 
 export const KINDS: Record<KindName, Kind> = {
   toma: { name: 'Toma', health: 100, posture: 100, weak: null, edges: [main(0.16, 0.96)], ring: [0, 0], plans: [], patience: [0, 0], cover: 0, back: 0, rush: 'running', riposte: 0 },
   swordsman: {
-    name: 'Swordsman', health: 44, posture: 96, weak: 'middle', edges: [main(0.14, 0.9)], ring: [2.5, 3.4],
+    name: 'Swordsman', health: 52, posture: 96, weak: 'middle', edges: [main(0.14, 0.9)], ring: [2.5, 3.4],
     plans: [
       { moves: ['sabreSlash', 'sabreReturn'], from: 0, to: 2.5, weight: 5, delay: [6, 24] },
       { moves: ['sabreSlash'], from: 0, to: 2.5, weight: 2 },
-      { moves: ['sabreChop'], from: 0, to: 2.6, weight: 2.4 },
+      { moves: ['sabreChop'], from: 0, to: 2.6, weight: 2.6 },
+      { moves: ['sabreLeap'], from: 1.2, to: 2.6, weight: 3 },
       { moves: ['sabreSlash', 'sabreReturn', 'sabreChop'], from: 0, to: 2.4, weight: 1.2, delay: [4, 14] },
       { moves: ['sabreLeap'], from: 2.6, to: 4.4, weight: 3 },
       { moves: ['sabreLeap', 'sabreReturn'], from: 2.6, to: 4.2, weight: 1.6, delay: [4, 18] },
@@ -65,13 +66,13 @@ export const KINDS: Record<KindName, Kind> = {
     patience: [26, 80], cover: 0.66, back: 0.16, rush: 'sabreLeap', riposte: 0.62,
   },
   spearman: {
-    name: 'Spearman', health: 40, posture: 84, weak: 'low', edges: [main(1.0, 1.69), main(-1.05, -0.5)], ring: [3.3, 4.3],
+    name: 'Spearman', health: 48, posture: 84, weak: 'low', edges: [main(1.0, 1.69), main(-1.05, -0.5)], ring: [3.3, 4.3],
     plans: [
       { moves: ['spearThrust', 'spearSecond'], from: 1.7, to: 3.6, weight: 5, delay: [2, 18] },
       { moves: ['spearThrust'], from: 1.7, to: 3.6, weight: 2.4 },
       { moves: ['spearThrust', 'spearSecond', 'spearSweep'], from: 1.7, to: 3.4, weight: 1.2, delay: [2, 12] },
       { moves: ['spearSweep'], from: 0, to: 3.1, weight: 2.4 },
-      { moves: ['spearLunge'], from: 3, to: 5, weight: 2.8 },
+      { moves: ['spearLunge'], from: 2.2, to: 5, weight: 3.4 },
       { moves: ['spearButt'], from: 0, to: 1.75, weight: 9 },
       { moves: ['spearButt', 'spearThrust'], from: 0, to: 1.75, weight: 5, delay: [4, 10] },
     ],
@@ -90,9 +91,10 @@ export const KINDS: Record<KindName, Kind> = {
   brute: {
     name: 'Brute', health: 96, posture: 190, weak: 'high', edges: [main(0.3, 1.02)], ring: [2.6, 3.6],
     plans: [
-      { moves: ['clubSlam'], from: 0, to: 2.9, weight: 3 },
-      { moves: ['clubSweep', 'clubSlam'], from: 0, to: 2.6, weight: 3, delay: [0, 16] },
-      { moves: ['clubSweep'], from: 0, to: 2.6, weight: 2 },
+      { moves: ['clubSlam'], from: 0, to: 2.9, weight: 2.4 },
+      { moves: ['clubSwipe', 'clubSlam'], from: 0, to: 2.6, weight: 2.4, delay: [0, 16] },
+      { moves: ['clubSwipe', 'clubSweep'], from: 0, to: 2.6, weight: 3, delay: [0, 14] },
+      { moves: ['clubSweep'], from: 0, to: 2.6, weight: 2.4 },
       { moves: ['clubCharge'], from: 2.8, to: 5.4, weight: 3 },
     ],
     patience: [48, 110], cover: 0, back: 0.05, rush: 'clubCharge', riposte: 0, steady: 0.9,

@@ -1,6 +1,11 @@
 import { GUARDS, type Guard } from './movement';
 
-/** White: block or parry. Gold: parry or dodge. Red: dodge only. */
+/**
+ * The three kinds of enemy attack.
+ * White, a normal one: no mark. Block, parry or dodge.
+ * Gold, a light one: a yellow asterisk. Turned at the right moment it hurts and stuns him who struck.
+ * Red, a heavy one: a red asterisk. Goes through every guard, so it has to be dodged.
+ */
 export type Tell = 'white' | 'gold' | 'red';
 
 /** One attack. Times are frames at 60 per second, distances metres. */
@@ -108,30 +113,31 @@ export const MOVES: Record<string, Move> = {
   // Swordsman.
   sabreSlash: cut(27, 5, 24, 21, 20, { warn: 15, step: 1.0, ideal: 1.2 }),
   sabreReturn: cut(20, 5, 28, 23, 22, { warn: 14, step: 0.9, ideal: 1.2 }),
-  sabreChop: cut(44, 5, 38, 40, 44, { warn: 34, tell: 'gold', heavy: true, push: 1.1, step: 1.3, ideal: 1.15 }),
-  sabreLeap: cut(38, 6, 34, 30, 30, { warn: 18, step: 2.7, ideal: 1.15, push: 0.8 }),
+  sabreChop: cut(44, 5, 38, 42, 46, { warn: 34, tell: 'red', heavy: true, push: 1.1, step: 1.3, ideal: 1.15 }),
+  sabreLeap: cut(38, 6, 34, 26, 28, { warn: 26, tell: 'gold', step: 2.7, ideal: 1.15, push: 0.8 }),
   // Spearman.
   spearThrust: cut(29, 4, 26, 22, 20, { warn: 15, step: 0.9, ideal: 2.1, push: 0.5 }),
   spearSecond: cut(19, 4, 32, 20, 20, { warn: 13, step: 0.8, ideal: 2.1, push: 0.5 }),
-  spearLunge: cut(46, 5, 42, 38, 40, { warn: 36, tell: 'gold', heavy: true, push: 1.3, step: 2.5, ideal: 2.05 }),
-  spearSweep: cut(42, 7, 38, 28, 34, { warn: 34, tell: 'red', heavy: true, push: 0.7, step: 0.8, ideal: 1.85 }),
+  spearLunge: cut(44, 5, 40, 28, 32, { warn: 30, tell: 'gold', push: 1.1, step: 2.5, ideal: 2.05 }),
+  spearSweep: cut(42, 7, 38, 32, 36, { warn: 34, tell: 'red', heavy: true, push: 0.7, step: 0.8, ideal: 1.85 }),
   spearWheel: cut(34, 18, 34, 26, 36, { warn: 28, tell: 'red', heavy: true, push: 1.3, step: 0, radius: 2.9, spin: true }),
-  spearFall: cut(50, 6, 44, 40, 46, { leap: 4.3, warn: 38, tell: 'gold', heavy: true, push: 1.4, step: 4.4, ideal: 1.9 }),
+  spearFall: cut(50, 6, 44, 42, 46, { leap: 4.3, warn: 38, tell: 'red', heavy: true, push: 1.4, step: 4.4, ideal: 1.9 }),
   // Veteran, Arslan.
-  sabreSpin: cut(30, 16, 28, 24, 26, { warn: 20, tell: 'gold', heavy: true, push: 0.9, step: 0, radius: 2.15, spin: true }),
+  sabreSpin: cut(30, 16, 28, 22, 26, { warn: 24, tell: 'gold', push: 0.9, step: 0, radius: 2.15, spin: true }),
   sabreSweep: cut(38, 6, 36, 28, 32, { warn: 30, tell: 'red', heavy: true, push: 0.6, step: 1.1, ideal: 1.2 }),
   // Brute.
-  clubSlam: cut(48, 5, 50, 46, 60, { warn: 38, tell: 'gold', heavy: true, push: 1.5, step: 1.4, ideal: 1.35 }),
-  clubSweep: cut(40, 6, 40, 34, 46, { warn: 32, tell: 'gold', heavy: true, push: 1.8, step: 0.9, ideal: 1.35 }),
+  clubSlam: cut(48, 5, 50, 48, 60, { warn: 38, tell: 'red', heavy: true, push: 1.5, step: 1.4, ideal: 1.35 }),
+  clubSweep: cut(40, 6, 40, 30, 42, { warn: 30, tell: 'gold', push: 1.5, step: 0.9, ideal: 1.35 }),
+  clubSwipe: cut(32, 6, 38, 24, 30, { warn: 17, push: 1.1, step: 0.8, ideal: 1.35, shape: 'clubSweep' }),
   clubCharge: cut(56, 7, 48, 40, 54, { warn: 44, tell: 'red', heavy: true, push: 2, step: 4, ideal: 1.3, firm: true }),
   // Masanari fights with what he taught.
   captainOne: cut(24, 5, 22, 22, 20, { warn: 15, step: 1.1, ideal: 1.3, shape: 'middle1' }),
   captainTwo: cut(18, 5, 24, 22, 20, { warn: 13, step: 1, ideal: 1.3, shape: 'middle2' }),
   captainThree: cut(28, 5, 32, 30, 30, { warn: 18, step: 1.2, ideal: 1.3, shape: 'high3', push: 0.8 }),
-  captainRise: cut(34, 6, 32, 28, 32, { warn: 28, tell: 'red', step: 1.1, ideal: 1.25, shape: 'low2', push: 0.6 }),
-  captainHeavy: cut(46, 5, 42, 44, 50, { warn: 36, tell: 'gold', heavy: true, push: 1.4, step: 1.5, ideal: 1.3, shape: 'highHeavy' }),
-  captainCross: cut(38, 7, 40, 30, 30, { warn: 26, tell: 'gold', step: 6.2, ideal: 0, through: 1.35, push: 0.2, firm: true, shape: 'crossingCut', again: [{ from: 58, to: 63, health: 22, posture: 26 }] }),
-  captainLeaf: cut(48, 7, 40, 42, 60, { leap: 3.3, warn: 38, tell: 'gold', heavy: true, push: 1.3, step: 3.6, ideal: 1.25, shape: 'fallingLeaf' }),
+  captainRise: cut(34, 6, 32, 26, 30, { warn: 26, tell: 'gold', step: 1.1, ideal: 1.25, shape: 'low2', push: 0.6 }),
+  captainHeavy: cut(46, 5, 42, 46, 50, { warn: 36, tell: 'red', heavy: true, push: 1.4, step: 1.5, ideal: 1.3, shape: 'highHeavy' }),
+  captainCross: cut(38, 7, 40, 26, 30, { warn: 28, tell: 'gold', step: 6.2, ideal: 0, through: 1.35, push: 0.2, firm: true, shape: 'crossingCut', again: [{ from: 58, to: 63, health: 20, posture: 26 }] }),
+  captainLeaf: cut(48, 7, 40, 42, 60, { leap: 3.3, warn: 38, tell: 'red', heavy: true, push: 1.3, step: 3.6, ideal: 1.25, shape: 'fallingLeaf' }),
   captainWinds: cut(36, 18, 34, 30, 40, { warn: 30, tell: 'red', heavy: true, push: 1.6, step: 0, radius: 2.6, firm: true, spin: true, shape: 'eightWinds' }),
   spearButt: cut(17, 4, 24, 12, 16, { warn: 11, step: 0.5, ideal: 0.95, push: 1.7, blades: [1] }),
 };
@@ -144,11 +150,13 @@ export const COMBAT = {
   parry: { window: 9, perfect: 4, posture: 15,
     /** What an attacker's own blow does to him when it is turned at the right moment. */
     harm: 12, perfectHarm: 26,
-    perfectPosture: 35, resolve: 1, angle: 1.75, counterFrames: 34, recoil: 24, perfectRecoil: 42,
+    perfectPosture: 35, resolve: 1, counterFrames: 34, recoil: 24, perfectRecoil: 42,
     /** Tapping again this soon only blocks, so hammering the key is no defence. */
     again: 18 },
   block: { angle: 1.25, broken: 50, push: 0.3, cost: 1 },
   broken: 70,
+  /** A light attack that was parried leaves its owner helpless for three seconds, and hurts him this many times more. */
+  stun: { frames: 180, harm: 1.5, end: 0.3 },
   dodge: { perfectFrom: 3, perfectTo: 7, resolve: 1, counterFrames: 34 },
   pause: { light: 3, heavy: 7, perfect: 9, block: 3, parry: 5 },
   /** Share of normal speed, and for how many simulated frames. */

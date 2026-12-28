@@ -10,6 +10,12 @@ export class Pilot implements Command {
   block = false;
   face: { x: number; z: number } | null = null;
   target: Actor | null = null;
+  /** Whoever he should hold his block against right now. */
+  threat: () => Actor | null = () => null;
+  /** The guard helps itself to the right direction. */
+  assist = true;
+  /** Frames his block still points somewhere after he let go of it. */
+  private raised = 0;
 
   constructor(private readonly input: Input, private readonly me: Actor, private readonly others: () => Actor[]) {}
 
@@ -33,12 +39,16 @@ export class Pilot implements Command {
     const c = Math.cos(yaw);
     this.x = s * input.move.y - c * input.move.x;
     this.z = c * input.move.y + s * input.move.x;
-    this.run = input.held('run');
     this.block = input.held('block');
+    // Nobody runs behind a raised blade.
+    this.run = input.held('run') && !this.block;
+    this.raised = this.block || input.presses.waiting('block') ? 14 : Math.max(0, this.raised - 1);
     if (this.take('lock')) this.target = this.target ? null : this.nearest(yaw);
     if (this.take('nextTarget') && this.target) this.target = this.next(yaw);
     if (this.target && this.reach(this.target) > 16) this.target = null;
-    this.face = this.target ? { x: this.target.mover.x, z: this.target.mover.z } : null;
+    const at = (this.raised && this.assist ? this.threat() : null) ?? this.target;
+    // The feet go wherever the keys say. The blade stays between him and them, or where he looks when nobody is there.
+    this.face = at ? { x: at.mover.x, z: at.mover.z } : this.raised ? { x: this.me.mover.x + s * 6, z: this.me.mover.z + c * 6 } : null;
   }
 
   private reach(a: Actor): number {

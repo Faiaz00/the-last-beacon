@@ -40,6 +40,8 @@ export class CameraRig {
   private zoomV = 0;
   /** How strongly blows are felt, 0 to 1. */
   shake = 1;
+  /** Share of the usual distance he wants to be seen from. */
+  reach = 1;
 
   constructor(private readonly solids: Solids) {}
 
@@ -137,7 +139,7 @@ export class CameraRig {
       look.z += (this.foe.z - this.spot.z) * k * gap;
       look.y += clamp(this.foe.y - this.spot.y, -2, 2) * k;
     }
-    this.want.copy(look).addScaledVector(dir, -(now.distance + extra));
+    this.want.copy(look).addScaledVector(dir, -(now.distance + extra) * this.reach);
     const free = this.solids.clear(head.x, head.y, head.z, this.want.x, this.want.y, this.want.z, VIEW.radius);
     // In at once, out slowly.
     this.open = free < this.open ? damp(this.open, free, 32, dt) : damp(this.open, free, 3.2, dt);

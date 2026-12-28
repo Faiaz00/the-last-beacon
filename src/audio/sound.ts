@@ -47,7 +47,7 @@ export class Sound {
     press.release.value = 0.16;
     this.master = ctx.createGain();
     this.master.gain.value = 0;
-    this.master.gain.linearRampToValueAtTime(0.85, ctx.currentTime + 0.8);
+    this.master.gain.linearRampToValueAtTime(this.muted ? 0 : 0.85, ctx.currentTime + 0.8);
     this.master.connect(press).connect(ctx.destination);
     const room = ctx.createConvolver();
     room.buffer = this.kit.room();
@@ -132,16 +132,18 @@ export class Sound {
 
   /** The quieter things that happen between fights. */
   follow(play: Play): void {
-    const { roam, book } = play;
-    this.offs.push(
-      book.events.on('page', () => this.ui(V.page)),
-      book.events.on('pick', () => this.ui(V.tick, 0, 0.6)),
-      book.events.on('refuse', () => this.ui(V.block(false), 0, 0.35)),
-      book.events.on('deal', () => {
-        this.ui(V.coins(5));
-        this.ui(V.take, 0.12, 0.8);
-      }),
-    );
+    const { roam, book, menu } = play;
+    for (const page of [book, menu]) {
+      this.offs.push(
+        page.events.on('page', () => this.ui(V.page)),
+        page.events.on('pick', () => this.ui(V.tick, 0, 0.6)),
+        page.events.on('refuse', () => this.ui(V.block(false), 0, 0.35)),
+        page.events.on('deal', () => {
+          if (page === book) this.ui(V.coins(5));
+          this.ui(V.take, 0.12, 0.8);
+        }),
+      );
+    }
     if (!roam) return;
     this.offs.push(
       roam.events.on('take', () => this.ui(V.take, 0, 0.9)),
@@ -196,10 +198,15 @@ export class Sound {
     }
   }
 
-  mute(): boolean {
-    this.muted = !this.muted;
-    if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.85, this.ctx.currentTime, 0.05);
-    return this.muted;
+  /** How loud everything is from now on. */
+  mix(levels: Levels, on: boolean): void {
+    this.levels = levels;
+    this.muted = !on;
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.cancelScheduledValues(t);
+    this.master.gain.setTargetAtTime(on ? 0.85 : 0, t, 0.05);
+    for (const n of ['music', 'effects', 'ambience'] as const) this.buses[n].gain.setTargetAtTime(levels[n], t, 0.05);
   }
 
   /** Once per simulation step: feet, hands and falls. */

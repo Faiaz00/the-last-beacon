@@ -7,6 +7,7 @@ import { PLACE_IDS, PLACES, stage, type PlaceId } from './content/places';
 import { Journey } from './game/journey';
 import { Input } from './core/input';
 import { Play } from './game/play';
+import { Settings } from './game/settings';
 import { setVeil } from './actors/shed';
 import { startLoop, STEP } from './core/loop';
 import { buildNoise, NOISE_SIZE } from './core/noise';
@@ -200,22 +201,29 @@ function table(pipe: Pipeline, canvas: HTMLCanvasElement) {
   const input = new Input(canvas);
   const sound = new Sound();
   for (const e of ['mousedown', 'keydown'] as const) addEventListener(e, () => sound.wake());
+  const store = memory();
+  const settings = new Settings(store);
   const focus = new THREE.Vector3();
   let now: Play;
   const draw = (dt: number, alpha: number): void => {
     const camera = now.view(dt, alpha);
     now.world.publish(camera, alpha);
-    now.effects.bursts.publish();
     now.write(dt);
+    now.effects.bursts.publish();
     sound.update(camera);
     const p = now.world.player.position;
     pipe.render(now.world.list, camera, focus.set(p.x, p.y + 0.8, p.z));
   };
+  const suit = (): void => {
+    const { sound: on, music, effects, ambience } = settings.now;
+    sound.mix({ music: music / 10, effects: effects / 10, ambience: ambience / 10 }, on === 1);
+    now?.suit();
+  };
+  settings.changed = suit;
+  suit();
   const seat = (make: () => Play): Play => {
-    const help = now?.help;
     now?.dispose();
     now = make();
-    if (help !== undefined) now.help = help;
     sound.attend(now);
     pipe.reset();
     const advance = (seconds: number): void => {
@@ -230,9 +238,11 @@ function table(pipe: Pipeline, canvas: HTMLCanvasElement) {
   const begin = (each: () => void): void => {
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      if (e.code === 'KeyH') now.toggleHelp();
-      else if (e.code === 'Backspace') now.forget();
-      else if (e.code === 'KeyN') now.hud.toast(sound.mute() ? 'sound off' : 'sound on');
+      if (e.code === 'KeyH') now.pause('how');
+      else if (e.code === 'KeyN') {
+        settings.step('sound', 1);
+        now.hud.pop(settings.now.sound ? 'loud' : 'mute', { ink: 'paper' });
+      }
     });
     startLoop(() => { now.step(STEP); sound.step(); }, (alpha, dt) => {
       each();
@@ -240,18 +250,21 @@ function table(pipe: Pipeline, canvas: HTMLCanvasElement) {
     }, () => now.rate);
     document.documentElement.dataset.ready = '1';
   };
-  return { input, sound, seat, begin };
+  return { input, sound, seat, begin, store, settings };
+}
+
+/** Where things are kept between visits. Some private windows have no memory. */
+function memory(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
 }
 
 /** The island: eight places joined by paths, and everything he did there. ?at=name starts somewhere else, ?new forgets. */
 function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, query: URLSearchParams): void {
-  const { input, sound, seat, begin } = table(pipe, canvas);
-  let store: Storage | null = null;
-  try {
-    store = localStorage;
-  } catch {
-    // Some private windows have no memory.
-  }
+  const { input, sound, seat, begin, store, settings } = table(pipe, canvas);
   let journey = new Journey(store);
   if (query.has('new')) {
     journey.forget();
@@ -271,26 +284,22 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
       const world = new World(stage(place, { lit: journey.lit, from: journey.from }), pipe, noise, {
         cleared: [...(journey.cleared.get(place.id) ?? [])].filter((c) => c !== back), pack: journey.pack(), arms: journey.arms, health: journey.health,
       });
-      return new Play(world, input, pipe, journey, place);
+      return new Play(world, input, pipe, journey, place, settings);
     });
-    now.help = journey.help;
-    now.hud.title(place.name, place.note);
+    now.hud.title(place.name);
     sound.follow(now);
     if (journey.ping === place.id) {
       journey.ping = null;
-      now.hud.toast('this is where he meant to go', 'gold');
+      now.hud.pop('mark', { ink: 'blue' });
     }
-    if (back !== null) now.hud.toast('somebody has come back here', 'red');
+    if (back !== null) now.hud.pop('foes', { ink: 'red' });
     now.roam!.keep();
   };
   open();
   begin(() => {
-    journey.help = now.help;
     if (now.restart) {
       journey.forget();
-      const { help } = journey;
       journey = new Journey(store);
-      journey.help = help;
       return open();
     }
     const { goal } = now;
@@ -306,11 +315,11 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
 const SINGLE = [drillYard, ...Object.values(SHOTS)];
 
 function play(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, first: number): void {
-  const { input, sound, seat, begin } = table(pipe, canvas);
+  const { input, sound, seat, begin, settings } = table(pipe, canvas);
   let place = first;
   const open = (n: number): void => {
     place = (n + SINGLE.length) % SINGLE.length;
-    sound.follow(seat(() => new Play(new World(SINGLE[place]!(), pipe, noise, {}), input, pipe)));
+    sound.follow(seat(() => new Play(new World(SINGLE[place]!(), pipe, noise, {}), input, pipe, null, null, settings)));
   };
   open(first);
   addEventListener('keydown', (e) => {
