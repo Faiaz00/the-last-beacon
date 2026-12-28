@@ -23,6 +23,7 @@ import type { Fighter } from '../combat/fighter';
 import { Pack } from '../combat/pack';
 import { KINDS, type KindName } from '../content/fighters';
 import type { Arms } from '../content/weapons';
+import { foeDamage, foeHealth } from '../content/gear';
 import { Trees, type TreeKind, type TreeSpot } from './trees';
 import { Water, type WaterDef } from './water';
 import { Wind } from './wind';
@@ -38,7 +39,7 @@ export interface PlayOptions {
 export interface SceneDef {
   title: string;
   /** Who fights here. Enemies stand first in the list of actors, right after the player. */
-  fight?: { camps: readonly Camp[]; inTurn?: boolean; delay?: number };
+  fight?: { camps: readonly Camp[]; inTurn?: boolean; delay?: number; danger?: number };
   seed: number;
   mood: MoodName;
   sun: { height: number; azimuth: number };
@@ -166,21 +167,24 @@ export class World {
       hides: (x, z) => splat(x, z).tall,
     });
     const camps = def.fight?.camps ?? [];
+    const danger = def.fight?.danger ?? 1;
     const enemies = camps.reduce((n, c) => Math.max(n, ...c.who.map((w) => w.enemy + 1)), 0);
     actors.slice(0, enemies + 1).forEach((a, i) => {
       const who = def.actors[i]!.who;
       if (!(who in KINDS)) throw new Error(`${who} cannot fight`);
       // At ease the blade is in its sheath.
       if (who === 'swordsman') Object.assign(a.manner, { idle: 'stand', walk: 'hilt' });
-      this.fighters.set(a, fight.add(a, who as KindName, i ? 1 : 0));
+      this.fighters.set(a, i ? fight.add(a, who as KindName, 1, foeHealth(danger), foeDamage(danger)) : fight.add(a, who as KindName, 0));
     });
     const me = fight.player;
     const start = def.actors[0]!;
     me.pack = play.pack ?? new Pack();
     if (play.arms) me.figure.arm(play.arms);
+    me.fit();
+    me.health = me.kind.health;
     const bout = new Bout(fight, camps, solids, { x: start.x, z: start.z, heading: start.heading }, { inTurn: def.fight?.inTurn ?? false, delay: def.fight?.delay ?? 200, cleared: play.cleared ?? [] });
     me.mover.place(start.x, start.z, start.heading);
-    if (play.health) me.health = play.health;
+    if (play.health) me.health = Math.min(me.kind.health, play.health);
     return [fight, bout];
   }
 

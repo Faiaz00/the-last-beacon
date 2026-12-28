@@ -5,6 +5,7 @@ import { react, strike, type React } from '../actors/cuts';
 import { REST_COMMAND, wrap, type Command } from '../actors/mover';
 import type { Action } from '../content/controls';
 import type { Kind } from '../content/fighters';
+import { GAIN, GUARD, SHIELDS, type GearName } from '../content/gear';
 import { CHARMS, ITEMS, type ItemName } from '../content/items';
 import { ARMS, WEAPONS, type Arms, type Edge } from '../content/weapons';
 import { STAMINA } from '../content/movement';
@@ -81,6 +82,10 @@ export class Fighter {
   readonly blades: Trail[] = [trail(), trail()];
   /** What he carries. Only Toma has one. */
   pack: Pack | null = null;
+  /** Harm his blows do, times this. */
+  power = 1;
+  /** What the shield still takes, how long there is none, and frames since it was struck. Only Toma has one. */
+  readonly shield = { now: SHIELDS[0]!.most, most: SHIELDS[0]!.most, gone: 0, wait: 1, since: NEVER };
   /** Health that still flows back, and how fast. */
   private mend = { left: 0, rate: 0 };
   /** An enemy who has not seen anyone yet, and how sure he is that something is there, 0 to 1. */
@@ -101,7 +106,7 @@ export class Fighter {
   private part: Part | null = null;
   readonly command: Command;
 
-  constructor(readonly figure: Figure, readonly kind: Kind, readonly team: 0 | 1, readonly fight: Fight) {
+  constructor(readonly figure: Figure, public kind: Kind, readonly team: 0 | 1, readonly fight: Fight) {
     this.health = kind.health;
     this.posture = kind.posture;
     const me = this;
@@ -162,10 +167,47 @@ export class Fighter {
   }
   /** Weapon raised in defence, held or just tapped. */
   get covering(): boolean {
-    return this.mover.drawn && !this.bound && (!this.act || this.act.guarded) && (this.input.block || this.parryAge < COMBAT.parry.window + 3) && this.mover.mode !== 'dodge' && this.mover.mode !== 'roll';
+    return this.mover.drawn && !this.bound && (!this.act || this.act.guarded) && ((this.input.block && !this.shield.gone) || this.parryAge < COMBAT.parry.window + 3) && this.mover.mode !== 'dodge' && this.mover.mode !== 'roll';
   }
   private get mine(): boolean {
     return this.team === 0;
+  }
+
+  private level(g: GearName): number {
+    return this.pack?.gear[g] ?? 0;
+  }
+  /** Share of harm that gets through what he wears. */
+  get worn(): number {
+    return 1 - GAIN.armour * this.level('armour');
+  }
+  /** Puts on what the bag says he owns. */
+  fit(): void {
+    if (!this.mine) return;
+    this.kind = { ...this.kind, health: COMBAT.health + GAIN.health * this.level('armour') };
+    this.power = 1 + GAIN.weapon * this.level(this.arms);
+    const { most } = SHIELDS[this.level('shield')]!;
+    const s = this.shield;
+    if (most !== s.most) Object.assign(s, { now: s.gone ? 0 : most, most });
+  }
+  /** Holding the guard up now. */
+  get shielded(): boolean {
+    return this.mine && this.covering && this.input.block && !this.shield.gone;
+  }
+  /** Takes a blow on the shield. False when that was too much for it. */
+  bear(n: number): boolean {
+    const s = this.shield;
+    s.now = Math.max(0, s.now - n);
+    s.since = 0;
+    if (s.now > 0) return true;
+    s.gone = s.wait = Math.round(SHIELDS[this.level('shield')]!.back * 60);
+    return false;
+  }
+  private mendShield(dt: number): void {
+    const s = this.shield;
+    s.since++;
+    if (s.gone > 0) {
+      if (--s.gone === 0) s.now = s.most;
+    } else if (s.since > GUARD.after) s.now = Math.min(s.most, s.now + s.most * GUARD.refill * (this.shielded ? GUARD.holding : 1) * dt);
   }
 
   reach(o: Fighter): number {
@@ -181,7 +223,7 @@ export class Fighter {
     const pair = !!a && (a.name === 'finisher' || a.name === 'firstCut' || a.kind === 'finished');
     return {
       dodge: m.mode === 'dodge' || m.mode === 'roll' ? m.frame : 0, rolling: m.mode === 'roll', safe: m.safe,
-      parryAge: this.parryAge, blocking: this.covering && this.input.block, off: wrap(this.bearing(from) - m.heading),
+      parryAge: this.parryAge, blocking: this.covering && this.input.block && !this.shield.gone, shield: this.mine, off: wrap(this.bearing(from) - m.heading),
       helpless: this.bound || !this.aware || (!!a && !a.guarded) || !m.drawn || m.mode === 'air' || m.mode === 'climb', untouchable: this.dead || this.away || pair,
     };
   }
@@ -284,6 +326,7 @@ export class Fighter {
     this.figure.down = false;
     this.stage = 0;
     this.mend.left = 0;
+    Object.assign(this.shield, { now: this.shield.most, gone: 0, since: NEVER });
     this.wants = null;
     if (this.mover.stamina !== null) this.mover.stamina = STAMINA.most;
     this.mover.winded = false;
@@ -315,6 +358,7 @@ export class Fighter {
     if (this.side > 0) this.side--;
     if (this.comboLeft > 0 && --this.comboLeft === 0) this.combo = 0;
     if (!this.broken && !this.dead) this.posture = recover(this.posture, this.kind.posture, this.sinceLoss, this.covering, dt);
+    if (this.mine) this.mendShield(dt);
     this.heal(dt);
     this.listen();
     if (this.act) this.perform(this.act, dt);
@@ -356,6 +400,7 @@ export class Fighter {
       return;
     }
     this.figure.arm(arms);
+    this.fit();
     this.mover.pull(COMBAT.swap);
     this.combo = 0;
     for (const b of this.blades) this.trace(), b.was[0].copy(b.edge[0]), b.was[1].copy(b.edge[1]);

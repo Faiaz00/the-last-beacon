@@ -201,6 +201,10 @@ export const won: Voice = (k, out, t) => {
   drum(0.9, 0.8)(k, out, t);
 };
 export const tick: Voice = (k, out, t) => k.tone('triangle', t, 1250, 0.05, k.env(t, 0.001, 0.16, 0.03, out), 900, 0.03) as unknown as void;
+/** Small copper falling on small copper. */
+export const coins = (n: number): Voice => (k, out, t) => {
+  for (let i = 0; i < n; i++) k.metal(t + i * 0.055 * vary(k, 0.3), 2300 * vary(k, 0.16), 0.1, 0.12, out, 0.92, 3);
+};
 export const page: Voice = (k, out, t) => {
   k.hiss('bandpass', t, 1800, 0.8, 0.24, k.env(t, 0.05, 0.28, 0.16, out), [[0.12, 4300], [0.22, 1500]]);
 };

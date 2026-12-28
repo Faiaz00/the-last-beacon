@@ -225,6 +225,8 @@ function table(pipe: Pipeline, canvas: HTMLCanvasElement) {
     window.beacon = { advance, frame: (c = 1) => { for (let i = 0; i < c; i++) draw(STEP, 1); }, world: now.world, view: undefined as never, pipe, play: now };
     return now;
   };
+  // Another window took over: nobody should hit him meanwhile.
+  document.addEventListener('visibilitychange', () => document.hidden && now?.pause());
   const begin = (each: () => void): void => {
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
@@ -262,17 +264,23 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
     journey.visited.add(journey.at);
   }
   let now: Play;
-  const open = (): void => {
+  const open = (walked = false): void => {
     const place = PLACES[journey.at];
+    const back = walked ? journey.patrol(place.id) : null;
     now = seat(() => {
       const world = new World(stage(place, { lit: journey.lit, from: journey.from }), pipe, noise, {
-        cleared: [...(journey.cleared.get(place.id) ?? [])], pack: journey.pack(), arms: journey.arms, health: journey.health,
+        cleared: [...(journey.cleared.get(place.id) ?? [])].filter((c) => c !== back), pack: journey.pack(), arms: journey.arms, health: journey.health,
       });
       return new Play(world, input, pipe, journey, place);
     });
     now.help = journey.help;
     now.hud.title(place.name, place.note);
     sound.follow(now);
+    if (journey.ping === place.id) {
+      journey.ping = null;
+      now.hud.toast('this is where he meant to go', 'gold');
+    }
+    if (back !== null) now.hud.toast('somebody has come back here', 'red');
     now.roam!.keep();
   };
   open();
@@ -290,18 +298,19 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
     journey.from = goal.from;
     journey.at = goal.to;
     journey.visited.add(goal.to);
-    open();
+    journey.visits++;
+    open(true);
   });
 }
 
 const SINGLE = [drillYard, ...Object.values(SHOTS)];
 
 function play(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, first: number): void {
-  const { input, seat, begin } = table(pipe, canvas);
+  const { input, sound, seat, begin } = table(pipe, canvas);
   let place = first;
   const open = (n: number): void => {
     place = (n + SINGLE.length) % SINGLE.length;
-    seat(() => new Play(new World(SINGLE[place]!(), pipe, noise, {}), input, pipe));
+    sound.follow(seat(() => new Play(new World(SINGLE[place]!(), pipe, noise, {}), input, pipe)));
   };
   open(first);
   addEventListener('keydown', (e) => {

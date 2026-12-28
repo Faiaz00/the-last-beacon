@@ -110,6 +110,48 @@ describe('the journey', () => {
     expect(b.taken.has('yard:1')).toBe(true);
   });
 
+  it('remembers coins, upgrades and the mark on the map, and reads saves from before there were any', () => {
+    const store = memory();
+    const a = new Journey(store);
+    const pack = a.pack();
+    pack.coins = 130;
+    expect(pack.improve('shield')).toBe(true);
+    expect(pack.improve('shield')).toBe(true);
+    expect(pack.improve('sword')).toBe(false);
+    pack.coins = 9;
+    expect([pack.buy('riceBall'), pack.buy('riceBall'), pack.coins]).toEqual([true, false, 1]);
+    a.bag = pack.data('sword');
+    a.ping = 'cape';
+    a.save();
+    const b = new Journey(store);
+    expect([b.pack().coins, b.pack().gear.shield, b.pack().gear.sword, b.ping]).toEqual([1, 2, 0, 'cape']);
+    const old = new Journey(memory('{"v":1,"at":"river","visited":["yard"],"cleared":{},"taken":[],"bag":{"items":{"gourd":2},"charms":[],"item":"gourd","arms":"sword"}}'));
+    expect([old.at, old.ping, old.pack().coins, old.pack().gear.armour, old.pack().items.gourd]).toEqual(['river', null, 0, 0, 2]);
+    const odd = new Journey(memory('{"v":1,"ping":"moon","bag":{"coins":-4,"gear":{"sword":99,"armour":"x"}}}'));
+    expect([odd.ping, odd.pack().coins, odd.pack().gear.sword, odd.pack().gear.armour]).toEqual([null, 0, 4, 0]);
+  });
+
+  it('finds a way from every place to every other', () => {
+    const j = new Journey(null);
+    for (const a of PLACE_IDS) for (const b of PLACE_IDS) {
+      const way = j.way(a, b);
+      expect(way.at(-1) ?? a).toBe(b);
+      way.reduce((p, q) => { expect(PLACES[p].exits.some((e) => e.to === q)).toBe(true); return q; }, a);
+    }
+  });
+
+  it('somebody comes back to a quiet place, but never a captain, and never to the beacon', () => {
+    const j = new Journey(null);
+    expect(j.patrol('village')).toBeNull();
+    for (const p of PLACE_IDS) PLACES[p].camps.forEach((_, i) => j.clear(p, i));
+    for (j.visits = 0; j.visits < 6; j.visits++) for (const p of PLACE_IDS) {
+      const c = j.patrol(p);
+      if (c !== null) expect(PLACES[p].camps[c]!.boss).toBeFalsy();
+    }
+    expect([j.patrol('shallows'), j.patrol('beacon')]).toEqual([null, null]);
+    expect(j.patrol('village')).not.toBeNull();
+  });
+
   it('survives broken, foreign and missing memory', () => {
     for (const bad of ['', '{', 'null', '[]', '{"v":2}', '{"v":1,"at":"moon","cleared":{"yard":[99,"x"]},"health":"many","visited":3,"bag":{"items":null}}']) {
       const j = new Journey(memory(bad));

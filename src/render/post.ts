@@ -59,13 +59,16 @@ void main() {
     vec2 f = fract(g);
     int size = int(text.b + 0.5) >> 4, qx = int(text.b + 0.5) & 3, qy = (int(text.b + 0.5) >> 2) & 3;
     f = (f + vec2(qx, qy)) / float(max(size, 1));
-    vec2 a = vec2(mod(text.r, 16.0) + f.x, floor(text.r / 16.0) + 1.0 - f.y) / vec2(16.0, 6.0);
+    /* Half a texel inside, so a cell never shows the edge of its neighbour. */
+    vec2 half_ = 0.5 * vec2(16.0, 6.0) / vec2(textureSize(uAtlas, 0));
+    vec2 e = clamp(f, half_, 1.0 - half_);
+    vec2 a = vec2(mod(text.r, 16.0) + e.x, floor(text.r / 16.0) + 1.0 - e.y) / vec2(16.0, 6.0);
     float cover;
     /* Large words come from the large characters, so their edges are clean. */
     if (size > 1) {
       float tall = float(size) * float(textureSize(uAtlas, 0).y) / 6.0;
       cover = smoothstep(0.18, 0.78, textureLod(uBig, vec3(f.x, 1.0 - f.y, floor(text.r + 0.5)), max(0.0, log2(48.0 / tall) - 0.35)).r);
-    } else cover = texture(uAtlas, a).r;
+    } else cover = textureLod(uAtlas, a, 0.0).r;
     c = mix(c * (1.0 - text.a / 255.0), uTextColors[int(text.g + 0.5)], cover);
   }
   o = vec4(c, 1.0);

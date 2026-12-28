@@ -16,7 +16,7 @@ await Promise.all(want.map(async (who) => {
   await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 25000 });
   await page.evaluate(() => {
     const { play } = window.beacon;
-    play.still = true; play.input.loose = true; play.input.capture = () => {};
+    play.still = true; play.input.capture = () => {};
     const { fight, bout } = play;
     const me = fight.player;
     const boss = fight.fighters.find((f) => f.kind.phases);

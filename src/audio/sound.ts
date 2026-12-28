@@ -99,6 +99,14 @@ export class Sound {
         } else this.from(b.to, V.dash, 1.2);
       }),
       events.on('broken', ({ who }) => this.from(who, V.broken)),
+      events.on('shattered', ({ who }) => {
+        this.from(who, V.broken, 1.2);
+        this.from(who, V.block(true), 1, 0.05);
+      }),
+      events.on('riposte', ({ who, perfect }) => {
+        this.from(who, V.strike('sword', perfect), 1, 0.03);
+        this.from(who, V.effort(deep(who), perfect), 1.2, 0.05);
+      }),
       events.on('dead', ({ who }) => {
         this.from(who, V.effort(deep(who) * 0.86, true), 1);
         this.from(who, V.fall, 0.9, 0.52);
@@ -124,7 +132,16 @@ export class Sound {
 
   /** The quieter things that happen between fights. */
   follow(play: Play): void {
-    const { roam, scroll } = play;
+    const { roam, book } = play;
+    this.offs.push(
+      book.events.on('page', () => this.ui(V.page)),
+      book.events.on('pick', () => this.ui(V.tick, 0, 0.6)),
+      book.events.on('refuse', () => this.ui(V.block(false), 0, 0.35)),
+      book.events.on('deal', () => {
+        this.ui(V.coins(5));
+        this.ui(V.take, 0.12, 0.8);
+      }),
+    );
     if (!roam) return;
     this.offs.push(
       roam.events.on('take', () => this.ui(V.take, 0, 0.9)),
@@ -135,8 +152,7 @@ export class Sound {
         this.ui(V.horn, 0.6);
         this.ui(V.won, 2.2);
       }),
-      scroll.events.on('page', () => this.ui(V.page)),
-      scroll.events.on('pick', () => this.ui(V.tick, 0, 0.6)),
+      roam.events.on('coins', ({ n }) => this.ui(V.coins(Math.min(9, 2 + n / 8)), 0.35, 0.7)),
     );
   }
 

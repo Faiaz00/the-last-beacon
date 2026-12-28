@@ -7,6 +7,7 @@ import type { PoseName } from '../src/actors/poses';
 import { Bout, type Camp } from '../src/combat/bout';
 import { Fight } from '../src/combat/fight';
 import type { Fighter } from '../src/combat/fighter';
+import { foeDamage, foeHealth, GEAR_NAMES } from '../src/content/gear';
 import { Pack } from '../src/combat/pack';
 import { Solids } from '../src/world/solids';
 
@@ -70,19 +71,25 @@ export function arena(kinds: KindName[], seed = 1): { fight: Fight; hands: Hands
 }
 
 /** `nerve` 1 answers nearly every attack, 0 only swings. */
-export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: number, most = 60 * 240, food = false): { won: boolean; round: number; health: number; frames: number; log: Record<string, number> } {
+export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: number, most = 60 * 240, food = false, o: { danger?: number; gear?: number; hold?: boolean } = {}): { won: boolean; round: number; health: number; frames: number; log: Record<string, number> } {
   const solids = new Solids(flat);
   const fight = new Fight(seed);
   const hands = new Hands();
   fight.add(figure('toma', solids), 'toma', 0).input = hands;
-  for (const k of kinds) fight.add(figure(k, solids), k, 1);
+  const danger = o.danger ?? 1;
+  for (const k of kinds) fight.add(figure(k, solids), k, 1, foeHealth(danger), foeDamage(danger));
   const bout = new Bout(fight, rounds, solids, { x: 0, z: 0, heading: Math.PI }, { delay: 30, inTurn: true });
   const p = fight.player;
   p.mover.place(0, 0, Math.PI);
-  if (food) p.pack = new Pack();
+  if (food || o.gear) p.pack = new Pack({ items: food ? undefined : {} });
+  if (o.gear) for (const g of GEAR_NAMES) p.pack!.gear[g] = o.gear;
+  p.fit();
+  p.health = p.kind.health;
   const log: Record<string, number> = {};
   const count = (k: string): void => void (log[k] = (log[k] ?? 0) + 1);
   fight.events.on('blow', (b) => count(`${b.to.team ? 'enemy' : 'toma'} ${b.outcome}`));
+  fight.events.on('shattered', () => count('shield broken'));
+  fight.events.on('riposte', () => count('riposte'));
   fight.events.on('broken', (b) => count(`${b.who.team ? 'enemy' : 'toma'} broken`));
   const luck = fight.rng;
   let answered: unknown = null;
@@ -113,7 +120,9 @@ export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: num
         }
         plan = null;
       }
-      if (food && p.health < 50 && !threat && !p.act) hands.press('heal');
+      // Behind the shield while something is coming that he does not mean to answer.
+      if (o.hold && nerve > 0 && threat && !plan && !p.act && !p.shield.gone && threat.act!.move!.tell !== 'red') hands.block = true;
+      if (food && p.health < p.kind.health / 2 && !threat && !p.act) hands.press('heal');
       const open = !threat || nerve === 0;
       if (rest > 0) rest--;
       if (open) {

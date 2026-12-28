@@ -8,6 +8,9 @@
       html, body { margin: 0; height: 100%; background: #050507; overflow: hidden; }
       body { display: grid; place-items: center; }
       canvas { display: block; outline: none; }
+      /* Pages draw their own pointer out of letters. */
+      body, canvas { cursor: none; }
+      #fail { cursor: auto; }
       #fail { color: #d8cfc0; font: 16px/1.6 monospace; max-width: 34rem; padding: 2rem; }
     </style>
   </head>

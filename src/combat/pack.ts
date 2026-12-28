@@ -1,4 +1,5 @@
 import { CHARMS, ITEM_NAMES, ITEMS, START_BAG, type CharmName, type ItemName } from '../content/items';
+import { GEAR, GEAR_NAMES, TOP, type GearName } from '../content/gear';
 import { ARMS, type Arms } from '../content/weapons';
 
 export interface PackData {
@@ -6,6 +7,8 @@ export interface PackData {
   charms: CharmName[];
   item: ItemName;
   arms: Arms;
+  coins?: number;
+  gear?: Partial<Record<GearName, number>>;
 }
 
 /** What Toma carries: food and medicine, charms, and which of his weapons he reaches for. */
@@ -14,6 +17,9 @@ export class Pack {
   readonly charms = new Set<CharmName>();
   item: ItemName = 'riceBall';
   readonly arms: readonly Arms[] = ARMS;
+  coins = 0;
+  /** How far each thing has been made better, 0 to 4. */
+  readonly gear: Record<GearName, number> = { sword: 0, daggers: 0, nunchucks: 0, armour: 0, shield: 0 };
 
   constructor(data?: Partial<PackData>) {
     const start = data?.items ?? START_BAG;
@@ -21,6 +27,9 @@ export class Pack {
     for (const n of ITEM_NAMES) this.items[n] = Math.max(0, Math.min(ITEMS[n].most, Math.floor(Number(start[n]) || 0)));
     for (const c of data?.charms ?? []) if (c in CHARMS) this.charms.add(c);
     if (data?.item && data.item in ITEMS) this.item = data.item;
+    const whole = (v: unknown, most: number): number => Math.max(0, Math.min(most, Math.floor(Number(v) || 0)));
+    this.coins = whole(data?.coins, 99999);
+    for (const g of GEAR_NAMES) this.gear[g] = whole(data?.gear?.[g], TOP);
   }
 
   /** Puts one in the bag. False when it is full. */
@@ -43,12 +52,29 @@ export class Pack {
     return true;
   }
 
+  /** What the next step of something costs. Null when there is none. */
+  price(g: GearName): number | null {
+    return GEAR[g].costs[this.gear[g]] ?? null;
+  }
+  improve(g: GearName): boolean {
+    const cost = this.price(g);
+    if (cost === null || this.coins < cost) return false;
+    this.coins -= cost;
+    this.gear[g]++;
+    return true;
+  }
+  buy(n: ItemName): boolean {
+    if (this.coins < ITEMS[n].cost || !this.add(n)) return false;
+    this.coins -= ITEMS[n].cost;
+    return true;
+  }
+
   /** What was eaten in a fight that was lost comes back with him. */
   restore(data: PackData): void {
     for (const n of ITEM_NAMES) this.items[n] = Math.max(this.items[n], data.items[n] ?? 0);
   }
 
   data(arms: Arms): PackData {
-    return { items: { ...this.items }, charms: [...this.charms], item: this.item, arms };
+    return { items: { ...this.items }, charms: [...this.charms], item: this.item, arms, coins: this.coins, gear: { ...this.gear } };
   }
 }

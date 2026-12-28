@@ -11,21 +11,17 @@ import { clamp, damp, smooth } from '../core/math';
 import type { Input } from '../core/input';
 import type { Pipeline } from '../render/pipeline';
 import { Hud } from '../ui/hud';
-import { Scroll } from '../ui/scroll';
+import { Book, type Order, type Tab } from '../ui/book';
 import { Wheel } from '../ui/wheel';
 import type { World } from '../world/scene';
 import { Effects } from './effects';
 import type { Journey } from './journey';
 import { Roam } from './roam';
 import { FINAL } from '../content/ending';
-import type { Place, PlaceId } from '../content/places';
-
-const HELP: [string, string, string][] = [
-  ['W A S D', 'left stick', 'move'], ['mouse', 'right stick', 'look'], ['Shift', 'L3', 'run, costs breath'], ['Space', 'A', 'jump'], ['Q', 'LT', 'dash, twice to roll'],
-  ['left mouse', 'X', 'attack'], ['F', 'Y', 'heavy attack, hold to charge'], ['right mouse', 'LB', 'block, tap in time to parry'], ['mouse wheel', 'RB + pad', 'sword guard'],
-  ['middle, T', 'R3, flick', 'lock on, next enemy'], ['1 2 3, Tab', 'pad, RT', 'weapons, weapon wheel'], ['Z X V', 'RB + XYB', 'skills, cost resolve'],
-  ['R', 'RB + A', 'eat or heal'], ['C', 'hold B', 'crouch and creep'], ['E', 'B', 'climb, take, speak, call out'], ['M', 'View', 'map'], ['N', '', 'sound on or off'],
-];
+import { GAIN, GEAR } from '../content/gear';
+import { HELP } from '../content/keys';
+import { ITEMS } from '../content/items';
+import { PLACES, type Place, type PlaceId } from '../content/places';
 
 /** One place being played: hands, Toma, his enemies, the camera and what is written on screen. */
 export class Play {
@@ -38,10 +34,9 @@ export class Play {
   readonly wheel = new Wheel();
   /** Only in places that belong to the island. */
   readonly roam: Roam | null = null;
-  readonly scroll = new Scroll();
+  readonly book = new Book();
   /** Where he is going, and how he gets there. */
   goal: { to: PlaceId; from: PlaceId | null } | null = null;
-  private refused: string | null = null;
   /** An unlit hill is seen with eyes that are used to the dark. */
   private night = 1;
   private stick = false;
@@ -54,7 +49,7 @@ export class Play {
   /** 0 dark, 1 fully lit. Used when arriving, leaving and falling. */
   light = 0;
   dark = false;
-  /** Paused for the map. */
+  /** Paused for the bag, the map and the rest of the book. */
   still = false;
   private readonly at = new THREE.Vector3();
   private readonly aim = new THREE.Vector3();
@@ -93,6 +88,7 @@ export class Play {
         this.since = 0;
       });
     }
+    input.onLetGo = () => this.pause();
     this.look();
   }
 
@@ -134,7 +130,7 @@ export class Play {
     }
     me.target = this.target;
     if (this.roam && !bout.mayCall && input.presses.waiting('interact') && this.roam.use()) input.presses.take('interact');
-    if (input.presses.take('map') && this.roam && !this.goal && !wheel.open) this.unroll();
+    for (const [key, tab] of [['map', 'map'], ['bag', 'bag'], ['menu', 'bag']] as const) if (input.presses.take(key) && !wheel.open) this.unroll(tab);
     if (bout.phase === 'firstCut' && bout.rival) pilot.target = bout.rival.figure as Actor;
     if (wheel.open !== (input.held('wheel') && !me.dead)) {
       if (!wheel.open) wheel.begin();
@@ -173,55 +169,123 @@ export class Play {
     return null;
   }
 
-  private unroll(): void {
-    const calm = this.fight.hunters().length === 0 && this.bout.phase !== 'firstCut';
-    if (!calm) return this.hud.toast('not while they are after him', 'red');
-    this.refused = null;
+  /** Nobody is after him. */
+  private get calm(): boolean {
+    return this.roam ? this.roam.calm : this.fight.hunters().length === 0;
+  }
+
+  /** The mouse was let go with Esc, or the window lost it. */
+  pause(): void {
+    this.unroll('bag');
+  }
+
+  unroll(tab: Tab): void {
+    if (this.still || this.goal || this.dark || this.ended || this.bout.phase === 'firstCut' || this.fight.player.dead) return;
     this.sure = false;
     this.still = true;
-    this.scroll.begin(this.roam!.place.id);
+    this.input.page = true;
+    this.book.begin(tab, this.roam?.place.id ?? null);
     this.hud.quiet = true;
   }
 
   private fold(): void {
     this.still = false;
-    this.scroll.close();
+    this.book.close();
+    this.input.page = false;
   }
 
-  /** On the map, twice in a row forgets everything. */
+  /** On the page with the keys, twice in a row forgets everything. */
   forget(): void {
-    if (!this.scroll.open) return;
-    if (this.sure) this.restart = true;
+    const { book } = this;
+    if (!book.open || !this.roam) return;
+    if (book.tab !== 'keys') book.turn('keys');
+    if (this.sure) {
+      this.restart = true;
+      this.input.page = false;
+    }
     this.sure = true;
-    this.refused = 'Backspace again forgets everything he did. any other key keeps it';
+    book.answer('Backspace again forgets everything. any other key keeps it', false);
   }
 
-  /** The hands while the world stands still for the map. */
+  /** The hands while the world stands still for the book. */
   private read(dt: number): void {
-    const { input, scroll, roam, journey } = this;
+    const { input, book, pipe } = this;
+    const me = this.fight.player;
     input.poll(dt);
     const p = input.presses;
+    if (input.device === 'keys' && input.pointer.inside) book.hover(input.pointer.x * pipe.text.cols, input.pointer.y * pipe.text.rows);
     const { x, y } = input.move;
     const pushed = Math.hypot(x, y) > 0.6;
-    if (pushed && !this.stick) {
-      this.refused = null;
-      this.sure = false;
-      scroll.move(Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0, Math.abs(y) > Math.abs(x) ? -Math.sign(y) : 0);
-    }
+    if (pushed && !this.stick) book.move(Math.abs(x) >= Math.abs(y) ? Math.sign(x) : 0, Math.abs(y) > Math.abs(x) ? -Math.sign(y) : 0);
     this.stick = pushed;
-    if (p.take('map') || p.take('crouch') || p.take('wheel')) {
-      this.fold();
-    } else if (p.take('interact')) {
-      const to = scroll.picked;
-      if (to === roam!.place.id) this.fold();
-      else if (!journey!.visited.has(to)) this.refused = 'he has never been there. the paths have to be walked first';
-      else {
+    const codes = input.typed();
+    // The same page with a gamepad.
+    for (const [a, code] of [['jump', 'KeyE'], ['light', 'KeyP'], ['interact', 'Escape'], ['menu', 'Escape'], ['map', 'Escape'], ['wheel', 'Tab'], ['dodge', 'WheelUp']] as const) if (p.take(a)) codes.push(code);
+    for (const code of codes) {
+      if (!this.still) return;
+      if (code !== 'Backspace') this.sure = false;
+      const order = book.press(code, me);
+      if (order) this.obey(order);
+    }
+  }
+
+  /** Does what he decided on a page. */
+  obey(o: Order): void {
+    const { book, journey, roam, input } = this;
+    const me = this.fight.player;
+    const pack = me.pack!;
+    const later = (): boolean => {
+      if (this.calm) return false;
+      book.answer('not while they are after him', false);
+      return true;
+    };
+    switch (o.do) {
+      case 'close': return this.fold();
+      case 'hold':
+        if (o.arms !== me.arms) me.wants = o.arms;
+        else me.wants = null;
+        book.answer('in his hand', true);
+        break;
+      case 'eat':
+        if (!pack.items[o.item]) return book.answer('there is none left', false);
+        pack.item = o.item;
+        if (me.health >= me.kind.health) return book.answer('he is not hurt. R uses it when he is', false);
+        this.fold();
+        input.presses.press('heal');
+        return;
+      case 'improve': {
+        const cost = pack.price(o.gear);
+        if (cost === null) return book.answer('this is as good as it gets', false);
+        if (later()) return;
+        if (!pack.improve(o.gear)) return book.answer(`${cost - pack.coins} coins short`, false);
+        me.fit();
+        if (o.gear === 'armour') me.health = Math.min(me.kind.health, me.health + GAIN.health);
+        book.answer(`${GEAR[o.gear].names[pack.gear[o.gear]]!}: ${GEAR[o.gear].effect(pack.gear[o.gear])}`, true);
+        break;
+      }
+      case 'buy': {
+        const it = ITEMS[o.item];
+        if (later()) return;
+        if (pack.items[o.item] >= it.most) return book.answer('his bag is full', false);
+        if (!pack.buy(o.item)) return book.answer(`${it.cost - pack.coins} coins short`, false);
+        book.answer(`${it.name}, ${pack.items[o.item]} in the bag now`, true);
+        break;
+      }
+      case 'ping': {
+        const here = o.to === roam!.place.id;
+        journey!.ping = here || journey!.ping === o.to ? null : o.to;
+        book.answer(here ? 'he is standing there' : journey!.ping ? `marked: ${PLACES[o.to].name}. a blue light shows the way` : 'mark taken away', !here);
+        break;
+      }
+      case 'go':
+        if (o.to === roam!.place.id) return this.fold();
+        if (later()) return;
+        if (!journey!.visited.has(o.to)) return book.answer('he has never been there. mark it, and walk the path first', false);
         roam!.keep();
         this.fold();
-        this.go(to, null);
-      }
+        return this.go(o.to, null);
     }
-    for (const a of ['light', 'heavy', 'jump', 'dodge', 'lock', 'heal'] as const) p.take(a);
+    roam?.keep();
   }
 
   view(dt: number, alpha: number): THREE.PerspectiveCamera {
@@ -230,7 +294,7 @@ export class Play {
     const m = me.mover;
     me.seen(alpha, this.at);
     const look = this.input.takeLook();
-    if (this.still && this.scroll.open) this.read(dt);
+    if (this.still && this.book.open) this.read(dt);
     if (this.wheel.open) this.wheel.push(look.x, look.y);
     else if (!this.still) rig.turn(look.x, look.y);
     const act = fight.player.act;
@@ -267,8 +331,8 @@ export class Play {
     const { input } = this;
     const { text } = this.pipe;
     text.clear();
-    if (this.scroll.open) {
-      this.scroll.draw(text, dt, this.journey!, { place: this.roam!.place.id, heading: this.world.player.heading }, this.refused, input.device === 'pad');
+    if (this.book.open) {
+      this.book.draw(text, dt, this.fight.player, this.journey, this.roam && { place: this.roam.place.id, heading: this.world.player.heading }, input.device === 'pad');
       return;
     }
     if (this.dark) return;
@@ -279,17 +343,13 @@ export class Play {
     this.hud.quiet = this.wheel.open;
     this.hud.draw(dt, this.rig.camera, this.target);
     if (this.wheel.open) this.wheel.draw(text, dt, this.fight.player.arms, this.fight.player.pack!);
-    if (!input.locked && input.device === 'keys') {
-      const line = ' click to look with the mouse ';
-      text.write(Math.round(text.cols / 2 - line.length), text.rows - 14, line, 'gold');
-    }
     if (!this.help) {
-      text.write(4, 3, ' H  keys ', 'dim', 2, 0.4);
+      text.write(4, 3, ' H  keys   I  bag   M  map ', 'dim', 2, 0.4);
       return;
     }
     HELP.forEach(([keys, pad, what], i) => {
       text.write(4, 3 + i * 2, ` ${(input.device === 'pad' ? pad : keys).padEnd(12)}`, 'gold');
-      text.write(30, 3 + i * 2, `${what} `);
+      text.write(32, 3 + i * 2, `${what} `);
     });
     text.write(4, 5 + HELP.length * 2, ` H  hide this `, 'dim');
     text.write(text.cols - 20, 3, ` ${String(this.fps).padStart(3)} fps `, 'dim');

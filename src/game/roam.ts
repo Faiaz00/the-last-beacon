@@ -4,7 +4,9 @@ import { wrap } from '../actors/mover';
 import type { Fight } from '../combat/fight';
 import type { Bout } from '../combat/bout';
 import { CHARMS, ITEMS, type CharmName, type ItemName } from '../content/items';
-import { PLACES, type Exit, type Person, type Place } from '../content/places';
+import { CAMP_COINS, coinsFor } from '../content/gear';
+import type { KindName } from '../content/fighters';
+import { PLACES, type Exit, type Person, type Place, type PlaceId } from '../content/places';
 import { Events } from '../core/events';
 import { Rng } from '../core/rng';
 import type { Hud } from '../ui/hud';
@@ -17,14 +19,15 @@ import type { Journey } from './journey';
 const GOLD = [2.7, 1.5, 0.35] as const;
 const JADE = [0.7, 2.2, 1.1] as const;
 const EMBER = [2.5, 0.8, 0.2] as const;
-const DROP_CHANCE = 0.38;
+const SIGN = [0.6, 1.5, 3.0] as const;
+const DROP_CHANCE = 0.3;
 const isCharm = (t: Thing): t is CharmName => t in CHARMS;
 export const nameOf = (t: Thing): string => (isCharm(t) ? CHARMS[t].name : ITEMS[t].name);
 
 /** What there is to do in a place besides fighting: things to take, people to speak to, paths to follow, a fire to light. */
 export class Roam {
   readonly finds: Finds;
-  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; talk: { person: Person }; line: null; lit: null }>();
+  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; talk: { person: Person }; line: null; lit: null; coins: { n: number } }>();
   readonly people: { person: Person; actor: Actor }[];
   private readonly rng: Rng;
   private readonly me: Actor;
@@ -51,6 +54,8 @@ export class Roam {
     this.offs.push(
       fight.events.on('dead', ({ who }) => {
         if (who.team === 0) return;
+        const kind = place.enemies[fight.fighters.indexOf(who) - 1] as Exclude<KindName, 'toma'>;
+        this.earn(coinsFor(kind, place.danger), who.x, who.mover.y + 0.8, who.z);
         const boss = !!who.kind.phases;
         if (!boss && this.rng.next() > DROP_CHANCE) return;
         const roll = this.rng.next();
@@ -58,6 +63,7 @@ export class Roam {
       }),
       bout.events.on('cleared', ({ index }) => {
         journey.clear(place.id, index);
+        this.earn(CAMP_COINS);
         this.keep();
       }),
       fight.events.on('blow', (b) => {
@@ -132,6 +138,16 @@ export class Roam {
     const o = this.option();
     o?.act();
     return !!o;
+  }
+
+  /** Coins for him. They fly to him from where they lay. */
+  private earn(n: number, x?: number, y?: number, z?: number): void {
+    this.fight.player.pack!.coins += n;
+    this.hud.earned(n);
+    this.events.emit('coins', { n });
+    if (x === undefined) return;
+    const m = this.me.mover;
+    for (let i = 0; i < Math.min(16, 4 + n / 3); i++) this.bursts.add({ x, y: y!, z: z!, vx: (m.x - x) * 1.1 + this.rng.range(-1, 1), vy: this.rng.range(1, 3), vz: (m.z - z!) * 1.1 + this.rng.range(-1, 1), life: this.rng.range(0.6, 1), code: code('o'), color: GOLD, size: 0.085, drag: 0.6, gravity: 6, glow: true, delay: this.rng.range(0, 0.25) }, this.world.time);
   }
 
   private take(l: Finds['lying'][number]): void {
@@ -211,11 +227,12 @@ export class Roam {
     if (this.frame % 7 === 0) {
       for (const e of place.exits) {
         const d = this.distance(e.x, e.z);
-        if (d > 45 || d < 3) continue;
+        if (d < 3) continue;
+        const goal = e.to === this.onward;
         const a = rng.range(0, 6.28);
-        const r = rng.range(0.3, 1.5);
+        const r = goal ? rng.range(0, 0.35) : rng.range(0.3, 1.5);
         const [x, z] = [e.x + Math.cos(a) * r, e.z + Math.sin(a) * r];
-        bursts.add({ x, y: world.solids.floor(x, z, world.terrain.height(x, z), 0.5).y + 0.1, z, vx: 0, vy: rng.range(0.7, 1.7), vz: 0, life: 2.6, code: code(rng.pick(['*', "'", '.', '^'])), color: EMBER, size: 0.05 + 0.0028 * d, drag: 0.15, glow: true }, world.time);
+        bursts.add({ x, y: world.solids.floor(x, z, world.terrain.height(x, z), 0.5).y + 0.1, z, vx: 0, vy: goal ? rng.range(2, 5) : rng.range(0.7, 1.7), vz: 0, life: 2.6, code: code(rng.pick(goal ? ['|', '|', '^', 'I'] : ['*', "'", '.', '^'])), color: goal ? SIGN : EMBER, size: (goal ? 0.11 : 0.05) + 0.0028 * d, drag: 0.15, glow: true }, world.time);
       }
     }
     this.borders();
@@ -247,12 +264,19 @@ export class Roam {
     }
   }
 
+  /** The next place on the way to the mark on his map. */
+  private get onward(): PlaceId | null {
+    const { ping } = this.journey;
+    return ping && ping !== this.place.id ? this.journey.way(this.place.id, ping)[0] ?? null : null;
+  }
+
   /** Where the names of the paths are written in the view. */
-  *signs(): Generator<{ at: THREE.Vector3; text: string; d: number }> {
+  *signs(): Generator<{ at: THREE.Vector3; text: string; d: number; goal?: boolean }> {
     const at = new THREE.Vector3();
+    const next = this.onward;
     for (const e of this.place.exits) {
       const d = this.distance(e.x, e.z);
-      yield { at: at.set(e.x, this.world.terrain.height(e.x, e.z) + 2.7, e.z), text: this.journey.visited.has(e.to) || d < 14 ? PLACES[e.to].name : 'a path', d };
+      yield { at: at.set(e.x, this.world.terrain.height(e.x, e.z) + 2.7, e.z), text: PLACES[e.to].name, d, goal: e.to === next };
     }
     for (const { person, actor } of this.people) if (!actor.hidden) yield { at: at.set(person.x, actor.mover.y + 1.95 * actor.manner.scale, person.z), text: person.name, d: this.distance(person.x, person.z) + 12 };
   }

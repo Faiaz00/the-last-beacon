@@ -4,6 +4,7 @@ import { wrap } from '../actors/mover';
 import { Bone } from '../actors/skeleton';
 import type { ItemName } from '../content/items';
 import type { Arms } from '../content/weapons';
+import { GUARD } from '../content/gear';
 import { DIFFICULTY, KINDS, type KindName } from '../content/fighters';
 import { COMBAT, type Tell } from '../content/moves';
 import { Events } from '../core/events';
@@ -41,6 +42,10 @@ export type FightEvents = {
   tell: { who: Fighter; tell: Tell };
   blow: Blow;
   broken: { who: Fighter };
+  /** A turned blow came back to the one who struck it. */
+  riposte: { who: Fighter; by: Fighter; health: number; perfect: boolean };
+  /** The shield gave way. */
+  shattered: { who: Fighter };
   dead: { who: Fighter; by: Fighter | null };
   charged: { who: Fighter };
   flow: { who: Fighter };
@@ -76,8 +81,11 @@ export class Fight {
     });
   }
 
-  add(figure: Figure, kind: KindName, team: 0 | 1): Fighter {
-    const f = new Fighter(figure, KINDS[kind], team, this);
+  /** `tough` and `power` multiply what a man can take and what he hands out. */
+  add(figure: Figure, kind: KindName, team: 0 | 1, tough = 1, power = 1): Fighter {
+    const k = KINDS[kind];
+    const f = new Fighter(figure, tough === 1 ? k : { ...k, health: Math.round(k.health * tough), posture: Math.round(k.posture * (1 + (tough - 1) * 0.5)) }, team, this);
+    f.power = power;
     this.fighters.push(f);
     return f;
   }
@@ -273,12 +281,28 @@ export class Fight {
       }
       f.sinceLoss = 0;
       f.posture -= t.back;
+      if (o.team === 0) {
+        // His own strength comes back at him.
+        const harm = (perfect ? COMBAT.parry.perfectHarm : COMBAT.parry.harm) * o.power;
+        f.health -= harm;
+        f.sinceHurt = 0;
+        this.events.emit('riposte', { who: f, by: o, health: harm, perfect });
+        if (this.spent(f, o, -x, -z, 0.6, side) || this.stirred(f, -x, -z, side)) return;
+      }
       if (f.posture <= 0) this.crack(f, -x, -z);
       else if (!move.firm) f.suffer('recoil', perfect ? COMBAT.parry.perfectRecoil : COMBAT.parry.recoil, -x, -z, 0.35, side);
       return;
     }
     act.landed = act.landed || outcome === 'hit';
     if (f.team === 0 && outcome === 'hit') this.tally[f.arms]++;
+    if (outcome === 'block' && o.team === 0) {
+      // The shield takes it, until it cannot.
+      act.bounced = true;
+      if (o.bear((move.breaks ? 1e4 : t.posture) * f.power * (move.tell === 'white' ? 1 : GUARD.heavy))) return o.suffer('deflect', 10, x, z, heavy ? 0.7 : COMBAT.block.push, side);
+      this.events.emit('shattered', { who: o });
+      this.slowDown(COMBAT.slow.dodge);
+      return o.suffer('knock', GUARD.stagger, x, z, 1.1, side);
+    }
     o.sinceLoss = 0;
     o.posture = Math.max(0, o.posture - t.posture);
     if (outcome === 'block') {
@@ -288,23 +312,10 @@ export class Fight {
       return;
     }
     o.sinceHurt = 0;
-    o.health -= t.health * (f.team === 1 ? DIFFICULTY.damage : 1);
-    if (o.health <= 0.5) {
-      o.suffer('die', COMBAT.die, x, z, move.push + 0.25, side);
-      f.resolve = Math.min(COMBAT.resolve, f.resolve + (o.team === 1 ? 1 : 0));
-      this.events.emit('dead', { who: o, by: f });
-      this.afterDeath(f);
-      return;
-    }
+    o.health -= t.health * f.power * o.worn * (f.team === 1 ? DIFFICULTY.damage : 1);
+    if (this.spent(o, f, x, z, move.push + 0.25, side)) return;
     if (unseen) this.wake(o);
-    const phases = o.kind.phases;
-    if (phases && o.stage < phases.length && o.health <= phases[o.stage]!.at * o.kind.health) {
-      const { line } = phases[o.stage++]!;
-      o.posture = o.kind.posture;
-      this.events.emit('phase', { who: o, stage: o.stage, line });
-      o.suffer('knock', COMBAT.knock, x, z, 1.2, side);
-      return;
-    }
+    if (this.stirred(o, x, z, side)) return;
     if (crit) {
       // One great blow, then he is on his feet again.
       o.act!.name = 'spent';
@@ -330,6 +341,27 @@ export class Fight {
     const short = o.team === 1 && o.flinches >= COMBAT.flinchChain;
     if (heavy) o.suffer('knock', COMBAT.knock, x, z, move.push, side);
     else o.suffer('flinch', short ? 12 : o.team === 0 ? 18 : COMBAT.flinch, x, z, move.push, side);
+  }
+
+  /** Nothing is left in him. */
+  private spent(o: Fighter, by: Fighter, x: number, z: number, push: number, side: number): boolean {
+    if (o.health > 0.5) return false;
+    o.suffer('die', COMBAT.die, x, z, push, side);
+    by.resolve = Math.min(COMBAT.resolve, by.resolve + (o.team === 1 ? 1 : 0));
+    this.events.emit('dead', { who: o, by });
+    this.afterDeath(by);
+    return true;
+  }
+
+  /** A boss who has lost enough begins to fight in another way. */
+  private stirred(o: Fighter, x: number, z: number, side: number): boolean {
+    const { phases } = o.kind;
+    if (!phases || o.stage >= phases.length || o.health > phases[o.stage]!.at * o.kind.health) return false;
+    const { line } = phases[o.stage++]!;
+    o.posture = o.kind.posture;
+    this.events.emit('phase', { who: o, stage: o.stage, line });
+    o.suffer('knock', COMBAT.knock, x, z, 1.2, side);
+    return true;
   }
 
   private crack(o: Fighter, x: number, z: number): void {

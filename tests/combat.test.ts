@@ -10,6 +10,8 @@ import type { Blow } from '../src/combat/fight';
 import { FirstCut } from '../src/combat/firstcut';
 import { judge, OPEN, recover, segmentGap, toll } from '../src/combat/rules';
 import { COMBAT, FIRST_CUT, MOVES } from '../src/content/moves';
+import { KINDS } from '../src/content/fighters';
+import { GAIN, SHIELDS } from '../src/content/gear';
 import { STAMINA } from '../src/content/movement';
 import { Rng } from '../src/core/rng';
 import { arena, figure, Hands, play, STEP } from './bot';
@@ -68,7 +70,7 @@ describe('rules', () => {
 });
 
 /** The player's answer pressed so many frames before the blade can land. */
-function answer(move: string, key: 'block' | 'dodge', before: number, hold = false): { blows: Blow[]; health: number; posture: number; resolve: number; foe: string | undefined; counter: number } {
+function answer(move: string, key: 'block' | 'dodge', before: number, hold = false): { blows: Blow[]; health: number; posture: number; resolve: number; foe: string | undefined; foeHealth: number; counter: number } {
   const a = arena(['toma', move.startsWith('spear') ? 'spearman' : 'swordsman']);
   const foe = a.fight.fighters[1]!;
   const p = a.fight.player;
@@ -101,7 +103,7 @@ function answer(move: string, key: 'block' | 'dodge', before: number, hold = fal
     }
     if (blows.length) a.hands.x = 0;
   });
-  return { blows, health: p.health, posture: p.posture, resolve: p.resolve, foe: foe.act?.kind, counter: p.counter };
+  return { blows, health: p.health, posture: p.posture, resolve: p.resolve, foe: foe.act?.kind, foeHealth: foe.health, counter: p.counter };
 }
 
 describe('on real bodies', () => {
@@ -146,7 +148,9 @@ describe('on real bodies', () => {
     const perfect = answer('sabreSlash', 'block', 2);
     expect(perfect.blows[0]?.outcome).toBe('perfect');
     expect(perfect.resolve).toBe(1);
-    expect(answer('sabreChop', 'block', 20, true).blows[0]?.outcome).toBe('hit');
+    // The shield stops heavy blows as well, but nothing stops a red one.
+    expect(answer('sabreChop', 'block', 20, true).blows[0]?.outcome).toBe('block');
+    expect(answer('spearSweep', 'block', 20, true).blows[0]?.outcome).toBe('hit');
     expect(answer('sabreChop', 'block', 2).blows[0]?.outcome).toBe('perfect');
     expect(answer('spearSweep', 'block', 2).blows[0]?.outcome).toBe('hit');
     const away = answer('spearSweep', 'dodge', 5);
@@ -185,19 +189,64 @@ describe('on real bodies', () => {
     expect(p.act).toBeNull();
     expect(p.resolve).toBe(1);
   });
-  it('a broken block staggers the player for 50 frames', () => {
+  it('the shield wears down, breaks, is gone for some seconds and comes back whole', () => {
     const a = arena(['toma', 'swordsman']);
     const [p, foe] = [a.fight.player, a.fight.fighters[1]!];
-    p.posture = 10;
+    let [broke, blocks] = [0, 0];
+    a.fight.events.on('shattered', () => void broke++);
+    a.fight.events.on('blow', (b) => { if (b.outcome === 'block') blocks++; });
     a.hands.block = true;
+    a.hands.face = foe;
     foe.target = p;
+    for (let i = 0; i < 12 && !broke; i++) {
+      foe.order = { move: 'sabreSlash', wait: 0 };
+      a.run(75);
+    }
+    expect(broke).toBe(1);
+    expect(blocks).toBeGreaterThanOrEqual(3);
+    expect(blocks).toBeLessThanOrEqual(6);
+    expect(p.health).toBe(100);
+    expect(p.shielded).toBe(false);
+    const before = blocks;
     foe.order = { move: 'sabreSlash', wait: 0 };
-    let first = -1;
-    let last = -1;
-    a.run(160, (f) => { if (p.broken) { if (first < 0) first = f; last = f; } });
-    expect(last - first).toBeGreaterThanOrEqual(COMBAT.block.broken - 2);
-    expect(last - first).toBeLessThanOrEqual(COMBAT.block.broken + 4);
-    expect(p.posture).toBe(100);
+    a.run(75);
+    expect(blocks).toBe(before);
+    expect(p.health).toBeLessThan(100);
+    a.run(SHIELDS[0]!.back * 60);
+    expect(p.shield).toMatchObject({ gone: 0, now: SHIELDS[0]!.most });
+    expect(p.shielded).toBe(true);
+  });
+  it('a parry hurts the one who struck, a perfect one more', () => {
+    const lost = (before: number): number => {
+      const a = answer('sabreSlash', 'block', before);
+      return a.foeHealth;
+    };
+    expect(lost(6)).toBe(KINDS.swordsman.health - COMBAT.parry.harm);
+    expect(lost(2)).toBe(KINDS.swordsman.health - COMBAT.parry.perfectHarm);
+  });
+  it('what he bought is felt in a fight', () => {
+    const hit = (gear: number): number => {
+      const a = arena(['toma', 'swordsman']);
+      const [p, foe] = [a.fight.player, a.fight.fighters[1]!];
+      p.pack = new Pack({ gear: { sword: gear } });
+      p.fit();
+      foe.health = 1000;
+      a.hands.press('light');
+      a.run(40);
+      return 1000 - foe.health;
+    };
+    expect(hit(4) / hit(0)).toBeCloseTo(1 + 4 * GAIN.weapon);
+    const hurt = (gear: number): number => {
+      const a = arena(['toma', 'swordsman']);
+      const [p, foe] = [a.fight.player, a.fight.fighters[1]!];
+      p.pack = new Pack({ gear: { armour: gear } });
+      p.fit();
+      foe.target = p;
+      foe.order = { move: 'sabreSlash', wait: 0 };
+      a.run(75);
+      return 100 - p.health;
+    };
+    expect(hurt(4) / hurt(0)).toBeCloseTo(1 - 4 * GAIN.armour);
   });
   it('charges a heavy attack while the key is held', () => {
     for (const [hold, name] of [[4, 30], [60, 48]] as const) {
@@ -326,6 +375,18 @@ describe('bosses', () => {
     expect(rate[0]).toBeGreaterThan(0.2);
     expect(rate[2]).toBeLessThan(0.1);
     expect(long[Math.floor(long.length / 2)]).toBeGreaterThan(25);
+  }, 30000);
+});
+
+describe('getting stronger', () => {
+  const D = { naidan: 3, masanari: 4, arslan: 5 } as const;
+  it.each(['naidan', 'masanari', 'arslan'] as const)('%s as he stands on the island is very hard without upgrades and fair with them', (who) => {
+    const camp: Camp[] = [{ title: who, boss: true, who: [{ enemy: 0, x: 0, z: -7 }] }];
+    const wins = (gear: number): number => Array.from({ length: 10 }, (_, s) => play([who], camp, 0.6, s + 1, 60 * 200, true, { danger: D[who], gear, hold: true })).filter((r) => r.won).length;
+    const [bare, ready] = [wins(0), wins(3)];
+    if (import.meta.env.VITE_DIAG) console.log(who, bare, ready);
+    expect(bare).toBeLessThanOrEqual(4);
+    expect(ready).toBeGreaterThanOrEqual(6);
   }, 30000);
 });
 

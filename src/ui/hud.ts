@@ -25,10 +25,12 @@ export class Hud {
   /** Seconds the skills stay in view after they mattered. */
   private busy = 0;
   private time = 0;
+  /** Coins that came in just now. */
+  private gain = { n: 0, left: 0 };
   /** What somebody is saying to him right now. Stays until he goes on. */
   speech: { who: string; text: string } | null = null;
   /** Names written over paths and people. */
-  signs: () => Iterable<{ at: THREE.Vector3; text: string; d: number }> = () => [];
+  signs: () => Iterable<{ at: THREE.Vector3; text: string; d: number; goal?: boolean }> = () => [];
   /** While something else fills the middle, lines and prompts wait. */
   quiet = false;
   prompt: { key: string; text: string } | null = null;
@@ -43,6 +45,8 @@ export class Hud {
       if (!who.team) this.toast(WEAPONS[arms].name, 'gold');
     });
     events.on('skill', ({ who, name }) => !who.team && this.toast(name, 'gold'));
+    events.on('shattered', () => this.toast('his shield is broken', 'red'));
+    events.on('riposte', ({ perfect }) => this.toast(perfect ? 'perfect parry' : 'parry', 'gold'));
     events.on('phase', ({ who, line }) => this.say(who.kind.name, line, 4.5));
     events.on('blow', (b) => {
       this.busy = 4;
@@ -64,6 +68,9 @@ export class Hud {
 
   toast(text: string, color: Color = 'paper'): void {
     this.toasts = [...this.toasts.filter((t) => t.text !== text), { text, color, left: 2.4 }].slice(-4);
+  }
+  earned(n: number): void {
+    this.gain = { n: (this.gain.left > 0 ? this.gain.n : 0) + n, left: 3 };
   }
   say(who: string, text: string, seconds = 4): void {
     this.lines.push({ who, text, left: seconds });
@@ -153,13 +160,29 @@ export class Hud {
   private names(camera: THREE.PerspectiveCamera): void {
     const { text, p } = this;
     if (this.fight.hunters().length) return;
-    for (const { at, text: name, d } of this.signs()) {
-      if (d > 34) continue;
+    for (const { at, text: name, d, goal } of this.signs()) {
+      if (goal) this.way(camera, at, name, d);
+      if (goal || d > 34) continue;
       p.copy(at).project(camera);
       if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.9) continue;
       const size = d < 18 ? 2 : 1;
       text.write(Math.round((p.x * 0.5 + 0.5) * text.cols - ((name.length + 2) * size) / 2), clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 4, 88), ` ${name} `, d < 14 ? 'gold' : 'paper', size, 0.5);
     }
+  }
+
+  /** The path to the mark on his map. It is shown at the edge of the view while he looks elsewhere. */
+  private way(camera: THREE.PerspectiveCamera, at: THREE.Vector3, name: string, d: number): void {
+    const { text, p } = this;
+    p.copy(at).applyMatrix4(camera.matrixWorldInverse);
+    const behind = p.z > 0;
+    const side = p.x;
+    p.copy(at).project(camera);
+    const off = behind || Math.abs(p.x) > 0.72;
+    const words = off ? (side > 0 ? ` ${name}  ${Math.round(d)} m >> ` : ` << ${name}  ${Math.round(d)} m `) : ` v ${name}  ${Math.round(d)} m v `;
+    const w = words.length * 2;
+    const nudge = Math.round(Math.sin(this.time * 4) * 1.4);
+    const col = off ? (side > 0 ? text.cols - w - 5 + nudge : 5 - nudge) : clamp(Math.round((p.x * 0.5 + 0.5) * text.cols - w / 2), 4, text.cols - w - 4);
+    text.write(col, off ? 58 : clamp(Math.round((0.5 - p.y * 0.5) * text.rows) + nudge, 12, 80), words, 'blue', 2, 0.75);
   }
 
   /** Health, breath, resolve and what he holds. */
@@ -184,11 +207,25 @@ export class Hud {
       const lean = Math.sin(time * 4.2 + i * 1.9);
       text.write(25 + i * 7, 112, on ? (lean > 0.35 ? ' ) ' : lean < -0.35 ? ' ( ' : ' | ') : ' . ', on ? 'gold' : 'dim');
     }
+    const s = p.shield;
+    const wait = Math.ceil(s.gone / 60);
+    text.write(5, 115, ' shield ', 'paper');
+    // Broken: the bar fills with the time until he has another.
+    if (s.gone > 0) this.bar(23, 115, 32, 1 - s.gone / s.wait, 0, 'red', 2, '/');
+    else this.bar(23, 115, 32, s.now / s.most, 0, s.since < 12 ? 'paper' : s.now / s.most < 0.35 ? 'red' : 'gold', 2, p.shielded ? 'H' : '=');
+    if (s.gone > 0) text.write(89, 115, ` broken ${wait} s `, 'red');
+    else if (p.pack) text.write(89, 115, ` ${'|'.repeat(p.pack.gear.shield + 1)} `, 'dim');
+    this.gain.left = Math.max(0, this.gain.left - dt);
     const item = p.pack?.ready;
     const right = text.cols - 58;
     const name = item ? `${ITEMS[item].name} x${p.pack!.items[item]}` : p.resolve ? 'mend, 1 resolve' : 'nothing to eat';
     text.write(right, 112, ` ${pad ? 'RB+A' : 'R'} `, 'gold');
     text.write(right + 12, 112, `${name} `, item ? 'paper' : 'dim');
+    if (p.pack) {
+      text.write(right, 115, ` ${pad ? 'Start' : 'I'} `, 'gold');
+      text.write(right + 12, 115, `bag, ${p.pack.coins} coins `, this.gain.left > 0 ? 'gold' : 'paper');
+      if (this.gain.left > 0) text.write(right + 12, 100 + Math.round((this.gain.left / 3) * 2), ` +${this.gain.n} coins `, 'gold', 2, 0.6);
+    }
     if (this.busy > 0) {
       w.skills.forEach((s, i) => {
         const can = p.resolve >= s.resolve;

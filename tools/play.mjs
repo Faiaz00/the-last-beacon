@@ -19,7 +19,7 @@ async function open() {
   const shot = (name) => page.screenshot({ path: `captures/${name}.png` });
   const check = (name, ok, note = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${ok ? '' : note}`); if (!ok) problems.push(name); };
   const hold = async (keys, ms, during) => { for (const k of keys) await page.keyboard.down(k); await page.waitForTimeout(ms); if (during) await during(); for (const k of keys) await page.keyboard.up(k); };
-  await page.mouse.click(960, 540); await page.waitForTimeout(200); await page.mouse.click(960, 540); await page.waitForTimeout(300);
+  await page.mouse.move(960, 540); await page.waitForTimeout(500);
   return { page, state, put, shot, check, hold };
 }
 
@@ -27,7 +27,7 @@ const parts = {
   async move({ page, state, put, shot, check, hold }) {
   let a; let b; 
   
-    check('a click takes the mouse', await page.evaluate(() => window.beacon.play.input.locked));
+    a = await state(); await page.mouse.move(1000, 540, { steps: 4 }); await page.waitForTimeout(100); check('the mouse turns the view without a button', Math.abs((await state()).yaw - a.yaw) > 0.05); await page.mouse.move(960, 540, { steps: 4 }); await page.waitForTimeout(100);
     await shot('play-start');
     a = await state();
     await hold(['w'], 900, () => shot('play-walk'));

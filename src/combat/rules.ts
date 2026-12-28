@@ -10,6 +10,8 @@ export interface Stance {
   /** Frames since the block key went down, or a large number. */
   parryAge: number;
   blocking: boolean;
+  /** Stands behind a shield, which also stops heavy blows. */
+  shield: boolean;
   /** Angle between where they look and where the attacker stands, 0 is straight ahead. */
   off: number;
   /** Cannot defend: staggered, attacking, on the ground. */
@@ -17,7 +19,7 @@ export interface Stance {
   /** Nothing can touch them now, such as during a finisher. */
   untouchable: boolean;
 }
-export const OPEN: Stance = { dodge: 0, rolling: false, safe: false, parryAge: 999, blocking: false, off: 0, helpless: false, untouchable: false };
+export const OPEN: Stance = { dodge: 0, rolling: false, safe: false, parryAge: 999, blocking: false, shield: false, off: 0, helpless: false, untouchable: false };
 
 export type Outcome = 'hit' | 'block' | 'parry' | 'perfect' | 'dodge' | 'perfectDodge' | 'none';
 
@@ -31,7 +33,7 @@ export function judge(tell: Tell, s: Stance): Outcome {
     if (s.parryAge < COMBAT.parry.perfect) return 'perfect';
     if (s.parryAge < COMBAT.parry.window) return 'parry';
   }
-  return s.blocking && tell === 'white' && off <= COMBAT.block.angle ? 'block' : 'hit';
+  return s.blocking && (tell === 'white' || s.shield) && off <= COMBAT.block.angle ? 'block' : 'hit';
 }
 
 export interface Toll {

@@ -45,6 +45,17 @@ export class Input {
   /** The last device used, so prompts can match it. */
   device: 'keys' | 'pad' = 'keys';
 
+  /** Where the pointer is, 0 to 1 from the top left, while it is not held. */
+  readonly pointer = { x: 0.5, y: 0.5, inside: false };
+  /** A page is open that wants the pointer free. */
+  private free = false;
+  /** Keys and clicks as they came, for pages. */
+  private raw: string[] = [];
+  /** Until when the mouse is left alone after it was let go with Esc. */
+  private rest = 0;
+  /** The pointer was let go by the browser, usually with Esc. */
+  onLetGo: () => void = () => undefined;
+
   constructor(private readonly canvas: HTMLCanvasElement) {
     const press = (code: string): void => {
       this.device = 'keys';
@@ -53,53 +64,93 @@ export class Input {
     canvas.addEventListener('mousedown', (e) => {
       e.preventDefault();
       canvas.focus();
-      if (!this.locked) {
-        // The first click only takes hold of the mouse.
-        this.capture();
-        return;
-      }
+      this.aim(e);
+      if (this.free) return void this.raw.push(`Mouse${e.button}`);
+      this.capture();
       this.down.add(`Mouse${e.button}`);
       press(`Mouse${e.button}`);
     });
     addEventListener('mouseup', (e) => this.down.delete(`Mouse${e.button}`));
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
-      if (!this.locked) return;
+      // The mouse steers whether the browser lets the page hold it or not.
+      const fresh = !this.locked && !this.pointer.inside;
+      this.aim(e);
+      // Coming back into the window is not a turn of the head.
+      if (this.free || fresh) return;
+      this.device = 'keys';
       this.turned.x += e.movementX * LOOK.mouse;
       this.turned.y += e.movementY * LOOK.mouse;
     });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
+      if (this.free) return void this.raw.push(e.deltaY < 0 ? 'WheelUp' : 'WheelDown');
       if (Math.abs(e.deltaY) >= 4) press(e.deltaY < 0 ? 'WheelUp' : 'WheelDown');
     }, { passive: false });
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (['Space', 'Tab'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
       if (e.repeat) return;
+      if (this.free) {
+        this.device = 'keys';
+        this.raw.push(e.code);
+        return;
+      }
+      if (e.code !== 'Escape' && performance.now() > this.rest) this.capture();
       this.down.add(e.code);
       press(e.code);
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
     addEventListener('blur', () => this.release());
+    document.documentElement.addEventListener('mouseleave', () => (this.pointer.inside = false));
+    let since = 0;
     document.addEventListener('pointerlockchange', () => {
-      if (!this.locked) this.release();
+      if (this.locked) return void (since = performance.now());
+      const brief = performance.now() - since < 300;
+      this.release();
+      if (this.free) return;
+      this.rest = performance.now() + 1400;
+      if (!brief) this.onLetGo();
     });
   }
 
-  /** Holding the mouse was refused, so it steers without being held. */
-  private loose = false;
-
   get locked(): boolean {
-    return this.loose || document.pointerLockElement === this.canvas;
+    return document.pointerLockElement === this.canvas;
+  }
+
+  /** While a page is open the pointer belongs to it. */
+  set page(on: boolean) {
+    if (on === this.free) return;
+    this.free = on;
+    this.release();
+    this.raw = [];
+    if (on && this.locked) document.exitPointerLock();
+    else if (!on) this.capture();
+  }
+  /** Everything typed and clicked since the last look. */
+  typed(): string[] {
+    return this.raw.splice(0);
+  }
+
+  private aim(e: MouseEvent): void {
+    const r = this.canvas.getBoundingClientRect();
+    Object.assign(this.pointer, { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, inside: true });
+  }
+
+  /** Without hold of the mouse the view keeps turning while the pointer rests at the edge. */
+  private edge(dt: number): void {
+    const { x, y, inside } = this.pointer;
+    if (!inside || this.locked || this.free || this.device !== 'keys') return;
+    const pull = (v: number): number => Math.max(0, (v - (1 - LOOK.edge)) / LOOK.edge) - Math.max(0, (LOOK.edge - v) / LOOK.edge);
+    this.turned.x += Math.max(-1, Math.min(1, pull(x))) * LOOK.edgeSpeed * dt;
+    this.turned.y += Math.max(-1, Math.min(1, pull(y))) * LOOK.edgeSpeed * 0.35 * dt;
   }
 
   private capture(): void {
-    // Browsers may refuse, for example right after Esc. The next click tries again, and a second refusal means never.
-    void Promise.resolve(this.canvas.requestPointerLock()).catch(() => {
-      this.loose = ++this.refused > 1;
-    });
+    // Browsers may refuse, for example right after Esc. The mouse steers all the same, and the next press asks again.
+    if (this.locked || !this.canvas.requestPointerLock) return;
+    void Promise.resolve(this.canvas.requestPointerLock()).catch(() => undefined);
   }
-  private refused = 0;
 
   private release(): void {
     this.down.clear();
@@ -114,6 +165,7 @@ export class Input {
   poll(dt: number): void {
     this.presses.tick();
     this.readPad(dt);
+    this.edge(dt);
     const on = (a: Action): number => (this.bindings[a].some((c) => this.down.has(c)) ? 1 : 0);
     let x = on('right') - on('left') + this.padMove.x;
     let y = on('forward') - on('back') + this.padMove.y;

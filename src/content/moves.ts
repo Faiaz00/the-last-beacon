@@ -141,7 +141,10 @@ export const total = (m: Move): number => m.windup + m.active + m.recovery;
 /** SPEC 6.2 and the numbers it leaves open. */
 export const COMBAT = {
   health: 100, posture: 100, resolve: 5,
-  parry: { window: 9, perfect: 4, posture: 15, perfectPosture: 35, resolve: 1, angle: 1.75, counterFrames: 34, recoil: 24, perfectRecoil: 42,
+  parry: { window: 9, perfect: 4, posture: 15,
+    /** What an attacker's own blow does to him when it is turned at the right moment. */
+    harm: 12, perfectHarm: 26,
+    perfectPosture: 35, resolve: 1, angle: 1.75, counterFrames: 34, recoil: 24, perfectRecoil: 42,
     /** Tapping again this soon only blocks, so hammering the key is no defence. */
     again: 18 },
   block: { angle: 1.25, broken: 50, push: 0.3, cost: 1 },

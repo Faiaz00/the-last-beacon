@@ -15,7 +15,6 @@ await page.evaluate((code) => {
   play.help = false;
   play.light = 1;
   play.input.capture = () => {};
-  play.input.loose = true;
   const later = [];
   let f = 0;
   const run = (n) => { for (let i = 0; i < n; i++) { for (const l of later) if (l.f === f) l.fn(); window.beacon.advance(1 / 60); play.view(1 / 60, 1); f++; } };

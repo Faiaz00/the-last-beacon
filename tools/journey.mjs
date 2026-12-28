@@ -15,11 +15,11 @@ async function open(at, save) {
   await page.goto(`${base}${save ? '' : `?new&at=${at}`}`);
   await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 20000 });
   await page.evaluate(() => { window.beacon.play.help = false; });
-  const state = () => page.evaluate(() => { const { play } = window.beacon; const m = play.world.player.mover; const p = play.fight.player; return { place: play.roam?.place.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), z: +m.z.toFixed(2), prompt: play.hud.prompt?.text ?? null, bag: { ...p.pack.items }, charms: [...p.pack.charms], health: p.health, arms: p.arms, phase: play.bout.phase, speech: play.hud.speech?.text ?? null, map: play.scroll.open, picked: play.scroll.picked, shadow: play.journey?.shadow, foes: play.fight.fighters.slice(1).map((f) => [f.kind.name, Math.round(f.health), f.dead, f.away, f.aware]) }; });
+  const state = () => page.evaluate(() => { const { play } = window.beacon; const m = play.world.player.mover; const p = play.fight.player; return { place: play.roam?.place.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), z: +m.z.toFixed(2), prompt: play.hud.prompt?.text ?? null, bag: { ...p.pack.items }, charms: [...p.pack.charms], health: p.health, arms: p.arms, phase: play.bout.phase, speech: play.hud.speech?.text ?? null, map: play.book.open, picked: play.book.scroll.picked, shadow: play.journey?.shadow, foes: play.fight.fighters.slice(1).map((f) => [f.kind.name, Math.round(f.health), f.dead, f.away, f.aware]) }; });
   const put = (x, z, heading) => page.evaluate(([a, b, h]) => { const { play } = window.beacon; play.world.player.mover.place(a, b, h); play.rig.yaw = h; play.pilot.target = null; }, [x, z, heading]);
   const check = (name, ok, note) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(note)}`); if (!ok) problems.push(name); };
   const shot = (name) => page.screenshot({ path: `captures/island/${name}.png` });
-  await page.mouse.click(960, 540); await page.waitForTimeout(200); await page.mouse.click(960, 540); await page.waitForTimeout(300);
+  await page.mouse.move(960, 540); await page.waitForTimeout(500);
   return { page, state, put, check, shot, wait: (ms) => page.waitForTimeout(ms) };
 }
 const saved = (o) => ({ v: 1, at: 'yard', from: null, visited: ['yard'], cleared: {}, taken: [], bag: null, health: 60, shadow: 20, lit: false, help: false, ...o });

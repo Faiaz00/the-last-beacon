@@ -3,7 +3,9 @@ import type { Actor } from '../actors/actor';
 import type { Blow, Fight } from '../combat/fight';
 import type { Fighter } from '../combat/fighter';
 import type { CameraRig } from '../camera/rig';
+import { wrap } from '../actors/mover';
 import { Rng } from '../core/rng';
+import { GuardWall } from '../world/guardwall';
 import { Bursts } from '../world/bursts';
 import { codes } from '../world/letters';
 import type { World } from '../world/scene';
@@ -28,6 +30,7 @@ const [DASH, RING, STAR, GLOW] = codes('-o*+') as [number, number, number, numbe
 /** Everything a blow throws into the air, and the push it gives the view. Never feeds back into the fight. */
 export class Effects {
   readonly bursts: Bursts;
+  private readonly wall: GuardWall;
   private readonly rng = new Rng(4242);
   private readonly p = new THREE.Vector3();
   private readonly ground: Rgb;
@@ -35,6 +38,7 @@ export class Effects {
 
   constructor(private readonly world: World, private readonly fight: Fight, private readonly rig: CameraRig, big: THREE.Texture) {
     this.bursts = new Bursts(big, world.list);
+    this.wall = new GuardWall(big, world.list);
     const c = new THREE.Color(world.def.terrain.colors.path);
     this.ground = [c.r * 1.5 + 0.05, c.g * 1.5 + 0.05, c.b * 1.5 + 0.05];
     const { events } = fight;
@@ -51,6 +55,25 @@ export class Effects {
         this.throw(at, 34, GOLD, SHARD, 4.6, 0.75, 0.085, { gravity: 7, up: 1.4 });
         this.ring(at, GOLD, 1.5);
         this.rig.kick(0, 0.5, 0, 60);
+      }),
+      events.on('riposte', ({ who, by, perfect }) => {
+        // His own blow runs back up the blade and into him.
+        const [a, b] = [this.chest(by), this.chest(who)];
+        const n = perfect ? 26 : 14;
+        for (let i = 0; i < n; i++) {
+          const p = new THREE.Vector3().lerpVectors(a, b, 0.25 + (0.75 * i) / n);
+          this.put(p, STAR, perfect ? WHITE : GOLD, 0.12 + 0.16 * (i / n), 0.12 + 0.2 * (i / n));
+        }
+        this.throw(b, perfect ? 40 : 22, INK, DRIP, 3.6, 0.7, 0.075, { gravity: 8, up: 1, lit: true });
+        this.throw(b, perfect ? 26 : 12, perfect ? WHITE : GOLD, HOT, 5, 0.35, 0.07, { along: true });
+      }),
+      events.on('shattered', ({ who }) => {
+        for (const p of this.wall.pieces()) {
+          const v = this.rng.range(1.2, 3.4);
+          this.bursts.add({ x: p.x, y: p.y, z: p.z, vx: p.ox * v, vy: this.rng.range(0.6, 3), vz: p.oz * v, life: this.rng.range(0.6, 1.2), code: p.code, color: EMBER, size: 0.12, drag: 0.8, gravity: 8, glow: true, spin: this.rng.range(-4, 4) }, world.time);
+        }
+        this.ring(this.feet(who), EMBER, 1.6);
+        this.rig.kick(0, 1, 0, 80);
       }),
       events.on('dead', ({ who }) => {
         const at = this.chest(who);
@@ -124,6 +147,7 @@ export class Effects {
   private blow(b: Blow): void {
     const { at, way, outcome, to, from, heavy } = b;
     const mine = to.team === 0;
+    if (outcome === 'block' && mine) this.wall.struck(Math.max(-1, Math.min(1, wrap(to.bearing(from) - to.mover.heading) / 1.12)), Math.max(0, Math.min(1, (at.y - to.mover.y - 0.16) / 1.62)), this.world.time);
     const push = (k: number, punch = 0): void => this.rig.kick(way.x * k, way.y * k * 0.7, way.z * k, punch);
     if (outcome === 'hit') {
       const n = b.crit || b.unseen ? 46 : heavy ? 34 : 18;
@@ -155,6 +179,9 @@ export class Effects {
   step(): void {
     const { world, fight, rng, bursts } = this;
     const { time } = world;
+    const me = fight.player;
+    this.wall.wear(me.pack?.gear.shield ?? 0);
+    this.wall.step(1 / 60, me.x, me.mover.y, me.z, me.mover.heading, me.shielded, me.shield.now / me.shield.most);
     for (const f of fight.fighters) {
       if (f.away) continue;
       const m = f.mover;

@@ -18,6 +18,8 @@ export interface Saved {
   shadow: number;
   lit: boolean;
   help: boolean;
+  ping?: PlaceId | null;
+  visits?: number;
 }
 export interface Store {
   getItem(k: string): string | null;
@@ -41,6 +43,10 @@ export class Journey implements Facts {
   shadow = 20;
   lit = false;
   help = true;
+  /** Where he means to go. */
+  ping: PlaceId | null = null;
+  /** How often he has walked in somewhere. */
+  visits = 0;
 
   constructor(private readonly store: Store | null) {
     this.read();
@@ -58,9 +64,11 @@ export class Journey implements Facts {
       for (const p of PLACE_IDS) for (const n of list(s.cleared?.[p])) if (Number.isInteger(n) && PLACES[p].camps[n as number]) this.clear(p, n as number);
       for (const t of list(s.taken)) if (typeof t === 'string') this.taken.add(t);
       if (s.bag && typeof s.bag === 'object') this.bag = s.bag;
-      const number = (v: unknown, or: number, low: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(low, Math.min(100, v)) : or);
-      this.health = number(s.health, 100, 1);
-      this.shadow = number(s.shadow, 20, 0);
+      const number = (v: unknown, or: number, low: number, most: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(low, Math.min(most, v)) : or);
+      this.health = number(s.health, 100, 1, 1000);
+      this.shadow = number(s.shadow, 20, 0, 100);
+      this.visits = number(s.visits, 0, 0, 1e6);
+      if (isPlace(s.ping)) this.ping = s.ping;
       this.lit = s.lit === true;
       this.help = s.help !== false;
     } catch {
@@ -71,7 +79,7 @@ export class Journey implements Facts {
   save(): void {
     const s: Saved = {
       v: 1, at: this.at, from: this.from, visited: [...this.visited], cleared: Object.fromEntries([...this.cleared].map(([p, c]) => [p, [...c]])),
-      taken: [...this.taken], bag: this.bag, health: this.health, shadow: this.shadow, lit: this.lit, help: this.help,
+      taken: [...this.taken], bag: this.bag, health: this.health, shadow: this.shadow, lit: this.lit, help: this.help, ping: this.ping, visits: this.visits,
     };
     try {
       this.store?.setItem(KEY, JSON.stringify(s));
@@ -99,6 +107,26 @@ export class Journey implements Facts {
     if (!this.cleared.has(p)) this.cleared.set(p, new Set());
     this.cleared.get(p)!.add(camp);
   }
+  /**
+   * Somebody always comes back: one ordinary camp of a quiet place is held again when he returns.
+   * It keeps coins coming in, so nobody can run out of ways to grow stronger.
+   */
+  patrol(p: PlaceId): number | null {
+    if (this.lit || PLACES[p].fire || !this.beaten(p)) return null;
+    const plain = PLACES[p].camps.map((c, i) => (c.boss ? -1 : i)).filter((i) => i >= 0);
+    return plain.length ? plain[this.visits % plain.length]! : null;
+  }
+
+  /** The paths to a place, first one first. */
+  way(from: PlaceId, to: PlaceId): PlaceId[] {
+    const back = new Map<PlaceId, PlaceId>();
+    const line: PlaceId[] = [from];
+    for (const p of line) for (const e of PLACES[p].exits) if (e.to !== from && !back.has(e.to)) back.set(e.to, p), line.push(e.to);
+    const out: PlaceId[] = [];
+    for (let p: PlaceId | undefined = to; p && p !== from; p = back.get(p)) out.unshift(p);
+    return out;
+  }
+
   /** Nobody is left there. */
   beaten(p: PlaceId): boolean {
     return (this.cleared.get(p)?.size ?? 0) >= PLACES[p].camps.length;

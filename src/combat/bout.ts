@@ -291,7 +291,10 @@ export class Bout {
     for (const b of this.brains) b.calm = true;
     this.face(rival);
     // The first cut belongs to the long sword.
-    if (player.arms !== 'sword') player.figure.arm('sword');
+    if (player.arms !== 'sword') {
+      player.figure.arm('sword');
+      player.fit();
+    }
     player.mover.drawn = false;
     player.mover.hand = 'none';
     player.suffer('await', 100000, 0, 0, 0);
