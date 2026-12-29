@@ -63,6 +63,6 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - Objectives are listed step by step on the top left, and point at the next place.
 - The title page has an exit. A browser does not let a page close itself, so it goes dark and says the tab can be closed.
 - Toma wears a half mask of our own drawing. His eyes stay free, so his face still speaks.
-- Every place has undergrowth, animals and things left lying about, and most have falling water.
+- Every place has undergrowth, animals and things left lying about, and five of the eleven have a waterfall (yard, river, bamboo, temple, white falls).
 - Big objectives are work with the hands (cages, ships, a bell), and the enemies come because of it, in waves.
 - Lamp shadows leave out the face that looks up and people the light cannot reach. A lamp far from Toma refreshes six times less often. This pays for the fuller places.
