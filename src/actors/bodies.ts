@@ -4,7 +4,7 @@ import { Mat } from '../materials/table';
 import type { Manner } from './animator';
 import { MeshBuilder, type Paint, type Ring, type Skin } from './builder';
 import type { RibbonDef } from './ribbons';
-import { band, bottle, cords, elbows, knees, knot, pouch, shins, studs, thighs, throat, ties, bedroll, buckle, necklace } from './pieces';
+import { band, bottle, cords, elbows, knees, knot, pouch, shins, studs, thighs, throat, ties, buckle, necklace } from './pieces';
 import { BRACE, beltFrame, Bone, Extra, REST } from './skeleton';
 
 export const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -428,6 +428,37 @@ export function fist(b: MeshBuilder, s: number, paint: Paint): void {
   b.tube([{ c: thumb, rx: 0.012, rz: 0.012 }, { c: thumb.clone().addScaledVector(inward, 0.03).addScaledVector(down, 0.014).add(V(0, 0, 0.008)), rx: 0.0105, rz: 0.0105 }, { c: thumb.clone().addScaledVector(inward, 0.046).addScaledVector(down, 0.032), rx: 0.008, rz: 0.008 }], paint, { sides: 5, capEnd: true });
 }
 
+/** Hair that shows under a cap: from ear to ear round the back, in strands, down to `to`. */
+export function backHair(b: MeshBuilder, color: number, to = 1.56): void {
+  b.bind(Bone.head);
+  const comb = (u: number, a: number): number => Math.sin(u * TAU * 34 + 5 * a);
+  const rows = 5;
+  b.tube(Array.from({ length: rows + 1 }, (_, i) => {
+    const a = i / rows;
+    return { c: V(0, 1.735 + (to - 1.735) * a, -0.008 - 0.012 * a), rx: 0.091 - 0.012 * a, rz: 0.108 - 0.012 * a, dir: V(0, -1, 0) };
+  }), { color, mat: Mat.hair, gloss: 0.2 }, { sides: 30, arc: [-0.03, 0.53], shape: (u, a) => 1 + 0.03 * comb(u, a) + 0.05 * a * Math.sin(u * TAU * 8), tint: (u, a) => (1 + 0.4 * comb(u, a)) * (1 - 0.3 * a) });
+}
+
+/** A cloak hung over the shoulders behind, open in front. `ragged` tears its lower edge. */
+export function cloak(b: MeshBuilder, paint: Paint, edge: Paint, to: number, o: { wide?: number; ragged?: number; arc?: [number, number] } = {}): void {
+  const w = o.wide ?? 1;
+  const [t0, t1] = o.arc ?? [-0.02, 0.52];
+  const n = 8;
+  const hang = (u: number, a: number): number => Math.min(1, a * 1.6) * (0.8 * Math.sin(u * TAU * 11 + 0.6 * Math.sin(u * TAU * 3)) + 0.3 * Math.sin(u * TAU * 23));
+  const row = (a: number, more = 0): Ring => {
+    const y = 1.495 + (to - 1.495) * a;
+    const over = Math.min(1, a * 5);
+    return { c: V(0, y, -0.012 - 0.05 * a), rx: (0.085 + 0.165 * over + 0.055 * a) * w + more, rz: (0.085 + 0.1 * over + 0.085 * a) * w + more, dir: V(0, -1, 0), skin: { bones: [Bone.chest, Bone.hips], weights: [1 - 0.55 * a, 0.55 * a] } };
+  };
+  const tear = (u: number, a: number): number => (o.ragged ? 1 - o.ragged * a ** 5 * (0.5 + 0.5 * Math.sin(u * TAU * 31 + 3 * Math.sin(u * 40))) : 1);
+  const shape = (u: number, a: number): number => (1 + 0.055 * hang(u, a)) * tear(u, a);
+  b.tube(Array.from({ length: n + 1 }, (_, i) => row((i / n) ** 1.3)), paint, { sides: 40, arc: [t0, t1], shape: (u, a) => shape(u, a ** 1.3), tint: (u, a) => fallen(hang(u, a ** 1.3), 0.85), sway: (a) => a * a * 1.3 });
+  b.tube([row(0.93, 0.003), row(1, 0.006)], edge, { sides: 40, arc: [t0, t1], shape: (u) => shape(u, 1), tint: (u) => fallen(hang(u, 1), 0.85), sway: () => 1.3 });
+  // The collar it hangs from.
+  b.bind(Bone.chest);
+  b.tube([row(0, 0.004), row(0.035, 0.008)], edge, { sides: 24, arc: [t0, t1] });
+}
+
 export function limb(b: MeshBuilder, points: THREE.Vector3[], bones: [number, number], rows: [t: number, rx: number, rz?: number][], paint: Paint, o: { sides?: number; shape?: (turn: number, t: number) => number; loose?: (t: number) => number; tint?: (turn: number, t: number) => number; start?: boolean } = {}): void {
   // t runs 0 to 1 on the first bone and 1 to 2 on the second.
   const p = (t: number): THREE.Vector3 => (t <= 1 ? points[0]!.clone().lerp(points[1]!, t) : points[1]!.clone().lerp(points[2]!, t - 1));
@@ -788,12 +819,13 @@ export function buildSwordsman(): Body {
   necklace(b, 7, { color: 0xe0d6bc, mat: Mat.steel, gloss: 0.3 }, 0.013, 1.36, true);
   buckle(b, 1.018, 0.166, 0.036, brass, { color: 0x3a2418, mat: Mat.wood });
   pouch(b, 0.6, 0.052, leather, { ...leather, color: 0x6e5236 }, brass, 0.93);
-  bedroll(b, { color: 0x8a5a3a, mat: Mat.cloth, variant: 1 }, leather, 1.27, 0.055, 0.17);
   knees(b, { color: 0x8a8f96, mat: Mat.steel, gloss: 0.6 }, leather, 1.12);
   shins(b, lamellar, { cord: red, n: 3 }, leather, 1.06);
   ties(b, 'arm', [[1.7, 0.047], [1.86, 0.045]], red);
   b.bind(Bone.chest);
   b.tube([{ c: V(0, 1.44, -0.01), rx: 0.115, rz: 0.1, dir: V(0, 1, 0) }, { c: V(0, 1.485, -0.012), rx: 0.105, rz: 0.095, dir: V(0, 1, 0) }], trim, { sides: 16, shape: (t) => 1 + 0.05 * Math.sin(t * TAU * 13) });
+  // A wolf's pelt over the shoulders, longer behind.
+  cloak(b, fur, trim, 1.12, { ragged: 0.12, arc: [-0.06, 0.56] });
   b.bind(Bone.hips);
   b.tube(
     [
@@ -827,6 +859,13 @@ export function buildSwordsman(): Body {
   }
 
   face(b, skin, { head: [0.97, 1.05, 1], eye: 0.94, slant: 0.14, brows: 1.15, beard: 0x1a1310, age: 0.4, stern: 0.8, nose: 1.1, iris: 0x2c1a10, scars: [[[-0.03, 1.712], [-0.036, 1.69], [-0.04, 1.652], [-0.038, 1.63]]] });
+  b.bind(Bone.head);
+  backHair(b, 0x1a1310, 1.53);
+  // Two braids in front of the shoulders, tied with red.
+  for (const s of [1, -1]) {
+    b.tube(Array.from({ length: 11 }, (_, i) => ({ c: V((0.088 + 0.012 * Math.sin(i * 0.3)) * s, 1.63 - i * 0.022, 0.03 + 0.06 * Math.min(1, i / 5)), rx: 0.0125 + 0.0045 * (i % 2), rz: 0.0125 + 0.0045 * (i % 2), skin: mix(Bone.head, Bone.chest, i / 14) })), { color: 0x1f1712, mat: Mat.hair }, { sides: 7, capEnd: true });
+    b.tube([{ c: V(0.09 * s, 1.425, 0.09), rx: 0.017, rz: 0.017, skin: mix(Bone.head, Bone.chest, 0.7) }, { c: V(0.09 * s, 1.4, 0.09), rx: 0.013, rz: 0.013, skin: mix(Bone.head, Bone.chest, 0.7) }], red, { sides: 7, capEnd: true });
+  }
   b.bind(Bone.head);
   // Round cap with a thick fur edge and a small point.
   b.tube([{ c: V(0, 1.7, -0.004), rx: 0.1, rz: 0.115, dir: V(0, 1, 0) }, { c: V(0, 1.75, -0.004), rx: 0.098, rz: 0.112, dir: V(0, 1, 0) }, { c: V(0, 1.81, -0.004), rx: 0.075, rz: 0.085, dir: V(0, 1, 0) }, { c: V(0, 1.85, -0.004), rx: 0.03, rz: 0.034, dir: V(0, 1, 0) }, { c: V(0, 1.885, -0.004), rx: 0.008, rz: 0.008, dir: V(0, 1, 0) }], { color: 0x7a2d1f, mat: Mat.cloth }, { sides: 18, capEnd: true });

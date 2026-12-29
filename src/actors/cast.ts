@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAU } from '../core/math';
 import { Mat } from '../materials/table';
-import { bowAndArrow, at, blade, buildSwordsman, buildToma, face, foot, limb, mix, plate, sheath, torso, V, type Body, type Lace } from './bodies';
+import { backHair, cloak, bowAndArrow, at, blade, buildSwordsman, buildToma, face, foot, limb, mix, plate, sheath, torso, V, type Body, type Lace } from './bodies';
 import { MeshBuilder, type Paint, type Ring } from './builder';
 import { band, bedroll, bottle, buckle, chain, coil, cords, elbows, knees, knot, lacedWith, mirror, necklace, plaques, pouch, shins, studs, thighs, throat, ties } from './pieces';
 import type { RibbonDef } from './ribbons';
@@ -345,6 +345,7 @@ function buildSpearman(): Body {
   bottle(b, 0.4, { color: 0x8a6a3a, mat: Mat.wood, gloss: 0.4 }, cloth(0x9c3f26));
   pouch(b, 0.62, 0.046, leather(0x6b4a30), leather(0x4a3220), iron(0x9aa2ab), 0.94);
   bedroll(b, cloth(0x6d6a50, 1), leather(0x3f2b1d), 1.16, 0.055, 0.17);
+  backHair(b, 0x201712, 1.5);
   face(b, skin, { head: [1.04, 0.97, 1], eye: 0.92, slant: 0.02, brows: 1.4, broad: 1.1, beard: 0x201712, age: 0.6, nose: 1.1, stern: 0.7 });
   b.bind(Bone.head);
   // Tall felt hat with an upturned brim.
@@ -367,6 +368,8 @@ function buildArcher(elite = false): Body {
   skirt(b, coat, 0.66, 0.07, { split: 0.03 });
   sleeves(b, coat, { to: 1.5, wide: 0.94 });
   bracers(b, leather(0x4b321f));
+  // The colour of the grass he lies in. The marksman wears the banner's red.
+  cloak(b, cloth(elite ? 0x8a2230 : 0x4c5e2c, elite ? 1 : 0), elite ? cloth(0xd0a040) : cloth(0x39451f), elite ? 0.62 : 0.84, { ragged: elite ? 0 : 0.2 });
   hands(b, skin);
   legs(b, cloth(0x8a7a5c), leather(0x5a3d26), { boot: true, wide: 0.92 });
   belt(b, leather(0x3a2616));
@@ -401,6 +404,7 @@ function buildArcher(elite = false): Body {
   bottle(b, 0.34, { color: 0x9a7a40, mat: Mat.wood, gloss: 0.4 }, green);
   knees(b, hide, green, 1.08);
   ties(b, 'leg', [[1.3, 0.088], [1.5, 0.082], [1.7, 0.073]], green, 0.05);
+  if (!elite) backHair(b, 0x2a1d15, 1.57);
   face(b, skin, { head: [0.95, 1.06, 1], eye: 1.0, slant: 0.05, nose: 1.15, moustache: 0x2a1d15, stubble: 0x6e4c38, age: 0.45, broad: 1.05, stern: 0.4 });
   b.bind(Bone.head);
   b.tube([ring(1.695, 0.1, 0.115, -0.004), ring(1.75, 0.1, 0.113, -0.004), ring(1.81, 0.07, 0.08, -0.004), ring(1.835, 0.012, 0.012, -0.004)], elite ? hide : cloth(0x3d4a2a), { sides: 18, capEnd: true });
@@ -584,7 +588,8 @@ function buildVeteran(): Body {
   }
   belt(b, cloth(0xc08a2c), 1.01, 0.06, 1.02);
   legs(b, cloth(0x3d3440), leather(0x3a2a22), { boot: true, wide: 1.04 });
-  face(b, skinOf(0xa87a56));
+  cloak(b, cloth(0x5a2f58), cloth(0xc08a2c), 0.56);
+  face(b, skinOf(0xa87a56), { masked: true, age: 0.7 });
   pointedHelmet(b, worn, iron(0x4b4b55, 0.6), 0.06);
   neckGuard(b, plates, 0.18, 0.04);
   // Steel mask with narrow eyes and a bared mouth.
