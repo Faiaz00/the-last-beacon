@@ -90,7 +90,14 @@ void pattern(int mat, vec2 uv, vec3 wp, vec3 n, float variant, inout vec3 c, ino
     vec2 f = abs(fract(q) - 0.5);
     float d = f.x + f.y;
     float crest = step(d, 0.27) - step(d, 0.13);
-    if (variant > 0.5) c = mix(c, c * 2.6 + 0.02, crest * fadeFor(uv, 0.05) * 0.75);
+    if (variant > 0.5 && variant < 1.5) c = mix(c, c * 2.6 + 0.02, crest * fadeFor(uv, 0.05) * 0.75);
+    else if (variant > 1.5) {
+      /* Woven: 2 stripes along the thread, 3 checks. */
+      float up = smoothstep(0.55, 0.62, fract(uv.x / 0.052));
+      float over = smoothstep(0.55, 0.62, fract(uv.y / 0.052));
+      float woven = variant < 2.5 ? up : 0.5 * (up + over);
+      c = mix(c, mix(c * 0.62, c * 2.0 + 0.012, woven), fadeFor(uv, 0.04));
+    }
   } else if (mat == ${Mat.steel}) {
     if (variant > 0.5) {
       float line = 0.30 + 0.16 * sin(uv.y * 74.0) + 0.14 * sin(uv.y * 31.0 + 1.0);

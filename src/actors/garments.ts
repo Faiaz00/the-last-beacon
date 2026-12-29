@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAU } from '../core/math';
 import { Mat } from '../materials/table';
-import { at, fist, foot, limb, plate, V, type Body, type Lace } from './bodies';
+import { at, fallen, fist, foot, limb, plate, V, type Body, type Lace } from './bodies';
 import type { MeshBuilder, Paint, Ring, Skin } from './builder';
 import type { PoseName } from './poses';
 import type { RibbonDef } from './ribbons';
@@ -27,11 +27,17 @@ export function sleeves(b: MeshBuilder, paint: Paint, o: { to?: number; wide?: n
   for (const s of [1, -1]) {
     const pts = [at(REST.shoulder, s), at(REST.elbow, s), at(REST.wrist, s)];
     const bones: [number, number] = s > 0 ? [Bone.armL, Bone.foreL] : [Bone.armR, Bone.foreR];
-    const rows: [number, number][] = [[-0.2, 0.055 * w], [0, 0.084 * w], [0.4, 0.08 * w]];
+    const rows: [number, number][] = [[-0.21, 0.032 * w], [-0.15, 0.056 * w], [-0.05, 0.072 * w], [0.12, 0.08 * w], [0.4, 0.079 * w]];
     if (to > 0.9) rows.push([0.9, 0.068 * w]);
     rows.push([to, (to > 0.9 ? 0.052 : 0.084) * w]);
-    limb(b, pts, bones, rows, paint, { sides: 14, loose: (t) => t * (o.loose ?? 0.2) });
-    if (o.cuff) limb(b, pts, bones, [[to - 0.12, 0.058 * w], [to + 0.05, 0.058 * w]], o.cuff, { sides: 12 });
+    limb(b, pts, bones, rows, paint, { sides: 16, start: true, loose: (t) => t * (o.loose ?? 0.2) });
+    // The seam runs from the neck over the shoulder into the sleeve.
+    const over = (k: number): Skin => ({ bones: [Bone.chest, bones[0]], weights: [1 - k, k] });
+    b.tube([{ c: V(0.055 * s, 1.488, -0.012), rx: 0.03, rz: 0.052, skin: over(0) }, { c: V(0.125 * s, 1.462, -0.006), rx: 0.034, rz: 0.066 * w, skin: over(0.12) }, { c: V(0.19 * s, 1.428, 0), rx: 0.038 * w, rz: 0.07 * w, skin: over(0.45) }, { c: V(0.235 * s, 1.385, 0), rx: 0.03 * w, rz: 0.06 * w, skin: over(0.8) }], paint, { sides: 12, side: V(0, 1, 0), capEnd: true });
+    // A turned edge, and the dark inside.
+    const edge = o.cuff ?? { ...paint, variant: 0 };
+    const end = rows.at(-1)![1];
+    limb(b, pts, bones, [[to - (o.cuff ? 0.12 : 0.05), end + 0.004 * w], [to + 0.012, end + 0.007 * w]], edge, { sides: 16, tint: () => (o.cuff ? 1 : 0.62) });
   }
 }
 
@@ -82,17 +88,19 @@ export function skirt(b: MeshBuilder, paint: Paint, to: number, flare: number, o
   };
   const rows = (side: number): Ring[] => Array.from({ length: n + 1 }, (_, i) => {
     const t = i / n;
-    return ring(from + (to - from) * t, (0.178 + flare * t) * w, (0.146 + flare * 0.95 * t) * w, 0, { skin: skinAt(from + (to - from) * t, side) });
+    return ring(from + (to - from) * t, (0.178 + flare * 1.4 * t + 0.02 * Math.min(1, t * 4)) * w, (0.146 + flare * 0.95 * t) * w, 0, { skin: skinAt(from + (to - from) * t, side) });
   });
-  const fold = (t: number, a: number): number => 1 + 0.05 * a * Math.sin(t * TAU * 9);
+  const hang = (t: number, a: number): number => Math.sin(t * TAU * 9 + 0.9 * Math.sin(t * TAU * 2)) * 0.75 + 0.4 * a * Math.sin(t * TAU * 17 + 2);
+  const fold = (t: number, a: number): number => 1 + (0.012 + 0.068 * a) * hang(t, a);
+  const dim = (t: number, a: number): number => fallen(hang(t, a), 0.3 + 0.55 * a);
   // Angles are measured from the left side (+x) toward the front (+z), so the opening sits at a quarter turn.
   const halves: [number, [number, number]][] = gap ? [[1, [-0.25, 0.25 - gap]], [-1, [0.25 + gap, 0.75]]] : [[0, [0, 1]]];
   for (const [side, arc] of halves) {
-    b.tube(rows(side), paint, { sides: gap ? 16 : 30, arc, shape: fold, sway: (t) => t * t * 1.1 });
+    b.tube(rows(side), paint, { sides: gap ? 26 : 54, arc, shape: fold, tint: dim, sway: (t) => t * t * 1.1 });
     if (o.trim) {
       const last = rows(side).slice(-1)[0]!;
       const edge = [{ ...last, c: last.c.clone().add(V(0, 0.05, 0)), rx: last.rx + 0.004, rz: last.rz + 0.004 }, { ...last, rx: last.rx + 0.008, rz: last.rz + 0.008 }];
-      b.tube(edge, o.trim, { sides: gap ? 16 : 30, arc, shape: (t) => fold(t, 1), sway: () => 1.1 });
+      b.tube(edge, o.trim, { sides: gap ? 26 : 54, arc, shape: (t) => fold(t, 1), tint: (t) => dim(t, 1), sway: () => 1.1 });
     }
   }
 }
@@ -104,6 +112,22 @@ export function belt(b: MeshBuilder, paint: Paint, y = 1.0, tall = 0.07, w = 1):
 
 export function shoulders(b: MeshBuilder, paint: Paint, w: number, h: number, flare: number, sides = [1, -1], lace?: Lace): void {
   for (const s of sides) plate(b, V(0.235 * s, 1.495, 0), V(s, 0.1, 0), w, h, flare, paint, { bones: [s > 0 ? Bone.armL : Bone.armR, Bone.chest], weights: [0.62, 0.38] }, 0.2, lace);
+}
+
+/** An apron from the belt to `to`, with a hem, that hangs in folds and is dragged along by the legs. */
+export function apron(b: MeshBuilder, paint: Paint, hem: Paint, to: number, wide: number, z = 0.166): void {
+  const tall = 1 - to;
+  const hang = (u: number, v: number): number => (1 - v) ** 0.7 * (0.75 * Math.sin(u * TAU * 3.5 + 0.8) + 0.35 * Math.sin(u * TAU * 7 + 2.4 * v));
+  const at = (u: number, v: number, lift: number): THREE.Vector3 => V((u - 0.5) * wide * (1 + 0.24 * (1 - v)), to + v * tall, z + 0.05 * (1 - v) + 0.013 * hang(u, v) + lift - 1.5 * ((u - 0.5) * wide) ** 2);
+  // Between the legs it follows both, so the cloth stretches evenly.
+  const skin = (u: number, v: number): Skin => {
+    const k = 0.65 - 0.65 * v;
+    return { bones: [Bone.hips, Bone.thighL, Bone.thighR], weights: [1 - k, k * u, k * (1 - u)] };
+  };
+  const sway = (_: number, v: number): number => (1 - v) ** 2;
+  b.sheet(28, 9, wide * 1.1, tall, (u, v) => at(u, v, 0), paint, skin, sway, (u, v) => fallen(hang(u, v), 0.8));
+  const low = 0.055 / tall;
+  b.sheet(28, 1, wide * 1.2, 0.05, (u, v) => at(u, v * low, 0.005), hem, (u, v) => skin(u, v * low), (u, v) => sway(u, v * low), (u, v) => fallen(hang(u, v * low), 0.8));
 }
 
 /** Hair combed back from the forehead in strands, with an optional fringe line lower on it. */

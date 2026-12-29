@@ -66,7 +66,7 @@ describe('body', () => {
     for (const body of [buildToma(), buildSwordsman()]) {
       const triangles = body.geometry.index!.count / 3;
       expect(triangles).toBeGreaterThan(5000);
-      expect(triangles).toBeLessThan(17000);
+      expect(triangles).toBeLessThan(19000);
       for (const v of body.geometry.attributes.position!.array) expect(Number.isFinite(v)).toBe(true);
     }
   });

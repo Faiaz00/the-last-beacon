@@ -3,7 +3,7 @@ import { TAU } from '../core/math';
 import { Mat } from '../materials/table';
 import { at, face, foot, limb, mix, torso, V, type Body } from './bodies';
 import { MeshBuilder, type Paint, type Ring } from './builder';
-import { arms, bareLeg, bareTorso, belt, cloth, fur, hairCap, hands, iron, leather, legs, quiet, ring, shoulders, skinOf, skirt, sleeves, strap, tail, UP, wood } from './garments';
+import { apron, arms, bareLeg, bareTorso, belt, cloth, fur, hairCap, hands, iron, leather, legs, quiet, ring, shoulders, skinOf, skirt, sleeves, strap, tail, UP, wood } from './garments';
 import { bottle, chain, coil, knot, necklace, pouch } from './pieces';
 import { Bone, REST } from './skeleton';
 
@@ -56,12 +56,12 @@ function creel(b: MeshBuilder, r: number, y0: number, y1: number, fill: (b: Mesh
 function buildTatsu(): Body {
   const b = new MeshBuilder();
   const skin = skinOf(0xb98a64);
-  const brown = cloth(0x6a5238);
+  const brown = cloth(0x6a5238, 2);
   robe(b, brown, cloth(0xc8bca0));
   sleeves(b, brown, { to: 1.35, wide: 1.1, loose: 0.5 });
   arms(b, skin, 0.82, undefined, 0.28);
   hands(b, skin, 0.92);
-  skirt(b, brown, 0.55, 0.05);
+  skirt(b, brown, 0.55, 0.05, { trim: cloth(0x3c2c1c) });
   legs(b, cloth(0x4a4a44), cloth(0x8a7f68), { wide: 0.86, wrap: cloth(0xa89c80) });
   belt(b, cloth(0x2f3a5a), 1.0, 0.06);
   // The cape: three layers of rice straw, every stalk its own way.
@@ -95,12 +95,12 @@ function buildHana(): Body {
   const skin = skinOf(0xc48e62);
   const blue = cloth(0x4a6288, 1);
   robe(b, blue, cloth(0xd8d0bc), 0.96, 1.04);
-  sleeves(b, blue, { to: 1.0, wide: 1.1, loose: 0.6 });
+  sleeves(b, blue, { to: 1.0, wide: 1.1, loose: 0.6, cuff: cloth(0xb03a28) });
   arms(b, skin, 0.92, undefined, 0.28);
   hands(b, skin);
-  skirt(b, blue, 0.42, 0.05);
+  skirt(b, blue, 0.42, 0.05, { trim: cloth(0xd8c49a) });
   bareLegs(b, skin, 0.95);
-  b.sheet(8, 8, 0.4, 0.5, (u, v) => V((u - 0.5) * (0.36 + 0.08 * (1 - v)), 0.5 + v * 0.5, 0.166 + 0.05 * (1 - v) - 1.5 * ((u - 0.5) * 0.36) ** 2), cloth(0xb03a28), (u, v) => ({ bones: [Bone.hips, u > 0.5 ? Bone.thighL : Bone.thighR], weights: [0.35 + 0.65 * v, 0.65 * (1 - v)] }), (_, v) => (1 - v) * 0.5);
+  apron(b, cloth(0xb03a28, 2), cloth(0xd8c49a), 0.5, 0.36);
   belt(b, cloth(0x8a2c20), 1.01, 0.05);
   creel(b, 0.2, 0.96, 1.42, (m, y, z) => {
     for (let i = 0; i < 9; i++) {
@@ -129,12 +129,12 @@ function buildHana(): Body {
 function buildRokuro(): Body {
   const b = new MeshBuilder();
   const skin = skinOf(0xa87048);
-  const green = cloth(0x56643c);
+  const green = cloth(0x56643c, 3);
   robe(b, green, cloth(0x9a8a64), 1.16, 1.18);
   arms(b, skin, 1.35, undefined, 0.28);
   sleeves(b, green, { to: 0.5, wide: 1.3, loose: 0.5 });
   hands(b, skin, 1.13);
-  skirt(b, green, 0.72, 0.05, { wide: 1.15 });
+  skirt(b, green, 0.72, 0.05, { wide: 1.15, trim: cloth(0x2e3622) });
   legs(b, cloth(0x3f3a30), leather(0x5a4028), { wide: 1.12, wrap: straw(0x8a7444) });
   belt(b, leather(0x3a281a), 1.0, 0.085, 1.16);
   // Waistcoat of bear fur, open in front.
@@ -226,10 +226,10 @@ function buildChiyo(): Body {
   const skin = skinOf(0xc49a74);
   const plum = cloth(0x6a4468, 1);
   robe(b, plum, cloth(0xe0d8c4), 0.98);
-  sleeves(b, plum, { to: 1.5, wide: 1.25, loose: 0.8 });
+  sleeves(b, plum, { to: 1.5, wide: 1.25, loose: 0.8, cuff: cloth(0xc89a3c) });
   arms(b, skin, 0.84, undefined, 0.28);
   hands(b, skin, 0.93);
-  skirt(b, plum, 0.16, 0.075);
+  skirt(b, plum, 0.16, 0.075, { trim: cloth(0xc89a3c) });
   legs(b, plum, cloth(0xd8d0bc), { wide: 0.8 });
   belt(b, cloth(0xc8a040), 1.04, 0.13, 0.95);
   knot(b, V(0, 1.05, -0.17), { bones: [Bone.hips] }, cloth(0xc8a040), 0.07);
@@ -265,7 +265,7 @@ function buildEnshin(): Body {
   sleeves(b, under, { to: 1.45, wide: 1.35, loose: 0.9 });
   arms(b, skin, 0.94, undefined, 0.28);
   hands(b, skin);
-  skirt(b, under, 0.14, 0.11, { wide: 1.08 });
+  skirt(b, under, 0.14, 0.11, { wide: 1.08, trim: cloth(0x8a5a1c) });
   legs(b, under, cloth(0xd8d0bc), { wide: 0.85 });
   // Patched cloth from the left shoulder to the right hip.
   b.tube([ring(0.42, 0.262, 0.236), ring(0.7, 0.236, 0.21), ring(1.0, 0.202, 0.176)].map((r) => ({ ...r, skin: { bones: [Bone.hips] } })), saffron, { sides: 28, shape: (t, a) => 1 + 0.05 * (1 - a) * Math.sin(t * TAU * 8), sway: (t) => (1 - t) * 0.7 });
@@ -304,12 +304,12 @@ function buildEnshin(): Body {
 function buildKaku(): Body {
   const b = new MeshBuilder();
   const skin = skinOf(0xd0a078);
-  const grey = cloth(0x7c848c);
+  const grey = cloth(0x7c848c, 2);
   robe(b, grey, cloth(0xe8e2d4), 0.88, 0.9);
   sleeves(b, grey, { to: 1.4, wide: 1.15, loose: 0.8 });
   arms(b, skin, 0.76, undefined, 0.28);
   hands(b, skin, 0.89);
-  skirt(b, grey, 0.4, 0.05, { wide: 0.9 });
+  skirt(b, grey, 0.4, 0.05, { wide: 0.9, trim: cloth(0xa83a30) });
   legs(b, cloth(0x4a4e56), straw(0xb09654), { wide: 0.76, wrap: cloth(0xd8d4c8) });
   belt(b, cloth(0x2a2e36), 1.0, 0.04, 0.9);
   // The hat hangs flat on his back.
@@ -337,12 +337,12 @@ function buildKaku(): Body {
 function buildSada(): Body {
   const b = new MeshBuilder();
   const skin = skinOf(0xbc8e68);
-  const dark = cloth(0x4a4a58);
+  const dark = cloth(0x4a4a58, 3);
   robe(b, dark, cloth(0xa89c88), 1, 1.12);
   sleeves(b, dark, { to: 1.5, wide: 1.1, loose: 0.6 });
   arms(b, skin, 0.78, undefined, 0.28);
   hands(b, skin, 0.9);
-  skirt(b, dark, 0.14, 0.08, { wide: 1.04 });
+  skirt(b, dark, 0.14, 0.08, { wide: 1.04, trim: cloth(0x7a8a6a) });
   legs(b, dark, cloth(0x9a9080), { wide: 0.85 });
   shawl(b, cloth(0x7a8a6a, 1), cloth(0xc8bc98), 0.36);
   b.bind(Bone.chest);
@@ -361,10 +361,10 @@ function buildMio(): Body {
   const skin = skinOf(0xd8a67c);
   const red = cloth(0xb83a34, 1);
   robe(b, red, cloth(0xf0e8d8), 0.9, 0.95);
-  sleeves(b, red, { to: 1.2, wide: 1.35, loose: 0.9 });
+  sleeves(b, red, { to: 1.2, wide: 1.35, loose: 0.9, cuff: cloth(0xd8a23a) });
   arms(b, skin, 0.78, undefined, 0.28);
   hands(b, skin, 0.9);
-  skirt(b, red, 0.5, 0.075, { wide: 0.92 });
+  skirt(b, red, 0.5, 0.095, { wide: 0.92, trim: cloth(0xd8a23a) });
   bareLegs(b, skin, 0.86);
   belt(b, cloth(0xe0a83c), 1.03, 0.12, 0.92);
   knot(b, V(0, 1.06, -0.16), { bones: [Bone.hips] }, cloth(0xe0a83c), 0.1);
@@ -402,7 +402,7 @@ function buildJiro(): Body {
   arms(b, skin, 1.08);
   sleeves(b, white, { to: 0.3, wide: 1.12 });
   hands(b, skin);
-  skirt(b, white, 0.78, 0.04);
+  skirt(b, white, 0.78, 0.04, { trim: cloth(0x2f4488) });
   bareLegs(b, skin, 1.05);
   belt(b, cloth(0x2f4488), 1.0, 0.07);
   coil(b, 0.28, straw(0xb8985c));
@@ -442,7 +442,7 @@ function buildGoro(): Body {
   for (let i = 0; i < 4; i++) b.tube([{ c: V(-0.12 + i * 0.02, 1.4 - i * 0.07, -0.165 - (i === 1 ? 0.006 : 0)), rx: 0.004, rz: 0.004 }, { c: V(0.02 + i * 0.02, 1.34 - i * 0.07, -0.178), rx: 0.008, rz: 0.006 }, { c: V(0.13, 1.3 - i * 0.06, -0.155), rx: 0.003, rz: 0.003 }], { color: 0xc48460, mat: Mat.skin }, { sides: 5 });
   arms(b, skin, 1.36);
   hands(b, skin, 1.13);
-  skirt(b, cloth(0x7a6a50), 0.56, 0.1, { wide: 1.2 });
+  skirt(b, cloth(0x7a6a50, 3), 0.56, 0.055, { wide: 1.17, trim: cloth(0x4a3d2c) });
   bareLegs(b, skin, 1.22);
   belt(b, straw(0xb09654), 1.0, 0.055, 1.12);
   // Rag across one shoulder.
@@ -498,7 +498,7 @@ function buildDenzo(): Body {
   robe(b, grey, cloth(0x4a4238), 1.2, 1.2);
   arms(b, skin, 1.4);
   hands(b, skin, 1.14);
-  skirt(b, grey, 0.66, 0.09, { wide: 1.24 });
+  skirt(b, grey, 0.66, 0.05, { wide: 1.2, trim: cloth(0x3a342c) });
   bareLegs(b, skin, 1.25);
   belt(b, straw(0xb09654), 1.0, 0.06, 1.2);
   shawl(b, straw(0xa89050), straw(0x86703c), 0.42, 1.28);
@@ -518,12 +518,12 @@ function buildDenzo(): Body {
 function buildMatsu(): Body {
   const b = new MeshBuilder();
   const skin = skinOf(0xc08c62);
-  const sand = cloth(0xa08a5c);
+  const sand = cloth(0xa08a5c, 2);
   robe(b, sand, cloth(0x6e2f28), 0.92, 0.94);
   arms(b, skin, 0.94, undefined, 0.28);
   sleeves(b, sand, { to: 0.45, wide: 1.05 });
   hands(b, skin);
-  skirt(b, sand, 0.72, 0.03, { wide: 0.94 });
+  skirt(b, sand, 0.72, 0.03, { wide: 0.94, trim: cloth(0x6e2f28) });
   bareLegs(b, skin, 0.92);
   belt(b, cloth(0x6e2f28), 1.0, 0.06, 0.94);
   pouch(b, 0.7, 0.05, leather(0x6a4a2c), leather(0x523820), iron(0x9a8a60, 0.5));

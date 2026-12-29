@@ -96,7 +96,7 @@ export function bareLeg(b: MeshBuilder, s: number, paint: Paint, thick = 1, hard
 /** A bare chest and belly. Rows give the build, the rest is carved into it. */
 export function bareTorso(b: MeshBuilder, rows: readonly (readonly [y: number, rx: number, rz: number])[], paint: Paint, hard = 1): void {
   const [low, high] = [rows[0]![0], rows.at(-1)![0]];
-  const ys = steps(low, high, 44);
+  const ys = steps(low, high, 38);
   const g = (v: number, c: number, w: number): number => hill(v - c, w);
   /** Metres out from the plain body, and the dark, at a point given by its angle from the front and its height. */
   const carve = (turn: number, y: number): [number, number] => {
@@ -131,7 +131,7 @@ export function bareTorso(b: MeshBuilder, rows: readonly (readonly [y: number, r
   const size = (y: number, i: 1 | 2): number => along(rows.map((r) => [r[0], r[i]] as const), y);
   const rings: Ring[] = ys.map((y) => ({ c: V(0, y, 0), rx: size(y, 1), rz: size(y, 2), square: 2.35, skin: trunk(y), dir: V(0, 1, 0) }));
   const yAt = (a: number): number => lerp(low, high, a);
-  b.tube(rings, paint, { sides: 48, capEnd: true, shape: (u, a) => 1 + carve(u, yAt(a))[0] / 0.17, tint: (u, a) => carve(u, yAt(a))[1] });
+  b.tube(rings, paint, { sides: 40, capEnd: true, shape: (u, a) => 1 + carve(u, yAt(a))[0] / 0.17, tint: (u, a) => carve(u, yAt(a))[1] });
   // The neck runs out into the shoulders.
   b.bind(Bone.chest);
   const wide = size(1.4, 1);

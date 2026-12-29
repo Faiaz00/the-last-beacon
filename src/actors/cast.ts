@@ -8,7 +8,7 @@ import type { RibbonDef } from './ribbons';
 import { Bone, REST } from './skeleton';
 
 import { FOLK, type Folk } from './folk';
-import { cloth, fur, leather, lames, iron, skinOf, wood, UP, ring, sleeves, arms, bareTorso, bracers, hands, legs, skirt, belt, shoulders, hairCap, strap, spear, pointedHelmet, neckGuard, quiet, tail } from './garments';
+import { cloth, fur, leather, lames, iron, skinOf, wood, UP, ring, sleeves, apron, arms, bareTorso, bracers, hands, legs, skirt, belt, shoulders, hairCap, strap, spear, pointedHelmet, neckGuard, quiet, tail } from './garments';
 
 /** Ise, diver: short and broad, white wrap, rope at the waist, knife. */
 function buildIse(): Body {
@@ -19,9 +19,10 @@ function buildIse(): Body {
   b.bind(Bone.chest);
   for (const s of [1, -1]) b.tube([{ c: V(0.082 * s, 1.49, -0.05), rx: 0.02, rz: 0.012 }, { c: V(0.074 * s, 1.47, 0.05), rx: 0.022, rz: 0.012 }, { c: V(-0.02 * s, 1.35, 0.163), rx: 0.02, rz: 0.01 }], cloth(0x9f9888), { sides: 6, side: UP });
   arms(b, skin, 1.12, undefined, 0.28);
-  sleeves(b, white, { to: 0.62, wide: 1.16, loose: 0.6 });
+  sleeves(b, white, { to: 0.62, wide: 1.16, loose: 0.6, cuff: cloth(0x35508c, 2) });
   hands(b, skin);
-  skirt(b, white, 0.62, 0.075, { wide: 1.04 });
+  skirt(b, white, 0.62, 0.075, { wide: 1.04, trim: cloth(0x35508c) });
+  apron(b, cloth(0x35508c, 2), cloth(0xc4bfb0), 0.7, 0.24, 0.182);
   for (const s of [1, -1]) {
     limb(b, [at(REST.hip, s), at(REST.knee, s), at(REST.ankle, s)], s > 0 ? [Bone.thighL, Bone.shinL] : [Bone.thighR, Bone.shinR], [[0.3, 0.088], [0.8, 0.076], [1, 0.064], [1.3, 0.068], [1.7, 0.046], [1.98, 0.038]], skin, { sides: 13 });
     foot(b, s, { color: 0xa58a52, mat: Mat.straw }, skin, false);
@@ -55,7 +56,7 @@ function buildSeoyun(): Body {
   const b = new MeshBuilder();
   const skin = skinOf(0xd2a077);
   const grey = cloth(0x7d8f8a);
-  torso(b, [[0.9, 0.158, 0.128], [1.02, 0.142, 0.112], [1.15, 0.148, 0.116], [1.3, 0.174, 0.13], [1.4, 0.158, 0.106], [1.47, 0.092, 0.075], [1.5, 0.064, 0.06]], grey, 22);
+  torso(b, [[0.9, 0.158, 0.128], [1.02, 0.142, 0.112], [1.15, 0.148, 0.116], [1.3, 0.174, 0.13], [1.4, 0.158, 0.106], [1.47, 0.092, 0.075], [1.5, 0.064, 0.06]], grey, 26);
   sleeves(b, grey, { to: 1.5, wide: 0.95, cuff: cloth(0xd9cfb8) });
   arms(b, skin, 0.86, undefined, 0.28);
   hands(b, skin, 0.94);
@@ -65,7 +66,7 @@ function buildSeoyun(): Body {
   b.bind(Bone.chest);
   b.sheet(6, 6, 0.26, 0.34, (u, v) => V((0.5 - u) * -0.27 * (1 - v * 0.25), 1.06 + v * 0.34, 0.165 - 1.6 * ((u - 0.5) * 0.27) ** 2 - v * 0.012), hide, (_, v) => mix(Bone.spine, Bone.chest, v));
   for (const s of [1, -1]) b.tube([{ c: V(0.1 * s, 1.39, 0.14), rx: 0.015, rz: 0.007 }, { c: V(0.105 * s, 1.49, 0.02), rx: 0.015, rz: 0.007 }, { c: V(0.05 * s, 1.36, -0.137), rx: 0.015, rz: 0.007 }, { c: V(-0.08 * s, 1.08, -0.125), rx: 0.015, rz: 0.007 }], hide, { sides: 6, side: V(1, 0, 0) });
-  b.sheet(8, 10, 0.4, 0.58, (u, v) => V((u - 0.5) * (0.34 + 0.1 * (1 - v)), 0.47 + v * 0.6, 0.158 + 0.06 * (1 - v) - 1.5 * ((u - 0.5) * 0.36) ** 2), hide, (u, v) => ({ bones: [Bone.hips, u > 0.5 ? Bone.thighL : Bone.thighR], weights: [0.35 + 0.65 * v, 0.65 * (1 - v)] }), (_, v) => (1 - v) * 0.5);
+  apron(b, hide, leather(0x5a3218), 0.47, 0.36, 0.158);
   belt(b, leather(0x4a2c18), 1.04, 0.045, 0.9);
   for (const [x, h, c] of [[0.09, 0.1, 0xb8bec6], [0.13, 0.13, 0x7a5636], [-0.11, 0.11, 0xb8bec6]] as const) b.box(V(x, 0.98, 0.15), V(0.011, h * 0.6, 0.009), { color: c, mat: c === 0x7a5636 ? Mat.wood : Mat.steel, gloss: 0.5 });
   // The ruler: longer than her back, marked in finger widths.
@@ -89,11 +90,11 @@ function buildKiku(): Body {
   const b = new MeshBuilder();
   const skin = skinOf(0xd0986c);
   const green = cloth(0x6f8f4a, 1);
-  torso(b, [[0.9, 0.16, 0.134], [1.02, 0.148, 0.122], [1.15, 0.152, 0.124], [1.3, 0.17, 0.132], [1.4, 0.152, 0.106], [1.465, 0.09, 0.075], [1.495, 0.062, 0.058]], green, 20);
-  sleeves(b, green, { to: 1.0, wide: 1.05, loose: 0.7 });
+  torso(b, [[0.9, 0.16, 0.134], [1.02, 0.148, 0.122], [1.15, 0.152, 0.124], [1.3, 0.17, 0.132], [1.4, 0.152, 0.106], [1.465, 0.09, 0.075], [1.495, 0.062, 0.058]], green, 26);
+  sleeves(b, green, { to: 1.0, wide: 1.05, loose: 0.7, cuff: cloth(0xc4502c) });
   arms(b, skin, 0.84, undefined, 0.28);
   hands(b, skin, 0.93);
-  skirt(b, green, 0.6, 0.06, { wide: 0.95 });
+  skirt(b, green, 0.6, 0.06, { wide: 0.95, trim: cloth(0xc4502c) });
   legs(b, cloth(0xb9a884), cloth(0xcfc4a8), { wide: 0.82, wrap: cloth(0xd8ccb0) });
   belt(b, cloth(0xc4502c), 1.02, 0.1, 0.92);
   // Lacquered tube, slung across.
@@ -457,7 +458,7 @@ function buildBrute(): Body {
   // The head stays narrow although the body is wide. An iron face with slits for eyes.
   const thin = 1 / 1.3;
   b.place(new THREE.Matrix4().makeScale(thin, 1, 1));
-  face(b, skin);
+  face(b, skin, { masked: true, neck: 1.25 });
   b.bind(Bone.head);
   b.tube([ring(1.545, 0.07, 0.092, 0.012), ring(1.6, 0.09, 0.116, 0.012), ring(1.66, 0.104, 0.128, 0.008), ring(1.72, 0.108, 0.126, 0.002), ring(1.79, 0.09, 0.102, -0.004), ring(1.83, 0.045, 0.05, -0.004), ring(1.845, 0.006, 0.006, -0.004)], iron(0x6d747c, 0.7), { sides: 20, capStart: true, capEnd: true });
   const slit: Paint = { color: 0x050505, mat: Mat.skin };

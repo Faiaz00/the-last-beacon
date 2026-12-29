@@ -225,7 +225,7 @@ export class MeshBuilder {
   }
 
   /** A curved sheet: point(u, v) for u and v from 0 to 1, width and height in metres. */
-  sheet(nu: number, nv: number, w: number, h: number, point: (u: number, v: number) => THREE.Vector3, paint: Paint, skin?: (u: number, v: number) => Skin, sway?: (u: number, v: number) => number): this {
+  sheet(nu: number, nv: number, w: number, h: number, point: (u: number, v: number) => THREE.Vector3, paint: Paint, skin?: (u: number, v: number) => Skin, sway?: (u: number, v: number) => number, tint?: (u: number, v: number) => number): this {
     const ids: number[][] = [];
     const e = 1e-3;
     for (let j = 0; j <= nv; j++) {
@@ -236,7 +236,7 @@ export class MeshBuilder {
         const du = point(Math.min(1, a + e), b).sub(point(Math.max(0, a - e), b));
         const dv = point(a, Math.min(1, b + e)).sub(point(a, Math.max(0, b - e)));
         const n = du.cross(dv).normalize();
-        row.push(this.vertex(point(a, b), n, (a - 0.5) * w, b * h, paint, skin?.(a, b) ?? this.skin, sway?.(a, b) ?? 0));
+        row.push(this.vertex(point(a, b), n, (a - 0.5) * w, b * h, paint, skin?.(a, b) ?? this.skin, sway?.(a, b) ?? 0, tint?.(a, b) ?? 1));
       }
       ids.push(row);
     }

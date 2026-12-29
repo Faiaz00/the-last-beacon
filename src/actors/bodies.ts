@@ -27,8 +27,45 @@ export function trunk(y: number): Skin {
   return { bones: [Bone.chest] };
 }
 
+const wave = (k: number): number => Math.sin(k);
+const near = (d: number, w: number): number => Math.exp(-((d / w) ** 2));
+/** Brightness of cloth by the height of its fold: a little light on the ridge, a lot of dark in the valley. */
+export const fallen = (fold: number, deep = 1): number => (fold > 0 ? 1 + 0.22 * deep * fold : 1 / (1 - 2.8 * deep * fold));
+/** Rows between the rows, so that cloth has room to fold. */
+function finer(rows: readonly (readonly number[])[], n: number): number[][] {
+  const [a, z] = [rows[0]![0]!, rows.at(-1)![0]!];
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const t = a + ((z - a) * i) / n;
+    const j = Math.max(1, rows.findIndex((r) => r[0]! >= t - 1e-9));
+    const [p, q] = [rows[j - 1]!, rows[j]!];
+    const k = (t - p[0]!) / (q[0]! - p[0]!);
+    return [t, ...p.slice(1).map((v, c) => v + ((q[c + 1] ?? v) - v) * k)];
+  });
+}
+/** Cloth on the trunk: gathered over the belt, pulled from the armpits, smooth on the chest. Height of the fold, -1 to 1, and how deep it is. */
+const gather = (u: number, y: number): [number, number] => {
+  const belt = near(y - 1.06, 0.085);
+  const pull = 0.55 * near(y - 1.27, 0.12) * Math.abs(Math.cos(u * TAU)) ** 2;
+  const fold = belt * wave(u * TAU * 9 + 2.4 * wave(u * TAU * 2 + 1)) + pull * wave(u * TAU * 6 + y * 62);
+  return [fold, 0.021 * fold + 0.03 * near(y - 1.095, 0.04) * near(y - 1.2, 0.3)];
+};
+/** Cloth on an arm or a leg: long folds, and creases that pile up in the bend. */
+const crease = (u: number, t: number): [number, number] => {
+  const bend = near(t - 1, 0.2);
+  const fold = 0.55 * (1 - bend) * wave(u * TAU * 4 + t * 4) + bend * wave(t * 44 + 1.8 * wave(u * TAU));
+  return [fold, 0.05 * fold];
+};
+
 export function torso(b: MeshBuilder, rows: [y: number, rx: number, rz: number, z?: number][], paint: Paint, sides = 26, square = 2.5, shape?: (turn: number, t: number) => number): void {
-  b.tube(rows.map(([y, rx, rz, z]) => ({ c: V(0, y, z ?? 0), rx, rz, square, skin: trunk(y), dir: V(0, 1, 0) })), paint, { sides, ...(shape ? { shape } : {}), capEnd: true });
+  const [low, high] = [rows[0]![0], rows.at(-1)![0]];
+  // Fewer sides means that armour covers it.
+  const soft = paint.mat === Mat.cloth && !shape && high - low > 0.3 && sides > 22;
+  const own = soft ? finer(rows.map((r) => [r[0], r[1], r[2], r[3] ?? 0]), 15) as typeof rows : rows;
+  const yAt = (t: number): number => low + (high - low) * t;
+  b.tube(own.map(([y, rx, rz, z]) => ({ c: V(0, y, z ?? 0), rx, rz, square, skin: trunk(y), dir: V(0, 1, 0) })), paint, {
+    sides: soft ? 40 : sides, capEnd: true,
+    ...(shape ? { shape } : soft ? { shape: (u: number, t: number) => 1 + gather(u, yAt(t))[1], tint: (u: number, t: number) => fallen(gather(u, yAt(t))[0]) } : {}),
+  });
 }
 
 /** What makes one face differ from the next. */
@@ -386,8 +423,14 @@ export function fist(b: MeshBuilder, s: number, paint: Paint): void {
 export function limb(b: MeshBuilder, points: THREE.Vector3[], bones: [number, number], rows: [t: number, rx: number, rz?: number][], paint: Paint, o: { sides?: number; shape?: (turn: number, t: number) => number; loose?: (t: number) => number; tint?: (turn: number, t: number) => number; start?: boolean } = {}): void {
   // t runs 0 to 1 on the first bone and 1 to 2 on the second.
   const p = (t: number): THREE.Vector3 => (t <= 1 ? points[0]!.clone().lerp(points[1]!, t) : points[1]!.clone().lerp(points[2]!, t - 1));
-  const rings: Ring[] = rows.map(([t, rx, rz]) => ({ c: p(t), rx, rz: rz ?? rx, skin: mix(bones[0], bones[1], THREE.MathUtils.smoothstep(t, 0.78, 1.22)) }));
-  b.tube(rings, paint, { sides: o.sides ?? 14, side: V(1, 0, 0), ...(o.shape ? { shape: o.shape } : {}), ...(o.loose ? { sway: o.loose } : {}), ...(o.tint ? { tint: o.tint } : {}), ...(o.start ? { capStart: true } : {}) });
+  const [first, last] = [rows[0]![0], rows.at(-1)![0]];
+  const soft = paint.mat === Mat.cloth && !o.shape && last - first > 0.7;
+  const own = soft ? finer(rows.map(([t, rx, rz]) => [t, rx, rz ?? rx]), Math.round((last - first) * 9)) as [number, number, number][] : rows;
+  const tAt = (a: number): number => first + (last - first) * a;
+  const rings: Ring[] = own.map(([t, rx, rz]) => ({ c: p(t), rx, rz: rz ?? rx, skin: mix(bones[0], bones[1], THREE.MathUtils.smoothstep(t, 0.78, 1.22)) }));
+  const shape = o.shape ?? (soft ? (u: number, a: number) => 1 + crease(u, tAt(a))[1] : undefined);
+  const tint = o.tint ?? (soft ? (u: number, a: number) => fallen(crease(u, tAt(a))[0]) : undefined);
+  b.tube(rings, paint, { sides: o.sides ?? 14, side: V(1, 0, 0), ...(shape ? { shape } : {}), ...(o.loose ? { sway: o.loose } : {}), ...(tint ? { tint } : {}), ...(o.start ? { capStart: true } : {}) });
 }
 
 /** Curved blade standing along +y from its grip, edge toward +z. Belongs to the weapon bone. */
@@ -598,7 +641,7 @@ export function buildToma(worn = 0, bow = false): Body {
   for (const s of [1, -1]) {
     const pts = [at(REST.shoulder, s), at(REST.elbow, s), at(REST.wrist, s)];
     const bones: [number, number] = s > 0 ? [Bone.armL, Bone.foreL] : [Bone.armR, Bone.foreR];
-    limb(b, pts, bones, [[-0.22, 0.05], [-0.06, 0.082], [0.2, 0.093], [0.5, 0.097], [0.8, 0.093], [1.05, 0.084], [1.3, 0.066], [1.42, 0.05]], s > 0 ? crest : indigo, { sides: 16, shape: (t, a) => 1 + 0.07 * Math.sin(t * TAU * 4 + a * 7) * a, loose: (t) => 0.35 * t });
+    limb(b, pts, bones, [[-0.22, 0.042], [-0.14, 0.066], [-0.03, 0.08], [0.12, 0.087], [0.3, 0.092], [0.5, 0.096], [0.65, 0.095], [0.78, 0.092], [0.86, 0.09], [0.94, 0.087], [1.02, 0.084], [1.1, 0.08], [1.2, 0.073], [1.3, 0.065], [1.42, 0.05]], s > 0 ? crest : indigo, { sides: 16, shape: (t, a) => 1 + 0.07 * Math.sin(t * TAU * 4 + a * 7) * a + 0.045 * near(a - 0.72, 0.16) * wave(a * 60 + 1.6 * wave(t * TAU)), tint: (t, a) => fallen(0.7 * Math.sin(t * TAU * 4 + a * 7) * Math.min(1, a * 1.6) + 0.7 * near(a - 0.72, 0.16) * wave(a * 60 + 1.6 * wave(t * TAU))), loose: (t) => 0.35 * t });
     limb(b, pts, bones, [[1.16, 0.049, 0.055], [1.4, 0.05, 0.054], [1.75, 0.042, 0.046], [2.0, 0.037, 0.042]], iron, { sides: 12 });
     // Splints along the forearm, and what ties them on.
     const fore = bones[1];
@@ -647,7 +690,7 @@ export function buildToma(worn = 0, bow = false): Body {
         { c: V(0.124 * s, 0.17, 0), rx: 0.182, rz: 0.218, skin: { bones: [shin] } },
       ],
       { ...indigo, color: 0x2b3c78 },
-      { sides: 30, side: V(1, 0, 0), shape: pleat, sway: (t) => t * t * 1.1 },
+      { sides: 54, side: V(1, 0, 0), shape: pleat, sway: (t) => t * t * 1.1, tint: (u, t) => fallen(Math.sin(u * TAU * 9), 0.35 + 0.5 * t) },
     );
     limb(b, [at(REST.hip, s), at(REST.knee, s), at(REST.ankle, s)], [thigh, shin], [[1.25, 0.062, 0.068], [1.55, 0.06, 0.07], [1.85, 0.046, 0.052], [1.98, 0.043, 0.05]], iron, { sides: 11 });
     foot(b, s, straw, { color: 0xcfc8b8, mat: Mat.cloth }, false);
