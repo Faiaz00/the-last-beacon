@@ -36,7 +36,7 @@ function walk(m: Mover, t: Tower, to: { x: number; y: number; z: number }, pace 
   return Infinity;
 }
 
-describe.each(all)('the tower in %s', (_, t) => {
+describe.each(all)('the tower in %s', (id, t) => {
   const top = t.rooms.length - 1;
   it('is climbed from the outside, all the way up', () => {
     const m = new Mover(build(t), () => -1e4);
@@ -85,6 +85,12 @@ describe.each(all)('the tower in %s', (_, t) => {
     // The same at a stroll, as men do who go back to their posts.
     const [tx, tz] = inside(t, 0.2, 0.5);
     expect(walk(m, t, { x: tx, y: floorOf(top), z: tz }, 0.5)).toBeLessThan(60);
+  });
+  it('has its straw where he can get to', () => {
+    if (!t.straw) return;
+    const { bounds } = PLACES[id];
+    const [x, z] = inside(t, 0, -t.half - 3.1);
+    expect(Math.hypot(x - bounds.x, z - bounds.z) + 1).toBeLessThan(bounds.r);
   });
   it('lets him jump into the straw from the top', () => {
     if (!t.straw) return;

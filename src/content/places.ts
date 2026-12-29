@@ -43,7 +43,7 @@ const TOWERS = {
   falls: { x: 15.5, z: 17.5, turn: -2.8, half: 4, rooms: ['guards', 'store', 'bare'], walls: 0xb0a890, timber: 0x3f3226, roof: 0x4a5a48, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
   shallows: { x: -5, z: -35, turn: 0, half: 4, rooms: ['store', 'sleep', 'bare'], walls: 0xa89c84, timber: 0x4c4034, roof: 0x66604c, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
   bamboo: { x: 14.5, z: -12.5, turn: -0.95, half: 4, rooms: ['shrine', 'arms', 'bare'], walls: 0xc8c4a8, timber: 0x2e2a22, roof: 0x3a4438, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
-  cape: { x: 17, z: -22.5, turn: -0.64, half: 4, rooms: ['guards', 'arms', 'bare'], walls: 0x9a7a68, timber: 0x3a1e18, roof: 0x4a2a26, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
+  cape: { x: 15, z: -19.8, turn: -0.64, half: 4, rooms: ['guards', 'arms', 'bare'], walls: 0x9a7a68, timber: 0x3a1e18, roof: 0x4a2a26, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
 } satisfies Record<string, Tower>;
 
 export type PlaceId = 'yard' | 'village' | 'river' | 'ridge' | 'shallows' | 'bamboo' | 'cape' | 'beacon' | 'harbour' | 'temple' | 'falls';
