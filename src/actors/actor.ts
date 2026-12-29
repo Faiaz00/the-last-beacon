@@ -103,12 +103,12 @@ export class Actor extends Figure {
     const skin = { skinned: true, bones: this.shown, actor: id, loss: this.loss };
     const mesh = new THREE.Mesh(look.geometry);
     mesh.frustumCulled = false;
-    this.drawn.push(list.add({ mesh, ...surfaceMaterials(skin), letters: letterMaterial(skin, sources), order: -1 }));
+    this.drawn.push(list.add({ mesh, ...surfaceMaterials(skin), letters: letterMaterial(skin, sources), order: -1, at: this.mover }));
     this.ribbons = new Ribbons(look.ribbons, this.skeleton, wind, look.manner.scale);
     const loose = new THREE.Mesh(this.ribbons.geometry);
     loose.frustumCulled = false;
     const soft = { actor: id, doubleSided: true, loss: this.loss };
-    this.drawn.push(list.add({ mesh: loose, ...surfaceMaterials(soft), letters: letterMaterial(soft, sources), order: -1 }));
+    this.drawn.push(list.add({ mesh: loose, ...surfaceMaterials(soft), letters: letterMaterial(soft, sources), order: -1, at: this.mover }));
   }
 
   /** Changes what he wears. The bones and the loose cloth stay. */

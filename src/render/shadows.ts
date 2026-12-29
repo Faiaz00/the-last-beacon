@@ -37,7 +37,9 @@ export class Shadows {
       if (due) this.renderCascade(renderer, list, camera, focus, c);
     }
     for (let l = 0; l < Math.min(SHADOW_LAMPS, G.uLampCount.value); l++) {
-      if (all || l === 0 || this.frame % 2 === 1) this.renderLamp(renderer, list, l);
+      const p = G.uLampPos.value[l]!;
+      const far = Math.hypot(p.x - focus.x, p.z - focus.z) > p.w + 12;
+      if (all || (far ? this.frame % 6 === l * 3 : l === 0 || this.frame % 2 === 1)) this.renderLamp(renderer, list, l);
     }
     this.sun.viewport.set(0, 0, this.size * CASCADES, this.size);
   }
@@ -82,7 +84,7 @@ export class Shadows {
     cam.far = p.w;
     cam.updateProjectionMatrix();
     cam.position.set(p.x, p.y, p.z);
-    list.prepare('shadow');
+    list.prepare('shadow', -1, p);
     for (let f = 0; f < 6; f++) {
       const axis = f >> 1;
       const s = f & 1 ? -1 : 1;
@@ -96,7 +98,8 @@ export class Shadows {
       this.lamps.scissor.copy(this.lamps.viewport);
       renderer.setRenderTarget(this.lamps);
       renderer.clear(false, true, false);
-      renderer.render(list.scene, cam);
+      // Nothing worth a shadow hangs above a fire, so the face that looks up stays empty.
+      if (f !== 2) renderer.render(list.scene, cam);
     }
   }
 }

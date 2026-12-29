@@ -4,7 +4,7 @@ import { coinsFor, CAMP_COINS } from '../src/content/gear';
 import { CHAPTERS } from '../src/content/objectives';
 import { PLACES } from '../src/content/places';
 import type { KindName } from '../src/content/fighters';
-import { chapterOf, deed, goal, placeOf, type Owns } from '../src/game/goals';
+import { chapterOf, deed, goal, placeOf, worksOf, type Owns } from '../src/game/goals';
 import { Journey } from '../src/game/journey';
 
 const own = (upgrades = 0, ...charms: string[]): Owns => ({ upgrades, charms: new Set(charms) });
@@ -20,6 +20,7 @@ describe('objectives', () => {
       if ('camp' in t && t.camp !== undefined) expect(p.camps[t.camp]).toBeDefined();
       if ('meet' in t) expect(p.people.some((o) => o.who === t.meet)).toBe(true);
       if ('find' in t) expect(p.finds.some((o) => o.what === t.find)).toBe(true);
+      if ('work' in t) expect(worksOf(t).length).toBeGreaterThan(0);
       if ('light' in t) expect(p.fire).toBeDefined();
     }
   });
@@ -27,7 +28,7 @@ describe('objectives', () => {
     const j = new Journey(null);
     let gear = 0;
     const seen: string[] = [];
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 90; i++) {
       const g = goal(j, own(gear));
       if (!g) break;
       if (seen.at(-1) !== g.title) seen.push(g.title);
@@ -38,6 +39,7 @@ describe('objectives', () => {
       else if ('meet' in t) j.taken.add(`met:${t.meet}`);
       else if ('gear' in t) gear = t.gear;
       else if ('did' in t) j.taken.add(deed(t.did));
+      else if ('work' in t) worksOf(t).forEach((n) => j.work(t.work, n));
       else if ('light' in t) {
         // The hill refuses the fire until all three captains are beaten.
         expect(j.bosses).toBe(3);

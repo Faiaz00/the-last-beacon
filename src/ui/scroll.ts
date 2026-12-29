@@ -10,10 +10,10 @@ type Color = keyof typeof TEXT_COLORS;
 const WIDE = 0.667;
 
 /** What grows where, as letters from sparse to dense. */
-const GROWTH: Record<PlaceId, string> = { yard: ' ..n%', village: ' .,_u', river: ' .%&8', ridge: " /|fY", shallows: ' ..,o', bamboo: ' |/l!', cape: " /|wY", beacon: ' .^^A' };
+const GROWTH: Record<PlaceId, string> = { yard: ' ..n%', village: ' .,_u', river: ' .%&8', ridge: " /|fY", shallows: ' ..,o', bamboo: ' |/l!', cape: " /|wY", beacon: ' .^^A', harbour: ' .,|n', temple: " .'*^", falls: ' .&%(' };
 
 /** The colour of each small picture. */
-const INKS: Record<PlaceId, Color> = { yard: 'paper', village: 'paper', river: 'red', ridge: 'gold', shallows: 'blue', bamboo: 'paper', cape: 'red', beacon: 'gold' };
+const INKS: Record<PlaceId, Color> = { yard: 'paper', village: 'paper', river: 'red', ridge: 'gold', shallows: 'blue', bamboo: 'paper', cape: 'red', beacon: 'gold', harbour: 'red', temple: 'paper', falls: 'blue' };
 
 /** The island drawn with a brush: places, paths, what is quiet and what is not. It keeps moving while it is open. */
 export class Scroll {
@@ -103,6 +103,7 @@ export class Scroll {
       if (!done?.has(i)) out.push(c.boss ? { ch: 'X', color: 'red' } : { ch: '!', color: 'paper' });
     });
     if (!out.length) out.push({ ch: '=', color: 'dim' });
+    p.works?.forEach((w, i) => !j.worked(id, i) && out.push({ ch: w.kind === 'free' ? 'n' : w.kind === 'burn' ? 'W' : 'U', color: 'gold' }));
     p.people.forEach((q) => out.push({ ch: '@', color: j.taken.has(`met:${q.who}`) ? 'dim' : 'blue' }));
     if (p.finds.some((_, i) => !j.taken.has(`${id}:${i}`))) out.push({ ch: '+', color: 'gold' });
     return out;
@@ -117,11 +118,13 @@ export class Scroll {
         const ch = line[i]!;
         if (ch === '~' || ch === '-') out += id === 'shallows' && r < 3 ? ch : Math.sin(i * 1.5 + r * 2 - t * 2.4) > 0 ? '~' : '-';
         else if (id === 'ridge' && r === 4) out += Math.sin(i * 0.8 - t * 2.2) > 0 ? '/' : '|';
+        else if (id === 'falls' && ch === '|') out += Math.sin(r * 2.1 + i * 1.7 - t * 5.5) > 0 ? '|' : ';';
+        else if (ch === '.' && id === 'temple') out += Math.sin(i * 2.3 + r * 1.9 - t * 2.6) > 0.1 ? '*' : ' ';
         else if (ch === '*' && id === 'beacon') out += lit ? '*' : ' ';
         else out += ch;
       }
       // Flames and smoke lean, bamboo and leaves nod.
-      const soft = id === 'cape' ? 4 - r : id === 'village' ? Math.max(0, 2 - r) * 1.6 : id === 'bamboo' ? (4 - r) * 0.45 : id === 'river' && r < 4 ? 1 : 0;
+      const soft = id === 'cape' ? 4 - r : id === 'harbour' && r < 2 ? 1.4 : id === 'village' ? Math.max(0, 2 - r) * 1.6 : id === 'bamboo' ? (4 - r) * 0.45 : id === 'river' && r < 4 ? 1 : 0;
       text.write(x - 9 + Math.round(Math.sin(t * 2.1 + r * 0.9 + x) * 0.42 * soft), y - 8 + r * 2, out, color, 2, 0.9);
     });
   }
@@ -229,7 +232,7 @@ export class Scroll {
     text.write(14, 108, ` danger ${'#'.repeat(p.danger)}${'.'.repeat(5 - p.danger)} `, p.danger > 3 ? 'red' : p.danger > 1 ? 'gold' : 'paper', 2, 0.97);
     if (note) text.write(14, 111, ` ${note.text} `, note.good ? 'gold' : 'red', 2, 0.97);
     text.write(14, 114, pad ? ' stick: choose   X: mark   A: go there   LT RT: page   B: close ' : ' click or P: mark    E: go there    Tab: next page    M: close ', 'dim', 2, 0.97);
-    const signs: [string, Color, string][] = [['X', 'red', 'captain'], ['!', 'paper', 'enemies'], ['=', 'dim', 'quiet'], ['-', 'gold', 'he has been there'], ['@', 'blue', 'a friend'], ['+', 'gold', 'something to find']];
+    const signs: [string, Color, string][] = [['X', 'red', 'captain'], ['!', 'paper', 'enemies'], ['=', 'dim', 'quiet'], ['-', 'gold', 'he has been there'], ['@', 'blue', 'a friend'], ['+', 'gold', 'something to find'], ['n', 'gold', 'cage, W ship, U bell']];
     signs.forEach(([ch, color, what], i) => {
       text.write(250, 97 + i * 3, ` ${ch} `, color, 2, 0.97);
       text.write(256, 97 + i * 3, `${what} `, 'dim', 2, 0.97);

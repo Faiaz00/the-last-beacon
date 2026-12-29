@@ -24,6 +24,10 @@ export interface Camp {
   fakes?: number;
   /** One great opponent, who cannot be surprised. */
   boss?: boolean;
+  /** Not here until somebody calls them. */
+  waits?: boolean;
+  /** The camp that comes a moment after this one has fallen. */
+  then?: number;
   /** Said when they notice him, and when the last of them falls. */
   line?: string;
   farewell?: string;
@@ -35,7 +39,12 @@ export interface BoutOptions {
   delay?: number;
   /** Camps he has already beaten. */
   cleared?: readonly number[];
+  /** Of those who wait: camps that have been called already, and stand at their posts. */
+  called?: readonly number[];
 }
+
+/** Frames between one wave and the next. */
+const BREATHER = 150;
 
 /** Leads one place through its fights: who knows of him, calling out, winning, losing and trying again. */
 export class Bout {
@@ -63,11 +72,16 @@ export class Bout {
   private readonly inTurn: boolean;
   private readonly home = new Map<Fighter, number>();
   private lonely = 0;
+  /** Camps nobody has called yet. */
+  private readonly dormant = new Set<number>();
+  /** The next wave, and how long it still takes. */
+  private next: { camp: number; in: number } | null = null;
 
   constructor(readonly fight: Fight, readonly camps: readonly Camp[], private readonly solids: Solids | null, private readonly start: { x: number; z: number; heading: number }, o: BoutOptions = {}) {
     this.delay = o.delay ?? 150;
     this.inTurn = o.inTurn ?? false;
     this.cleared = new Set(o.cleared ?? []);
+    camps.forEach((c, i) => c.waits && !o.called?.includes(i) && !this.cleared.has(i) && this.dormant.add(i));
     this.brains = fight.fighters.slice(1).map((f) => {
       const b = new Brain(f, fight);
       fight.steer(b);
@@ -111,7 +125,7 @@ export class Bout {
       if (only !== undefined && i !== only) return;
       for (const w of c.who) {
         const f = this.fight.fighters[w.enemy + 1]!;
-        if (this.cleared.has(i)) {
+        if (this.cleared.has(i) || this.dormant.has(i)) {
           f.away = true;
           continue;
         }
@@ -149,6 +163,9 @@ export class Bout {
     player.resolve = Math.max(1, player.resolve);
     this.cut = null;
     this.rival = null;
+    // Whoever was on his way has arrived meanwhile.
+    if (this.next) this.dormant.delete(this.next.camp);
+    this.next = null;
     if (this.inTurn) for (const f of this.fight.fighters.slice(1)) f.away = true;
     else this.settle();
     this.go('calm');
@@ -160,8 +177,23 @@ export class Bout {
   restart(): void {
     this.round = 0;
     this.cleared.clear();
+    this.camps.forEach((c, i) => c.waits && this.dormant.add(i));
+    this.next = null;
     this.player.resolve = 1;
     this.again();
+  }
+
+  /** They come running, and they know where he is. */
+  summon(i: number, after = 0): void {
+    if (!this.dormant.has(i) || this.cleared.has(i)) return;
+    if (after > 0) {
+      this.next = { camp: i, in: after };
+      return;
+    }
+    this.next = null;
+    this.dormant.delete(i);
+    this.settle(i);
+    for (const f of this.members(i)) this.fight.wake(f);
   }
 
   private open(): void {
@@ -205,6 +237,7 @@ export class Bout {
       this.go('lost');
       this.events.emit('lost', null);
     }
+    if (this.next && !player.dead && --this.next.in <= 0) this.summon(this.next.camp);
     switch (this.phase) {
       case 'calm':
       case 'won':
@@ -266,7 +299,7 @@ export class Bout {
 
   /** Camps that were emptied without a sound count as well. */
   private quiet(): void {
-    if (this.camps.some((_, i) => !this.cleared.has(i) && !this.members(i).length)) this.win();
+    if (this.camps.some((_, i) => !this.cleared.has(i) && !this.dormant.has(i) && !this.members(i).length)) this.win();
   }
 
   private win(): void {
@@ -277,8 +310,9 @@ export class Bout {
       this.events.emit('cleared', { index: this.round, camp: this.camps[this.round]! });
     } else {
       this.camps.forEach((camp, index) => {
-        if (this.cleared.has(index) || this.members(index).length) return;
+        if (this.cleared.has(index) || this.dormant.has(index) || this.members(index).length) return;
         this.cleared.add(index);
+        if (camp.then !== undefined) this.summon(camp.then, BREATHER);
         this.events.emit('cleared', { index, camp });
       });
     }

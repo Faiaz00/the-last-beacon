@@ -56,7 +56,7 @@ const WOOD: Paint = { color: 0x8a6844, mat: Mat.wood };
 const DARK_WOOD: Paint = { color: 0x5a4230, mat: Mat.wood };
 
 /** A small house: posts, plank or paper walls and a heavy thatched roof. */
-export function house(b: MeshBuilder, x: number, y: number, z: number, turn: number, w: number, d: number, lit: boolean, solids?: Solids): void {
+export function house(b: MeshBuilder, x: number, y: number, z: number, turn: number, w: number, d: number, lit: boolean, solids?: Solids, roof: Paint = { color: 0x8d7a55, mat: Mat.roof }): void {
   solids?.add({ kind: 'box', x, z, turn, hx: w, hz: d, y0: y - 1, y1: y + 2.4 });
   roofSolids(solids, x, y, z, turn, w, d, 0.75, 2.35, 2.55 + d * 0.95);
   b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
@@ -70,7 +70,7 @@ export function house(b: MeshBuilder, x: number, y: number, z: number, turn: num
       const kx = (u - 0.5) * 2 * (w + eave * (1 - v * 0.75));
       const kz = s * (d + eave) * (1 - v);
       return V(s * kx, 2.35 + (ridge - 2.35) * v ** 0.88, kz);
-    }, { color: 0x8d7a55, mat: Mat.roof });
+    }, roof);
   }
   b.box(V(0, ridge + 0.04, 0), V(w * 0.55, 0.16, 0.24), DARK_WOOD);
   b.place(null);

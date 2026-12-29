@@ -70,6 +70,7 @@ describe('the island', () => {
     }
     for (const c of place.camps) for (const w of c.who) expect(near(w.x, w.z), `${c.title} ${w.enemy}`).toBeLessThan(1.2);
     for (const p of place.people) expect(near(p.x, p.z), p.name).toBeLessThan(1.2);
+    for (const w of place.works ?? []) expect(near(w.x, w.z), `${w.text} at ${w.x}, ${w.z}`).toBeLessThan(w.reach - 0.8);
     for (const f of place.finds) if (f.up === undefined) expect(near(f.x, f.z), `${f.what} at ${f.x}, ${f.z}`).toBeLessThan(1.2);
   });
 

@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 mkdirSync('captures/island', { recursive: true });
-const all = ['yard', 'village', 'river', 'ridge', 'shallows', 'bamboo', 'cape', 'beacon'];
+const all = ['yard', 'village', 'river', 'ridge', 'shallows', 'bamboo', 'cape', 'beacon', 'harbour', 'temple', 'falls'];
 const want = process.argv[2] ? process.argv[2].split(',') : [...all, 'map'];
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
 const base = process.env.BASE ?? 'http://localhost:5173/';

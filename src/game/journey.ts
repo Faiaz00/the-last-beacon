@@ -129,6 +129,24 @@ export class Journey implements Facts {
     return out;
   }
 
+  /** Something he did there that was not a fight: a cage, a ship, a bell. */
+  worked(p: PlaceId, i: number): boolean {
+    return this.taken.has(`work:${p}:${i}`);
+  }
+  work(p: PlaceId, i: number): void {
+    this.taken.add(`work:${p}:${i}`);
+  }
+  /** Who came because of that and is still there. */
+  called(p: PlaceId, cleared: ReadonlySet<number>): number[] {
+    const { works, camps } = PLACES[p];
+    return (works ?? []).flatMap((w, i) => {
+      if (!this.worked(p, i)) return [];
+      let c = w.camp;
+      while (c !== undefined && cleared.has(c)) c = camps[c]!.then;
+      return c === undefined ? [] : [c];
+    });
+  }
+
   /** Nobody is left there. */
   beaten(p: PlaceId): boolean {
     return (this.cleared.get(p)?.size ?? 0) >= PLACES[p].camps.length;

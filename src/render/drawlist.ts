@@ -11,6 +11,8 @@ export interface DrawItem {
   cascades?: number;
   /** Casts lamp shadows. Default true when it has a shadow material. */
   lamps?: boolean;
+  /** Where it stands, for things that walk about: lamps too far from it leave it out. */
+  at?: { readonly x: number; readonly z: number };
   /** Draw order inside the letters pass. */
   order?: number;
 }
@@ -38,11 +40,12 @@ export class DrawList {
   }
 
   /** Swaps materials and hides whatever does not belong to this pass. */
-  prepare(pass: PassName, cascade = -1): void {
+  prepare(pass: PassName, cascade = -1, lamp?: { x: number; z: number; w: number }): void {
     for (const it of this.items) {
       const m = it[pass];
       let show = !!m && it.mesh.userData.hidden !== true;
       if (show && pass === 'shadow') show = cascade >= 0 ? ((it.cascades ?? 7) & (1 << cascade)) !== 0 : it.lamps !== false;
+      if (show && lamp && it.at) show = Math.hypot(it.at.x - lamp.x, it.at.z - lamp.z) < lamp.w + 1.5;
       it.mesh.visible = show;
       if (m) it.mesh.material = m;
     }

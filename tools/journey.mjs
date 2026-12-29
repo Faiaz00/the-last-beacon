@@ -25,6 +25,42 @@ async function open(at, save) {
 const saved = (o) => ({ v: 1, at: 'yard', from: null, visited: ['yard'], cleared: {}, taken: [], bag: null, health: 60, shadow: 20, lit: false, help: false, ...o });
 const ALL = { yard: [0, 1, 2, 3], river: [0, 1, 2], ridge: [0, 1, 2], village: [0, 1, 2], shallows: [0], bamboo: [0, 1], cape: [0, 1] };
 const parts = {
+  /** Opens every cage, burns every ship and rings the bell, and sees who comes. */
+  async works() {
+    for (const [id, order] of [['harbour', [3, 0, 1, 2]], ['temple', [0]], ['falls', [0, 1, 2]]]) {
+      const { page, put, check, shot, wait } = await open(null, saved({ at: id, visited: ['yard', id], cleared: ALL, health: 160 }));
+      const beat = () => page.evaluate(() => { const { play } = window.beacon; play.bout.camps.forEach((c, n) => { if (!c.waits || play.fight.hunters().length) for (const w of c.who) { const f = play.fight.fighters[w.enemy + 1]; if (!f.away) { f.health = 0; f.away = true; } } }); });
+      const look = () => page.evaluate(() => { const { play } = window.beacon; return { place: play.roam.place.id, prompt: play.hud.prompt?.text ?? null, near: play.fight.fighters.slice(1).filter((f) => !f.away).length, left: play.roam.place.camps.length - play.bout.cleared.size, taken: [...play.journey.taken], phase: play.bout.phase }; });
+      await beat(); await wait(600);
+      const { works, camps } = await page.evaluate(() => { const p = window.beacon.play.roam.place; return { works: p.works, camps: p.camps.map((c) => ({ waits: !!c.waits, n: c.who.length })) }; });
+      for (const n of order) {
+        const w = works[n];
+        const [dx, dz] = w.kind === 'burn' ? [0, 1] : w.kind === 'ring' ? [-2.8, 0] : [Math.cos(w.turn) * 2, -Math.sin(w.turn) * 2];
+        await put(w.x + dx, w.z + dz, Math.atan2(-dx, -dz)); await wait(700);
+        let s = await look(); check(`${id}: is offered "${w.text}"`, s.prompt === w.text, s);
+        await page.keyboard.press('e'); await wait(500);
+        s = await look(); check(`${id}: does it`, s.taken.includes(`work:${id}:${n}`), s);
+        if (n === order[0]) await shot(`${id}-work`);
+        if (w.camp === undefined) continue;
+        // Everybody it calls, one wave after the other.
+        for (let c = w.camp; c !== undefined; c = await page.evaluate((k) => window.beacon.play.bout.camps[k].then, c)) {
+          await page.waitForFunction(() => window.beacon.play.fight.fighters.slice(1).some((f) => !f.away), null, { timeout: 9000 }).catch(() => {});
+          s = await look(); check(`${id}: camp ${c} comes, ${camps[c].n} of them`, s.near === camps[c].n, s);
+          if (c === w.camp && n === order.at(-1)) {
+            await page.reload(); await page.waitForSelector('html[data-ready="1"]', { state: 'attached' }); await wait(400);
+            s = await look(); check(`${id}: and they are still there tomorrow`, s.near === camps[c].n && s.taken.includes(`work:${id}:${n}`), s);
+          }
+          await page.evaluate(() => { for (const f of window.beacon.play.fight.fighters.slice(1)) if (!f.away) { f.health = 0; f.away = true; } }); await wait(500);
+        }
+      }
+      await wait(1500);
+      let s = await look(); check(`${id}: quiet at the end`, s.left === 0, s);
+      const held = await page.evaluate(() => { const p = window.beacon.play.roam.place; return p.people.filter((q) => q.held).map((q) => q.held.to); });
+      for (const [x, z] of held) { await put(x + 1.3, z + 0.6, Math.atan2(-1.3, -0.6)); await wait(900); s = await look(); check(`${id}: the one who was locked up can be spoken to: ${s.prompt}`, /^[A-Z]/.test(s.prompt ?? '') || /speak|talk/.test(s.prompt ?? ''), s); }
+      await shot(`${id}-after`);
+      await page.close();
+    }
+  },
   async paths() {
     const { page, state, put, check, shot, wait } = await open(null, saved({ cleared: ALL }));
     let s = await state(); check('comes back to a yard that is quiet', s.phase === 'over' && s.health === 60, s);

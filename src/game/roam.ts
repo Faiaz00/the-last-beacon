@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import type { Actor } from '../actors/actor';
-import { wrap } from '../actors/mover';
+import { REST_COMMAND, wrap } from '../actors/mover';
 import type { Fight } from '../combat/fight';
 import type { Bout } from '../combat/bout';
 import { CHARMS, ITEMS, type CharmName, type ItemName } from '../content/items';
 import { CAMP_COINS, coinsFor } from '../content/gear';
 import type { KindName } from '../content/fighters';
-import { PLACES, type Exit, type Person, type Place, type PlaceId } from '../content/places';
+import { PLACES, type Exit, type Person, type Place, type PlaceId, type Work } from '../content/places';
 import { Events } from '../core/events';
 import { Rng } from '../core/rng';
 import type { Emblem } from '../content/emblems';
@@ -15,7 +15,7 @@ import type { Bursts } from '../world/bursts';
 import { Finds, type Thing } from '../world/finds';
 import { code } from '../world/letters';
 import type { World } from '../world/scene';
-import { deed, goal, placeOf, type Goal } from './goals';
+import { deed, goal, placeOf, worksOf, type Goal } from './goals';
 import type { Journey } from './journey';
 import type { Deed } from '../content/objectives';
 
@@ -30,7 +30,7 @@ export const nameOf = (t: Thing): string => (isCharm(t) ? CHARMS[t].name : ITEMS
 /** What there is to do in a place besides fighting: things to take, people to speak to, paths to follow, a fire to light. */
 export class Roam {
   readonly finds: Finds;
-  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; talk: { person: Person }; line: null; lit: null; coins: { n: number } }>();
+  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; talk: { person: Person }; line: null; lit: null; work: { work: Work; at: number }; coins: { n: number } }>();
   readonly people: { person: Person; actor: Actor }[];
   private readonly rng: Rng;
   private readonly me: Actor;
@@ -75,6 +75,12 @@ export class Roam {
         else if (b.move === 'firstCut' && b.from.team === 0 && b.outcome === 'hit') journey.darken(-4);
       }),
     );
+    for (const { person, actor } of this.people) {
+      const { held } = person;
+      if (!held || !journey.worked(place.id, held.work)) continue;
+      actor.manner.idle = held.pose;
+      actor.mover.place(held.to[0], held.to[1], person.heading);
+    }
     this.gather();
   }
 
@@ -134,7 +140,8 @@ export class Roam {
       const those = this.fight.fighters.filter((f) => f.team === 1 && !f.dead && !f.away && (t.camp === undefined || place.camps[t.camp]!.who.some((w) => this.fight.fighters[w.enemy + 1] === f)));
       return those.sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0] ?? null;
     }
-    if ('meet' in t) return this.people.find((p) => p.person.who === t.meet && !p.actor.hidden)?.person ?? null;
+    if ('meet' in t) return this.people.find((p) => p.person.who === t.meet && !p.actor.hidden)?.actor.mover ?? null;
+    if ('work' in t) return worksOf(t).filter((i) => !this.journey.worked(place.id, i)).map((i) => place.works![i]!).sort((a, b) => this.distance(a.x, a.z) - this.distance(b.x, b.z))[0] ?? null;
     if ('light' in t) return place.fire ?? null;
     return null;
   }
@@ -153,7 +160,12 @@ export class Roam {
     const thing = this.finds.near(m.x, m.y, m.z);
     if (thing) return { text: `take the ${nameOf(thing.what).toLowerCase()}`, sign: 'take', act: () => this.take(thing) };
     if (!this.calm) return null;
-    const near = this.people.find(({ person, actor }) => !actor.hidden && this.distance(person.x, person.z) < 2.3);
+    const todo = place.works?.findIndex((w, i) => !journey.worked(place.id, i) && this.distance(w.x, w.z) < w.reach) ?? -1;
+    if (todo >= 0) {
+      const w = place.works![todo]!;
+      return { text: w.text, sign: w.kind, act: () => this.work(w, todo) };
+    }
+    const near = this.people.find((p) => !p.actor.hidden && this.loose(p.person) && this.distance(p.actor.mover.x, p.actor.mover.z) < 2.3);
     if (near) return { text: `speak to ${near.person.name}`, sign: 'speak', act: () => this.speak(near.person) };
     const { fire } = place;
     if (fire && !journey.lit && this.distance(fire.x, fire.z) < fire.reach) {
@@ -234,6 +246,34 @@ export class Roam {
     this.keep();
   }
 
+  /** Free to speak: not behind bars. */
+  private loose(p: Person): boolean {
+    return !p.held || this.journey.worked(this.place.id, p.held.work);
+  }
+
+  /** A cage, a ship or a bell. Whoever hears it comes. */
+  private work(w: Work, i: number): void {
+    const { world, bursts, rng, journey } = this;
+    journey.work(this.place.id, i);
+    world.works.finish(i);
+    this.events.emit('work', { work: w, at: world.terrain.height(w.x, w.z) });
+    if (w.line) this.hud.say('Toma', w.line, 4);
+    if (w.camp !== undefined) this.bout.summon(w.camp, w.kind === 'ring' ? 200 : 110);
+    const y = world.terrain.height(w.x, w.z);
+    if (w.kind === 'ring') {
+      // The sound can be seen: rings of letters run out from it.
+      for (let k = 0; k < 4; k++) for (let n = 0; n < 40; n++) {
+        const a = (n / 40) * Math.PI * 2;
+        bursts.add({ x: w.x, y: y + 1.9, z: w.z, vx: Math.cos(a) * 7, vy: 0.1, vz: Math.sin(a) * 7, life: 1.9, code: code(k % 2 ? 'o' : ')'), color: GOLD, size: 0.17, drag: 0.35, gravity: 0, glow: true, delay: 0.42 + k * 0.38 }, world.time);
+      }
+    } else {
+      const color = w.kind === 'burn' ? EMBER : GOLD;
+      for (let n = 0; n < 34; n++) bursts.add({ x: w.x + rng.range(-0.5, 0.5), y: y + rng.range(0.3, 1.4), z: w.z + rng.range(-0.5, 0.5), vx: rng.range(-2, 2), vy: rng.range(1, 4), vz: rng.range(-2, 2), life: rng.range(0.6, 1.3), code: code(rng.pick(w.kind === 'burn' ? ['*', '^', "'", 'A'] : ['/', '|', '-', '\\'])), color, size: 0.1, drag: 1.2, gravity: w.kind === 'burn' ? -1.5 : 7, glow: true }, world.time);
+    }
+    this.aim();
+    this.keep();
+  }
+
   private light(): void {
     this.journey.lit = true;
     this.world.burning = true;
@@ -250,15 +290,23 @@ export class Roam {
     if (this.frame % 12 === 1) this.aim();
     if (m.drawn) this.did('draw');
     if (m.safe && this.fight.hunters().some((f) => f.act?.move?.tell === 'red' && f.act.frame >= f.act.move.windup && f.act.frame <= f.act.move.windup + f.act.move.active && f.reach(this.fight.player) < 4)) this.did('dodge');
-    if (this.said && this.distance(this.said.person.x, this.said.person.z) > 4) {
+    if (this.said && this.distance(this.partner!.mover.x, this.partner!.mover.z) > 4) {
       this.said = null;
       this.hud.speech = null;
     }
-    if (this.said && m.speed < 0.2) m.heading += wrap(Math.atan2(this.said.person.x - m.x, this.said.person.z - m.z) - m.heading) * 0.08;
+    if (this.said && m.speed < 0.2) m.heading += wrap(Math.atan2(this.partner!.mover.x - m.x, this.partner!.mover.z - m.z) - m.heading) * 0.08;
     for (const { person, actor } of this.people) {
       // They turn to him when he is near.
-      const d = this.distance(person.x, person.z);
-      const want = d < 5 ? Math.atan2(m.x - person.x, m.z - person.z) : person.heading;
+      const { x, z } = actor.mover;
+      if (person.held && this.loose(person)) {
+        // Out of the cage first, on his own feet.
+        const [dx, dz] = [person.held.to[0] - x, person.held.to[1] - z];
+        const far = Math.hypot(dx, dz);
+        actor.manner.idle = person.held.pose;
+        actor.command = far > 0.35 && this.said?.person !== person ? { ...REST_COMMAND, x: (dx / far) * 0.62, z: (dz / far) * 0.62 } : REST_COMMAND;
+        if (actor.command !== REST_COMMAND) continue;
+      }
+      const want = this.distance(x, z) < 5 ? Math.atan2(m.x - x, m.z - z) : person.heading;
       actor.mover.heading += wrap(want - actor.mover.heading) * 0.05;
     }
     // Small lights rise from things worth taking, and embers from the paths that lead on.
@@ -269,6 +317,11 @@ export class Roam {
         bursts.add({ x: l.x + rng.range(-0.22, 0.22), y: l.y + 0.35, z: l.z + rng.range(-0.22, 0.22), vx: 0, vy: rng.range(0.5, 1.1), vz: 0, life: 1.7, code: code(rng.pick(['.', '+', '*', "'"])), color, size: 0.09, drag: 0.4, glow: true }, world.time);
       }
     }
+    // Whatever waits to be done breathes out small signs.
+    if (this.frame % 11 === 0) place.works?.forEach((w, i) => {
+      if (this.journey.worked(place.id, i) || this.distance(w.x, w.z) > 40) return;
+      bursts.add({ x: w.x + rng.range(-0.8, 0.8), y: world.terrain.height(w.x, w.z) + (w.kind === 'burn' ? 1 : 2), z: w.z + rng.range(-0.8, 0.8), vx: 0, vy: rng.range(0.5, 1.2), vz: 0, life: 2.2, code: code(rng.pick(['+', "'", '|', '.'])), color: SIGN, size: 0.08 + 0.0025 * this.distance(w.x, w.z), drag: 0.3, glow: true }, world.time);
+    });
     if (this.frame % 7 === 0) {
       for (const e of place.exits) {
         const d = this.distance(e.x, e.z);

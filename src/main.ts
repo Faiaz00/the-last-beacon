@@ -262,7 +262,7 @@ function memory(): Storage | null {
   }
 }
 
-/** The island: eight places joined by paths, and everything he did there. ?at=name starts somewhere else, ?new forgets. */
+/** The island: eleven places joined by paths, and everything he did there. ?at=name starts somewhere else, ?new forgets. */
 function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, query: URLSearchParams): void {
   const { input, sound, seat, begin, store, settings } = table(pipe, canvas);
   let journey = new Journey(store);
@@ -281,8 +281,10 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
     const place = PLACES[journey.at];
     const back = walked ? journey.patrol(place.id) : null;
     now = seat(() => {
-      const world = new World(stage(place, { lit: journey.lit, from: journey.from }), pipe, noise, {
-        cleared: [...(journey.cleared.get(place.id) ?? [])].filter((c) => c !== back), pack: journey.pack(), arms: journey.arms, health: journey.health,
+      const cleared = [...(journey.cleared.get(place.id) ?? [])].filter((c) => c !== back);
+      const done = (place.works ?? []).map((_, i) => i).filter((i) => journey.worked(place.id, i));
+      const world = new World(stage(place, { lit: journey.lit, from: journey.from, done }), pipe, noise, {
+        cleared, called: journey.called(place.id, new Set(cleared)), pack: journey.pack(), arms: journey.arms, health: journey.health,
       });
       return new Play(world, input, pipe, journey, place, settings);
     });

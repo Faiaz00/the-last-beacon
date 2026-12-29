@@ -218,6 +218,32 @@ export const horn: Voice = (k, out, t) => {
   for (const d of [1, 1.004, 1.5]) k.tone('sawtooth', t, 98 * d, 2.2, f, 110 * d, 0.3);
 };
 
+/** A temple bell taller than a man. It hums longer than anybody can hold his breath. */
+export const bell: Voice = (k, out, t) => {
+  k.tone('sine', t, 150, 0.5, k.env(t, 0.002, 0.8, 0.3, out), 70, 0.2);
+  k.hiss('lowpass', t, 1100, 0.8, 0.1, k.env(t, 0.001, 0.5, 0.06, out));
+  for (const [r, level, long] of [[0.5, 0.5, 9], [0.502, 0.3, 9], [1, 0.42, 7], [1.19, 0.2, 4.5], [1.5, 0.13, 3.4], [2.02, 0.16, 2.8], [2.71, 0.08, 1.8], [3.4, 0.05, 1]] as const) k.tone('sine', t, 146 * r, long, k.env(t, 0.004, level, long * 0.9, out));
+};
+/** Wood splits, iron falls, hinges complain. */
+export const unlock: Voice = (k, out, t) => {
+  for (let i = 0; i < 4; i++) {
+    const at = t + i * 0.045 * vary(k, 0.3);
+    k.hiss('bandpass', at, k.rng.range(700, 2400), 2.4, 0.07, k.env(at, 0.001, 0.8 - i * 0.12, 0.05, out));
+  }
+  k.metal(t + 0.02, 620, 0.3, 0.3, out, 0.75, 6);
+  k.metal(t + 0.42, 380, 0.2, 0.25, out, 0.75, 5);
+  k.tone('sawtooth', t + 0.25, 210, 0.7, k.env(t + 0.25, 0.1, 0.05, 0.6, out), 330, 0.6);
+};
+/** Oil taking fire all at once. */
+export const blaze: Voice = (k, out, t) => {
+  k.hiss('lowpass', t, 180, 0.8, 1.9, k.env(t, 0.22, 1, 1.6, out), [[0.35, 1500], [1.7, 260]]);
+  k.tone('sine', t, 74, 0.9, k.env(t, 0.05, 0.9, 0.8, out), 38, 0.7);
+  for (let i = 0; i < 9; i++) {
+    const at = t + 0.2 + k.rng.next() * 1.3;
+    k.hiss('bandpass', at, k.rng.range(900, 3600), 4, 0.04, k.env(at, 0.001, 0.4, 0.03, out));
+  }
+};
+
 // --- Instruments ---
 
 /** A big skin drum. pitch 1 is about 78 Hz. */

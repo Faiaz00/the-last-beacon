@@ -1,6 +1,6 @@
 import type { Who } from '../actors/cast';
 import type { CharmName } from './items';
-import type { PlaceId } from './places';
+import type { PlaceId, Work } from './places';
 
 /** What counts as done. Everything here can be read from the journey, so it survives closing the game. */
 export type Test =
@@ -12,7 +12,9 @@ export type Test =
   /** So many upgrades bought in all. */
   | { gear: number }
   | { did: Deed }
-  | { light: PlaceId };
+  | { light: PlaceId }
+  /** Cages, ships and bells: one kind of them, or all there is to do in a place. */
+  | { work: PlaceId; kind?: Work['kind'] };
 /** Things to try out once. */
 export type Deed = 'draw' | 'parry' | 'dodge';
 export interface Step {
@@ -45,14 +47,34 @@ export const CHAPTERS: readonly Chapter[] = [
     { text: 'beat Naidan', test: { beat: 'shallows' } },
     { text: 'speak to Seo-yun', test: { meet: 'seoyun', at: 'shallows' } },
   ] },
+  { title: 'The black ships', steps: [
+    { text: 'go west of the village', test: { go: 'harbour' } },
+    { text: 'free the chained rower', test: { work: 'harbour', kind: 'free' } },
+    { text: 'burn the ships', test: { work: 'harbour', kind: 'burn' } },
+    { text: 'beat everyone who comes', test: { beat: 'harbour' } },
+    { text: 'speak to Goro', test: { meet: 'goro', at: 'harbour' } },
+  ] },
   { title: 'The iron face', steps: [
     { text: 'climb the pampas ridge', test: { go: 'ridge' } },
     { text: 'clear the ridge', test: { beat: 'ridge' } },
     { text: 'find the mending charm', test: { find: 'mending', at: 'ridge' }, extra: true },
   ] },
-  { title: 'The captain who lived', steps: [
+  { title: 'The bell in the snow', steps: [
+    { text: 'climb to the temple', test: { go: 'temple' } },
+    { text: 'clear the stair', test: { beat: 'temple', camp: 0 } },
+    { text: 'speak to Enshin', test: { meet: 'enshin', at: 'temple' } },
+    { text: 'strike the great bell', test: { work: 'temple' } },
+    { text: 'hold the yard, three waves', test: { beat: 'temple' } },
+  ] },
+  { title: 'The white falls', steps: [
     { text: 'three upgrades in all', test: { gear: 3 }, extra: true },
     { text: 'clear the river bend', test: { beat: 'river' } },
+    { text: 'follow the river to the falls', test: { go: 'falls' } },
+    { text: 'open the cages', test: { work: 'falls' } },
+    { text: 'leave no guard behind', test: { beat: 'falls' } },
+    { text: 'speak to Mio', test: { meet: 'mio', at: 'falls' }, extra: true },
+  ] },
+  { title: 'The captain who lived', steps: [
     { text: 'beat the sweepers', test: { beat: 'bamboo', camp: 0 } },
     { text: 'beat Kuga Masanari', test: { beat: 'bamboo', camp: 1 } },
   ] },

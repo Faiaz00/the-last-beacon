@@ -154,6 +154,13 @@ export class Sound {
         this.ui(V.horn, 0.6);
         this.ui(V.won, 2.2);
       }),
+      roam.events.on('work', ({ work, at }) => {
+        if (work.kind === 'ring') {
+          this.at(work.x, at + 1.9, work.z, V.bell, 1.5, 0.42);
+          this.duck(0.35, 5);
+        } else this.at(work.x, at + 1, work.z, work.kind === 'burn' ? V.blaze : V.unlock, 1.2);
+        if (work.camp !== undefined) this.ui(V.horn, work.kind === 'ring' ? 2.4 : 0.9, 0.7);
+      }),
       roam.events.on('coins', ({ n }) => this.ui(V.coins(Math.min(9, 2 + n / 8)), 0.35, 0.7)),
     );
   }

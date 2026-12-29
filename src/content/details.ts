@@ -368,13 +368,13 @@ export function jetty(b: MeshBuilder, solids: Solids, x: number, top: number, z:
 }
 
 /** Flat stones sunk into the ground along a line, some of them missing. */
-export function slabs(b: MeshBuilder, line: (t: number) => readonly [x: number, z: number], count: number, height: (x: number, z: number) => number, rng: Rng, s = 1): void {
+export function slabs(b: MeshBuilder, line: (t: number) => readonly [x: number, z: number], count: number, height: (x: number, z: number) => number, rng: Rng, s = 1, colors: readonly number[] = [0x8f897c, 0x7c776c, 0x9a9486]): void {
   for (let i = 0; i < count; i++) {
     if (rng.next() < 0.14) continue;
     const [x, z] = line((i + rng.range(0.3, 0.7)) / count);
     const [px, pz] = [x + rng.range(-0.22, 0.22), z + rng.range(-0.1, 0.1)];
     const a = rng.range(0, 9);
-    b.blob(V(px, height(px, pz) + 0.005, pz), V(rng.range(0.3, 0.5) * s, 0.045, rng.range(0.26, 0.4) * s), { color: rng.pick([0x8f897c, 0x7c776c, 0x9a9486]), mat: Mat.rock, variant: 0.45 }, 6, (n) => 1 + 0.14 * Math.sin(n.x * 4 + a) * Math.cos(n.z * 4 - a));
+    b.blob(V(px, height(px, pz) + 0.005, pz), V(rng.range(0.3, 0.5) * s, 0.045, rng.range(0.26, 0.4) * s), { color: rng.pick(colors), mat: Mat.rock, variant: 0.45 }, 6, (n) => 1 + 0.14 * Math.sin(n.x * 4 + a) * Math.cos(n.z * 4 - a));
   }
 }
 
@@ -456,7 +456,7 @@ export function warDrum(b: MeshBuilder, solids: Solids, x: number, y: number, z:
 }
 
 /** Bronze bell in an open frame with a roof. */
-export function bell(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number, s = 1): void {
+export function bell(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number, s = 1, empty = false, roof: Paint = { color: 0x4f565e, mat: Mat.roof }): void {
   frame(b, x, y, z, turn);
   for (const e of [-1, 1]) for (const f of [-1, 1]) {
     pole(b, V(e * 1.3 * s, -0.2, f * 1.1 * s), V(e * 1.08 * s, 3.1 * s, f * 0.9 * s), 0.12 * s, DARK, 8);
@@ -465,24 +465,45 @@ export function bell(b: MeshBuilder, solids: Solids, x: number, y: number, z: nu
   b.box(V(0, -0.05, 0), V(1.7 * s, 0.14, 1.5 * s), STONE);
   for (const f of [-1, 1]) b.box(V(0, 3.05 * s, f * 0.92 * s), V(1.4 * s, 0.09 * s, 0.08 * s), WOOD);
   b.box(V(0, 3.05 * s, 0), V(0.1 * s, 0.1 * s, 1.1 * s), WOOD);
-  b.tube([[1.02, 0.55], [1.1, 0.56], [1.5, 0.49], [2.1, 0.45], [2.45, 0.38], [2.62, 0.2], [2.66, 0.05]].map(([h, r]) => ({ c: V(0, h! * s, 0), rx: r! * s, rz: r! * s })), { color: 0x4f7a68, mat: Mat.steel, gloss: 0.45 }, { sides: 20, capStart: true });
-  for (const h of [1.18, 1.75, 2.3]) b.tube([{ c: V(0, h * s, 0), rx: 0.57 * s * (1.12 - h * 0.13), rz: 0.57 * s * (1.12 - h * 0.13) }, { c: V(0, (h + 0.05) * s, 0), rx: 0.57 * s * (1.12 - h * 0.13), rz: 0.57 * s * (1.12 - h * 0.13) }], { color: 0x6f9a80, mat: Mat.steel, gloss: 0.5 }, { sides: 20 });
-  pole(b, V(0, 2.62 * s, 0), V(0, 3.05 * s, 0), 0.04 * s, IRON, 6, 1);
-  pole(b, V(0.75 * s, 1.5 * s, 0), V(1.95 * s, 1.55 * s, 0), 0.085 * s, WOOD, 9, 1);
-  for (const e of [0.95, 1.75]) pole(b, V(e * s, 1.55 * s, 0), V(e * s, 3 * s, 0), 0.012, ROPE, 4, 1);
-  for (const f of [1, -1]) b.sheet(8, 5, 4.2 * s, 2.2 * s, (u, v) => V(f * (u - 0.5) * 2 * 2.05 * s * (1 - v * 0.45), (3.1 + 1.15 * v ** 0.75 + 0.28 * Math.abs(2 * u - 1) ** 3 * (1 - v)) * s, f * 1.75 * s * (1 - v)), { color: 0x4f565e, mat: Mat.roof });
+  if (!empty) {
+    bellBody(b, s, 0);
+    bellBeam(b, s);
+  }
+  for (const f of [1, -1]) b.sheet(8, 5, 4.2 * s, 2.2 * s, (u, v) => V(f * (u - 0.5) * 2 * 2.05 * s * (1 - v * 0.45), (3.1 + 1.15 * v ** 0.75 + 0.28 * Math.abs(2 * u - 1) ** 3 * (1 - v)) * s, f * 1.75 * s * (1 - v)), roof);
   b.box(V(0, 4.27 * s, 0), V(1.15 * s, 0.1 * s, 0.12 * s), DARK);
   b.place(null);
+}
+
+/** The bell itself. `hung` is the height of its hook over the origin, so it can swing from there. */
+export function bellBody(b: MeshBuilder, s: number, hung: number): void {
+  const at = (h: number, r: number) => ({ c: V(0, h * s - hung, 0), rx: r * s, rz: r * s });
+  b.tube([[1.02, 0.55], [1.1, 0.56], [1.5, 0.49], [2.1, 0.45], [2.45, 0.38], [2.62, 0.2], [2.66, 0.05]].map(([h, r]) => at(h!, r!)), { color: 0x4f7a68, mat: Mat.steel, gloss: 0.45 }, { sides: 20, capStart: true });
+  for (const h of [1.18, 1.75, 2.3]) b.tube([at(h, 0.57 * (1.12 - h * 0.13)), at(h + 0.05, 0.57 * (1.12 - h * 0.13))], { color: 0x6f9a80, mat: Mat.steel, gloss: 0.5 }, { sides: 20 });
+  pole(b, V(0, 2.62 * s - hung, 0), V(0, 3.05 * s - hung, 0), 0.04 * s, IRON, 6, 1);
+}
+/** The beam it is struck with, on two ropes. */
+export function bellBeam(b: MeshBuilder, s: number): void {
+  pole(b, V(0.75 * s, 1.5 * s, 0), V(1.95 * s, 1.55 * s, 0), 0.085 * s, WOOD, 9, 1);
+  for (const e of [0.95, 1.75]) pole(b, V(e * s, 1.55 * s, 0), V(e * s, 3 * s, 0), 0.012, ROPE, 4, 1);
+}
+export const CAGE = 0.95;
+/** Its door, drawn from the hinge: closed, it runs along local +z. */
+export function cageDoor(b: MeshBuilder): void {
+  const w = CAGE * 2;
+  for (let i = 0; i < 7; i++) pole(b, V(0, 0.08, (i / 6) * w), V(0, 1.68, (i / 6) * w), i % 6 ? 0.03 : 0.042, i % 6 ? WOOD : DARK, 5, 1);
+  for (const h of [0.3, 1.0, 1.6]) pole(b, V(0.02, h, 0), V(0.02, h, w), 0.036, DARK, 6, 1);
+  pole(b, V(0.03, 0.3, 0), V(0.03, 1.6, w), 0.028, DARK, 5, 1);
+  b.box(V(0.05, 0.98, w * 0.94), V(0.05, 0.1, 0.075), IRON);
 }
 
 /** Cage of poles for people. */
 export function cage(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number): void {
   frame(b, x, y, z, turn);
-  const r = 0.95;
+  const r = CAGE;
   for (let i = 0; i < 7; i++) for (const s of [-1, 1]) {
     const k = (i / 6 - 0.5) * 2 * r;
     pole(b, V(k, -0.15, s * r), V(k, 1.75, s * r), 0.032, WOOD, 5, 1);
-    // The side toward local +x stands open.
+    // The side toward local +x is for the door.
     if (s < 0) pole(b, V(s * r, -0.15, k), V(s * r, 1.75, k), 0.032, WOOD, 5, 1);
   }
   for (const h of [0.25, 1.7]) {

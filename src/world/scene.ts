@@ -31,10 +31,13 @@ import { foeDamage, foeHealth } from '../content/gear';
 import { Trees, type TreeKind, type TreeSpot } from './trees';
 import { Water, type WaterDef } from './water';
 import { Wind } from './wind';
+import { Works, type WorkSpot } from './works';
 
 export interface PlayOptions {
   /** Camps he has already beaten here. */
   cleared?: readonly number[];
+  /** Camps he has called here, but not beaten. */
+  called?: readonly number[];
   pack?: Pack;
   arms?: Arms;
   health?: number;
@@ -61,10 +64,12 @@ export interface SceneDef {
   things?: SceneDef['props'];
   /** Hanging cloth that moves with the wind. */
   cloth?: (b: MeshBuilder, height: (x: number, z: number) => number) => void;
-  /** Burning props: emissive meshes inside flames. */
-  fires?: (height: (x: number, z: number) => number) => (FireDef & { light: { power: number; reach: number; falloff: number; color: [number, number, number]; lift: number } })[];
+  /** Burning props: emissive meshes inside flames. One that belongs to a work is dark until that is done. */
+  fires?: (height: (x: number, z: number) => number) => (FireDef & { work?: number; light: { power: number; reach: number; falloff: number; color: [number, number, number]; lift: number } })[];
   /** Seconds after arriving when the fires catch. */
   igniteAt?: number;
+  /** Cages, bells and things to burn. */
+  works?: readonly WorkSpot[];
   birds?: { x: number; y: number; z: number; count: number }[];
   fireflies?: { x: number; z: number; radius: number; count: number }[];
   weather?: WeatherKind;
@@ -93,7 +98,8 @@ export class World {
   private worn = 0;
   private readonly grass: Grass;
   private readonly leaves: DriftingLeaves | null;
-  private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number] }[];
+  private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number]; level: number }[];
+  readonly works: Works;
   private readonly lampColor = new THREE.Color();
   private stepRing = 0;
   private readonly shed: Shed | null;
@@ -134,6 +140,7 @@ export class World {
       def.cloth(b, height);
       list.add({ mesh: new THREE.Mesh(b.build()), ...surfaceMaterials({ doubleSided: true, sway: true }), lamps: false });
     }
+    this.works = new Works(def.works ?? [], height, this.solids, list);
     this.water = def.water ? new Water(def.water, this.terrain, rng, big, list) : null;
     this.grass = new Grass(def.grass, this.terrain, big, list);
     const spots = def.trees?.spots(height, rng) ?? [];
@@ -156,7 +163,7 @@ export class World {
     this.shed = first ? new Shed(first, big, list) : null;
     G.uActorCount.value = this.actors.length;
     G.uLampCount.value = 0;
-    this.fires = (def.fires?.(height) ?? []).map((d) => ({ fire: new Fire(d, rng, big, list), def: d }));
+    this.fires = (def.fires?.(height) ?? []).map((d) => ({ fire: new Fire(d, rng, big, list), def: d, level: d.work !== undefined && def.works?.[d.work]?.done ? 1 : 0 }));
     for (const b of def.birds ?? []) addBirds(b.x, b.y, b.z, b.count, rng, big, list);
     for (const f of def.fireflies ?? []) addFireflies(f.x, height(f.x, f.z) + 1, f.z, f.radius, f.count, rng, big, list);
     this.grow(new Rng(def.seed + 977), spots, big);
@@ -225,7 +232,7 @@ export class World {
     me.fit();
     this.dress(me.pack.gear.armour);
     me.health = me.kind.health;
-    const bout = new Bout(fight, camps, solids, { x: start.x, z: start.z, heading: start.heading }, { inTurn: def.fight?.inTurn ?? false, delay: def.fight?.delay ?? 200, cleared: play.cleared ?? [] });
+    const bout = new Bout(fight, camps, solids, { x: start.x, z: start.z, heading: start.heading }, { inTurn: def.fight?.inTurn ?? false, delay: def.fight?.delay ?? 200, cleared: play.cleared ?? [], called: play.called ?? [] });
     me.mover.place(start.x, start.z, start.heading);
     if (play.health) me.health = Math.min(me.kind.health, play.health);
     return [fight, bout];
@@ -236,7 +243,7 @@ export class World {
   }
 
   get fireSpots(): { x: number; y: number; z: number; radius: number; height: number }[] {
-    return this.fires.map((f) => f.def);
+    return this.fires.filter((f) => f.def.work === undefined || f.level > 0.2).map((f) => f.def);
   }
 
   get player(): Actor {
@@ -249,6 +256,8 @@ export class World {
     const { igniteAt } = this.def;
     if (igniteAt !== undefined && before < igniteAt && this.time >= igniteAt) this.burning = true;
     this.fireLevel += ((this.burning ? 1 : 0) - this.fireLevel) * Math.min(1, dt * 1.5);
+    for (const f of this.fires) if (f.def.work !== undefined) f.level += ((this.works.done[f.def.work] ? 1 : 0) - f.level) * Math.min(1, dt * 0.55);
+    this.works.step(dt);
     this.wind.step(dt);
     this.sky.step(dt, this.wind.dirX, this.wind.dirZ);
     for (const a of this.actors) a.gaze = this.gazeOf(a);
@@ -326,10 +335,11 @@ export class World {
     this.actors.forEach((a, i) => a.publish(i, alpha));
     this.pipe.look.wet.value = this.weather.wet;
     const t = this.time;
-    this.fires.forEach(({ def, fire }, i) => {
+    this.fires.forEach(({ def, fire, level }, i) => {
       const { light } = def;
       const flicker = 0.86 + 0.08 * Math.sin(t * 11.3 + i * 3) + 0.06 * Math.sin(t * 17.9 + i) + 0.05 * Math.sin(t * 5.1 + i * 5);
-      const w = this.fireLevel < 0.01 ? 0 : this.fireLevel;
+      const lit = def.work === undefined ? this.fireLevel : level;
+      const w = lit < 0.01 ? 0 : lit;
       fire.power.value.x = def.height * (0.25 + 0.75 * w);
       fire.power.value.w = w;
       const sway = Math.sin(t * 8.3 + i) * def.radius * 0.18;
