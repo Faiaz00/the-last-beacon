@@ -69,31 +69,73 @@ export class CameraRig {
   }
 
   private rise = 0.42;
+  /** The closed room he is in. The view does not leave it by a window. */
+  room: { x: number; z: number; turn: number; half: number } | null = null;
+  /** Where the men who hunt him are, seen from him. */
+  threat: number | null = null;
 
   /** Share of the way from his head to there that is free. */
-  private sees(to: THREE.Vector3): number {
+  private sees(x: number, y: number, z: number): number {
+    const { head, room } = this;
+    let k = this.solids.clear(head.x, head.y, head.z, x, y, z, VIEW.radius, false, VIEW.slim);
+    if (room) {
+      const [c, s] = [Math.cos(room.turn), Math.sin(room.turn)];
+      const most = room.half - 0.36;
+      const [ax, az, bx, bz] = [head.x - room.x, head.z - room.z, x - room.x, z - room.z];
+      for (const [a, b] of [[ax * c - az * s, bx * c - bz * s], [ax * s + az * c, bx * s + bz * c]] as const) if (Math.abs(b) > most && Math.abs(b - a) > 1e-6) k = Math.min(k, clamp((Math.sign(b) * most - a) / (b - a), 0, 1));
+    }
+    return k;
+  }
+
+  /** What crosses the view for a moment in a fight opens up by itself, so the view waits before it comes in. Never from inside a wall. */
+  private patient(dt: number, free: number): number {
+    const { want } = this;
+    if (!this.fighting || this.wall || this.room || free > this.open - 0.12) {
+      this.crossed = 0;
+      return free;
+    }
+    this.crossed += dt;
+    const k = this.open;
     const { head } = this;
-    return this.solids.clear(head.x, head.y, head.z, to.x, to.y, to.z, VIEW.radius, false, VIEW.slim);
+    const [x, y, z] = [lerp(head.x, want.x, k), lerp(head.y, want.y, k), lerp(head.z, want.z, k)];
+    const inside = this.solids.clear(x, y, z, x + 0.01, y, z, 0.12) < 1;
+    return this.crossed < 0.4 && !inside ? k : free;
+  }
+  private crossed = 0;
+
+  /** A wall that will soon be in the way is felt a little to both sides, so in a fight the view comes in early and gently. */
+  private nearing(free: number): number {
+    if (!this.fighting || this.wall) return free;
+    const { head, want } = this;
+    let k = free;
+    for (const by of [-0.4, -0.2, 0.2, 0.4]) {
+      const [c, s] = [Math.cos(by), Math.sin(by)];
+      const [x, z] = [want.x - head.x, want.z - head.z];
+      const side = this.sees(head.x + x * c + z * s, want.y, head.z - x * s + z * c);
+      // The farther to the side, the less it counts.
+      k = Math.min(k, lerp(side, 1, Math.abs(by) * 1.1));
+    }
+    return k;
   }
 
   /** With a wall behind him in a fight the view goes round to the side that has room. */
   private corner(dt: number, tilt: number, free: number, locked: boolean): void {
-    const { head, now } = this;
+    const { head, now, threat } = this;
     const far = (now.distance + VIEW.crowd.distance * this.many) * this.reach;
     let best = 0;
     if (this.fighting && !this.wall && (free * far < 2.6 || Math.abs(this.round) > 0.05)) {
       let most = -Infinity;
       const from = locked ? this.round : 0;
       for (let i = -5; i <= 5; i++) {
-        const by = (i / 5) * (locked ? VIEW.wall.round : 1.6);
+        const by = (i / 5) * (locked ? VIEW.wall.round * (this.room ? 0.6 : 1) : 1.6);
         const a = this.yaw - from + by;
-        const k = this.solids.clear(head.x, head.y, head.z, head.x - Math.sin(a) * Math.cos(tilt) * far, head.y + Math.sin(tilt) * far, head.z - Math.cos(a) * Math.cos(tilt) * far, VIEW.radius, false, VIEW.slim);
+        const k = this.sees(head.x - Math.sin(a) * Math.cos(tilt) * far, head.y + Math.sin(tilt) * far, head.z - Math.cos(a) * Math.cos(tilt) * far);
         // Room counts up to a good distance. Straight behind is best, and staying where it is comes next.
-        const worth = Math.min(k * far, 3.4) - (locked ? 0.5 * Math.abs(by) + 0.4 * Math.abs(by - from) : 0.4 * Math.abs(by));
+        const worth = Math.min(k * far, 3.4) - (locked ? 0.5 * Math.abs(by) + 0.4 * Math.abs(by - from) : 0.25 * Math.abs(by) + (threat === null ? 0 : 1.1 * Math.max(0, Math.abs(wrap(a - threat)) - 0.6)));
         if (worth > most) [most, best] = [worth, by];
       }
     }
-    if (locked) this.round = damp(this.round, best, 3.2, dt);
+    if (locked) this.round = damp(this.round, best, 2.4, dt);
     else {
       this.round = 0;
       // Without a man in his eye the view itself turns, slowly, and only while the hand on it rests.
@@ -173,7 +215,7 @@ export class CameraRig {
     } else if (this.follow && this.wall && this.idle > 0.5) {
       const off = wrap(s.heading - this.yaw);
       this.yaw = wrap(this.yaw + off * (1 - Math.exp(-2.2 * dt)));
-    } else if (this.follow && this.idle > VIEW.driftAfter && s.speed > 0.8) {
+    } else if (this.follow && this.idle > VIEW.driftAfter && s.speed > 0.8 && !(this.fighting && this.open < 0.7)) {
       const off = wrap(s.heading - this.yaw);
       // Running toward the camera is a choice, so it is left alone.
       const pull = smooth(0.06, 0.6, Math.abs(off)) * (1 - smooth(1.9, 2.6, Math.abs(off)));
@@ -196,7 +238,8 @@ export class CameraRig {
       look.y += clamp(this.foe.y - this.spot.y, -2, 2) * k;
     }
     this.want.copy(look).addScaledVector(dir, -(now.distance + extra + VIEW.crowd.distance * this.many) * this.reach);
-    const free = this.sees(this.want);
+    const free = this.patient(dt, this.sees(this.want.x, this.want.y, this.want.z));
+    const near = this.nearing(free);
     this.corner(dt, tilt, free, !!target);
     if (free < 0.45 && !target && !this.fighting && !this.wall && this.follow && this.idle > 0.35 && s.speed < 0.5) {
       // With his back to a wall the view slides round to where there is room. Never while he walks: that would turn him about.
@@ -210,12 +253,12 @@ export class CameraRig {
     }
     this.waits = this.through ? 0.3 : Math.max(0, this.waits - dt);
     // In at once, out slowly.
-    if (free >= this.open || this.waits === 0) this.open = free < this.open ? damp(this.open, free, 32, dt) : damp(this.open, free, 3.2, dt);
+    if (free >= this.open || this.waits === 0) this.open = free < this.open ? damp(this.open, free, 32, dt) : near < this.open ? damp(this.open, near, 5, dt) : damp(this.open, near, 3.2, dt);
     const k = this.waits > 0 ? this.open : Math.min(this.open, lerp(free, 1, 0.04));
     camera.position.lerpVectors(head, this.want, Math.max(0.06, k));
     // Hardly any room behind him: up over his head, looking down past him.
     const room = k * head.distanceTo(this.want);
-    const lift = this.wall ? 0 : 1 - smooth(0.7, 1.7, room);
+    const lift = this.wall ? 0 : this.fighting ? 1 - smooth(1.1, 2.5, room) : 1 - smooth(0.7, 1.7, room);
     this.over = damp(this.over, lift, 9, dt);
     // In a fight he must stay in the picture, so it climbs until it looks down on him.
     let rise = 0.42;
@@ -232,6 +275,13 @@ export class CameraRig {
     if (camera.position.y < floor) camera.position.y = floor;
     // Pulled in close it looks over his shoulder instead of into his back.
     this.want.copy(camera.position).add(dir).setY(this.want.y - this.over * (0.22 + (this.rise - 0.42) * 1.3));
+    if (this.fighting && this.over > 0.01) {
+      // From up there it looks at the ground a step in front of him, so that he stands in the lower half.
+      const [sx, sz] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+      const down = Math.atan2(camera.position.y - this.spot.y - 0.9, Math.max(0.2, (this.spot.x - camera.position.x) * sx + (this.spot.z - camera.position.z) * sz + 1));
+      const t = lerp(Math.asin(clamp((camera.position.y - this.want.y) / camera.position.distanceTo(this.want), -1, 1)), Math.min(1.15, down), this.over);
+      this.want.set(camera.position.x + sx * Math.cos(t), camera.position.y - Math.sin(t), camera.position.z + sz * Math.cos(t));
+    }
     camera.lookAt(this.want);
     camera.fov = now.fov + (1 - k) * 6 + this.zoom;
     camera.updateProjectionMatrix();

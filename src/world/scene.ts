@@ -22,7 +22,7 @@ import { Sky } from './sky';
 import { Solids } from './solids';
 import { Terrain, type TerrainDef } from './terrain';
 import { Bout, type Camp } from '../combat/bout';
-import { floorOf, wayTo, type Tower } from '../content/towers';
+import { chamber, floorOf, wayTo, type Tower } from '../content/towers';
 import { Fight } from '../combat/fight';
 import { Gates, type GateSpot } from './gates';
 import type { Fighter } from '../combat/fighter';
@@ -94,6 +94,8 @@ export interface SceneDef {
 
 /** Everything alive in one place. Steps at 60 Hz and publishes to the renderer. */
 export class World {
+  /** The closed room of a tower somebody stands in. */
+  chamber: (p: { x: number; y: number; z: number }) => Tower | null = () => null;
   readonly list = new DrawList();
   readonly wind: Wind;
   readonly sky: Sky;
@@ -229,6 +231,7 @@ export class World {
     const { splat } = def.terrain;
     const towers = def.towers ?? [];
     const grounds = towers.map((t) => this.terrain.height(t.x, t.z));
+    this.chamber = (p) => chamber(towers, grounds, p);
     const fight = new Fight(def.seed * 131 + 7, {
       height: (x, z) => this.terrain.height(x, z),
       open: (a, b) => solids.clear(a.x, a.y + 1.55, a.z, b.x, b.y + 1.1, b.z, 0.05) > 0.98,

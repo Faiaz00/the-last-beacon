@@ -68,6 +68,12 @@ function room(towers: readonly Tower[], grounds: readonly number[], p: Spot): { 
   return { i: -1, l: 0, x: 0, z: 0, up: 0 };
 }
 
+/** The closed room somebody stands in, or null. The top is open to all sides. */
+export function chamber(towers: readonly Tower[], grounds: readonly number[], p: Spot): Tower | null {
+  const { i, l, up } = room(towers, grounds, p);
+  return i >= 0 && l < towers[i]!.rooms.length - 1 && up > -0.5 ? towers[i]! : null;
+}
+
 /**
  * The next point on the way from one man to another through doors and over stairs.
  * 'straight' when nothing lies between them, 'no' when there is no way on foot.

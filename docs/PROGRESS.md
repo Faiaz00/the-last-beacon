@@ -73,6 +73,7 @@
 - **Fights with several men**
   - After a hit nobody else begins an attack for 40 frames (`rally`), a second man's blow does no harm for 32 (`spared`, he can still turn it), two men's blows start 16 frames apart (`between`). All in `DIFFICULTY`. The man who landed the blow may go on, so duels and bosses are as before.
   - An average player wins the three at the beacon in 90 of 100 (63 before), three or four in the village in about 55 to 65 (38 to 48 before). `spar()` counts `hits` and `doubled`.
+  - In a tower room the view never leaves by a window (`chamber` in `towers.ts`, `rig.room`). Without a locked man it turns toward the enemies, never the boards (`rig.threat`). It feels a wall coming and closes in early (`nearing`), and waits 0.4 s when something only crosses the view (`patient`).
   - With a wall behind him in a fight the view goes round to the free side or climbs over his head (`corner` in `rig.ts`, `VIEW.wall`), and looks past posts (`VIEW.slim`). `tests/camera.test.ts` checks both.
   - `VIEW.crowd`: the view steps back, rises and tilts when two or more are within 7 m. `Play.clear` thins whoever covers Toma or stands at the lens (`Actor.thin`).
 - **Bag and upgrades in symbols**
