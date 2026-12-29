@@ -66,6 +66,8 @@
   - Cloth folds by itself: `torso`, `limb` and `skirt` shape and darken it (`fallen`). `apron` and `cloak` are new, cloth variants 1 diamonds, 2 stripes, 3 checks.
   - `tint` in `builder.ts` darkens a point of a mesh; without it folds and muscles do not show in letters.
   - Playtest round four is fixed: bars, marksman, arrow count, tower stairs, straw at the cape, fires you could stand in, the bar across the window.
+  - Playtest round five is fixed: a talk marked `passing` does not count as having spoken (Sada), `journey.way` keeps to open roads, lines that fit the moment, an arrow for the wood, road names readable before red leaves.
+  - Draw time of the busiest yard picture with the new bodies: 3.5 ms. Measure with nothing else running, a second game on the same machine doubles it.
 
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
