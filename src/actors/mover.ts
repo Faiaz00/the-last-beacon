@@ -605,6 +605,18 @@ export class Mover {
       // Past a window he climbs on, unless he is told to go in. Onto a roof he goes at once.
       if (h.over === 'stand' && this.pullUp(g)) return;
       if (next) return this.seize(next, false);
+      if (h.over === 'window') {
+        // There may be a way on from one end of the sill. Then up means up, and only E means in.
+        const room = Math.max(0, h.half - 0.2);
+        const end = [room, -room].sort((a, b) => Math.abs(a - g.s) - Math.abs(b - g.s)).find((s) => this.solids.onward({ hold: h, s }, 'up', M.reach));
+        if (end !== undefined) {
+          const s = g.s + clamp(end - g.s, -M.shimmy * dt, M.shimmy * dt);
+          g.path += Math.abs(s - g.s);
+          g.going += (Math.sign(end - g.s) - g.going) * 0.25;
+          g.s = s;
+          return;
+        }
+      }
       if (this.pullUp(g)) return;
     } else if (up < -0.5 && may) {
       const next = this.solids.onward(g, 'down', M.reach);
@@ -653,7 +665,8 @@ export class Mover {
   private spring(g: Grip, up: number, side: number): void {
     const { hold: h } = g;
     const M = MOVE.hang;
-    const way: Way | null = up > 0.35 ? 'up' : side > 0.35 ? 'right' : side < -0.35 ? 'left' : null;
+    // Without a direction he goes on up. Away from the wall takes a pull back.
+    const way: Way | null = up > 0.35 || (h.wall !== null && up > -0.35 && Math.abs(side) <= 0.35) ? 'up' : side > 0.35 ? 'right' : side < -0.35 ? 'left' : null;
     if (way) {
       const next = this.solids.onward(g, way, M.leap);
       if (next && this.spend(STAMINA.jump * this.ease)) return this.seize(next, true);

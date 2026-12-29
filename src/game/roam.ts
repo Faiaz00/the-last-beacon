@@ -250,7 +250,7 @@ export class Roam {
     if (r.key && !pack!.keys[r.key]) {
       this.chests.touch(c, false);
       this.events.emit('chest', { chest: c, opens: false });
-      return hud.pop('key', { no: true });
+      return hud.pop('key', { no: true, ink: r.key === 'goldKey' ? 'yellow' : 'gold' });
     }
     if (r.key) pack!.keys[r.key]--;
     this.chests.touch(c, true);

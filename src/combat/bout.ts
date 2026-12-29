@@ -104,7 +104,7 @@ export class Bout {
     });
     // Steel on steel carries a long way, a knife in the dark does not.
     fight.events.on('blow', (b) => {
-      const far = b.unseen ? 3.2 : 11;
+      const far = b.unseen ? 3.2 : 9;
       for (const f of fight.fighters) if (f.team === 1 && !f.dead && !f.away && !f.aware && f !== b.to && Math.abs(f.mover.y - b.to.mover.y) < 1.7 && f.reach(b.to) < far) fight.wake(f);
     });
     while (this.cleared.has(this.round)) this.round++;

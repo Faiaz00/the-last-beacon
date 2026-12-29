@@ -73,6 +73,11 @@ export class Play {
     this.pilot = new Pilot(input, me, () => this.alive());
     this.fight.player.input = this.pilot;
     this.pilot.threat = () => this.threat();
+    // Through a floor nobody can be fought. Up a slope or from a wall he can, if there is a line.
+    this.pilot.sees = (a) => {
+      const up = Math.abs(a.mover.y - me.mover.y);
+      return (up < 1.7 || Math.hypot(a.mover.x - me.mover.x, a.mover.z - me.mover.z) > up * 2.6) && this.fight.place.open(me.mover, a.mover);
+    };
     this.rig = new CameraRig(world.solids);
     this.effects = new Effects(world, this.fight, this.rig, pipe.glyphs.big);
     this.hud = new Hud(pipe.text, world, this.fight, this.bout, input);

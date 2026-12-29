@@ -16,7 +16,7 @@ export const MOVE = {
   hang: {
     below: 1.92, out: 0.3, shimmy: 1.35,
     /** From the ground: how high the hands reach, with a small jump, and how far in front. */
-    low: 1.25, high: 2.95, far: 0.95, grabFrames: 15,
+    low: 1.25, high: 2.95, far: 1.25, grabFrames: 15,
     /** In the air the hands close on whatever passes this near. */
     air: 0.42, airFar: 0.62,
     /** Climbing on without letting go, and throwing himself. */

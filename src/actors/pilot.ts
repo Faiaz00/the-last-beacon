@@ -17,6 +17,11 @@ export class Pilot implements Command {
   assist = true;
   /** He stands still, whatever is pressed. */
   idle = false;
+  reachOf: () => number = () => 13;
+  /** Whether he could fight him from here, and not only on a map. */
+  sees: (a: Actor) => boolean = () => true;
+  /** Frames without a free line to the one he watches. */
+  private hidden = 0;
   /** Frames his block still points somewhere after he let go of it. */
   private raised = 0;
 
@@ -51,7 +56,10 @@ export class Pilot implements Command {
     this.raised = this.block || input.presses.waiting('block') ? 14 : Math.max(0, this.raised - 1);
     if (this.take('lock')) this.target = this.target ? null : this.nearest(yaw);
     if (this.take('nextTarget') && this.target) this.target = this.next(yaw);
-    if (this.target && this.reach(this.target) > 16) this.target = null;
+    if (this.target) {
+      this.hidden = this.sees(this.target) ? 0 : this.hidden + 1;
+      if (this.hidden > 40 || this.reach(this.target) > this.reachOf() + 3) this.target = null;
+    }
     const at = (this.raised && this.assist ? this.threat() : null) ?? this.target;
     // The feet go wherever the keys say. The blade stays between him and them, or where he looks when nobody is there.
     this.face = at ? { x: at.mover.x, z: at.mover.z } : this.raised ? { x: this.me.mover.x + s * 6, z: this.me.mover.z + c * 6 } : null;
@@ -66,14 +74,15 @@ export class Pilot implements Command {
   }
 
   /** Whoever is closest to the middle of the view. */
-  private nearest(yaw: number, within = 13): Actor | null {
+  private nearest(yaw: number, within = 0): Actor | null {
+    const far = within || this.reachOf();
     let best: Actor | null = null;
     let low = Infinity;
     for (const a of this.others()) {
       const d = this.reach(a);
       const off = Math.abs(this.bearing(a, yaw));
-      if (d > within || (off > 1.4 && within === 13)) continue;
-      const score = d + off * 5;
+      if (d > far || (off > 1.4 && !within) || !this.sees(a)) continue;
+      const score = far > 13 ? d * 0.25 + off * 12 : d + off * 5;
       if (score < low) {
         low = score;
         best = a;
@@ -83,7 +92,7 @@ export class Pilot implements Command {
   }
 
   private next(yaw: number): Actor | null {
-    const near = this.others().filter((a) => this.reach(a) < 13).sort((a, b) => this.bearing(b, yaw) - this.bearing(a, yaw));
+    const near = this.others().filter((a) => this.reach(a) < this.reachOf() && this.sees(a)).sort((a, b) => this.bearing(b, yaw) - this.bearing(a, yaw));
     if (!near.length) return null;
     return near[(near.indexOf(this.target!) + 1) % near.length]!;
   }

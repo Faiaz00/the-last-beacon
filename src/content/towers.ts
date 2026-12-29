@@ -332,7 +332,8 @@ export function tower(b: MeshBuilder, solids: Solids, t: Tower, h: H, rng: Rng):
         };
         const next = -lean;
         // Past this floor's window on one side, then across above it to the next one.
-        rod(l ? lean + (lean > 0 ? -1 : 1) : next, l ? 2.0 : 2.15, 0.7);
+        // The first is long, so nobody has to look for it.
+        rod(l ? lean + (lean > 0 ? -1 : 1) : next * 0.5, l ? 2.0 : 2.15, l ? 0.7 : 1.7);
         rod(lerp(l ? lean + (lean > 0 ? -1 : 1) : next, next, 0.6), 3.08, 0.65);
       }
       // A small roof runs round the tower at every floor, except where the rods are.
@@ -374,11 +375,11 @@ export function tower(b: MeshBuilder, solids: Solids, t: Tower, h: H, rng: Rng):
 
   if (t.straw) {
     // Soft enough to fall on from the very top.
-    const [sx, sz] = inside(t, 0, -W - 2.6);
+    const [sx, sz] = inside(t, 0, -W - 3.1);
     b.place(new THREE.Matrix4().makeRotationY(t.turn).setPosition(sx, y, sz));
-    b.blob(V(0, 0.15, 0), V(2.1, 1.15, 1.35), { color: 0xc4a860, mat: Mat.straw }, 14, (n) => 1 + 0.06 * Math.sin(n.x * 9) * Math.cos(n.z * 7));
+    b.blob(V(0, 0.15, 0), V(2.2, 1.15, 1.55), { color: 0xc4a860, mat: Mat.straw }, 14, (n) => 1 + 0.06 * Math.sin(n.x * 9) * Math.cos(n.z * 7));
     b.place(null);
-    solids.add({ kind: 'box', x: sx, z: sz, turn: t.turn, hx: 1.5, hz: 0.95, y0: y - 0.5, y1: y + 0.95, soft: true, thin: true, ledge: true });
+    solids.add({ kind: 'box', x: sx, z: sz, turn: t.turn, hx: 1.6, hz: 1.15, y0: y - 0.5, y1: y + 0.95, soft: true, thin: true, ledge: true });
   }
   void rng;
 }
