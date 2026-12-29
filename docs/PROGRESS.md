@@ -52,6 +52,15 @@
   - The gap that shows an enemy behind a banner (`setVeilToo` in `play.ts`) opens only through thin things, never through walls. Tower lamps are bowls on ropes, and `tests/climbs.test.ts` checks that every fire has something under it.
   - `look.mjs` takes `:bow`, `pace.mjs` takes `BOW=1`, `tester.mjs` has `bow` and `give goldKey`.
 
+- **The story in one order:**
+  - `src/content/objectives.ts` is the story: twelve chapters over eight nights, every step in the only order it can be played in. A place opens with the first step that leads there. `src/game/goals.ts` answers whose turn it is (`turn`, `opened`, `early`, `whereabouts`).
+  - Way: yard, village, harbour, shallows, ridge, temple, river, falls, bamboo, beacon (the bait), cape, back to the beacon.
+  - Closed roads have a barrier (`src/world/gates.ts`) that falls over when the road opens. Toma says why it is closed (`CLOSED`). The map draws closed places dark with an X and refuses to go there. Cages, ships and the bell can only be used in their turn, and Masanari and Arslan wait until their guards have fallen (`after` on a camp).
+  - An older save that stands in a closed place starts where the story is. What was beaten stays beaten.
+  - Opening: `src/content/prologue.ts`, four pictures of half a minute in all, E skips. It runs when a new journey begins. `?go&tale` shows it.
+  - The thirty-one: three cages on the cape with Heizo, Denzo and Matsu, who then stand on the beacon hill.
+  - `node tools/story.mjs` walks the whole story over real roads in under a minute. `?at=<place>` and `&open` open every road, for building.
+
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
 |---|---|---|---|---|
@@ -84,7 +93,8 @@ With the towers, stands and shooters the same machine under other load measured,
   - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `journey.mjs works` does every large objective. `boss.mjs` fights the three bosses. `pace.mjs` times every place with everybody awake.
 
 ## Next
-0. Playtest round four, over the fixes of round three. Not played yet: bamboo and cape towers, a duel with a marksman alone, the rain skill.
+0. Playtest round four, still to fix: bamboo bars cannot be swung from the first to the second, the ridge marksman never notices anybody, the arrow count hides two arrows under the round sign, Toma leaves the picture on the first stairs of three towers, the straw on the cape does not catch him from the top, two men in the village stand in a fire, a bar reaches into the cape tower's back window.
+0. Characters: clearer faces, muscles and hands, layered clothes, own gear for each kind of enemy, with pictures of before and after for the user.
 1. Bag and upgrades pages in the style of the new interface: chains of level emblems, one detail panel, fewer words. Trim the how-to-play text.
 2. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
 3. Then M4 of the spec, as far as the island does not cover it already.

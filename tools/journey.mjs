@@ -12,7 +12,7 @@ async function open(at, save) {
   page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && problems.push(m.text().slice(0, 600)));
   page.on('pageerror', (e) => problems.push(e.stack ?? e.message));
   if (save) await page.addInitScript((s) => { if (!sessionStorage.getItem('once')) { localStorage.setItem('the-last-beacon', JSON.stringify(s)); sessionStorage.setItem('once', '1'); } }, save);
-  await page.goto(`${base}${save ? '?go' : `?new&at=${at}`}`);
+  await page.goto(`${base}${save ? '?go&open' : `?new&at=${at}`}`);
   await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 20000 });
   await page.evaluate(() => {  });
   const state = () => page.evaluate(() => { const { play } = window.beacon; const m = play.world.player.mover; const p = play.fight.player; return { place: play.roam?.place.id, x: +m.x.toFixed(2), y: +m.y.toFixed(2), z: +m.z.toFixed(2), prompt: play.hud.prompt?.text ?? null, bag: { ...p.pack.items }, charms: [...p.pack.charms], health: p.health, arms: p.arms, phase: play.bout.phase, speech: play.hud.speech?.text ?? null, map: play.book.open, picked: play.book.scroll.picked, shadow: play.journey?.shadow, foes: play.fight.fighters.slice(1).map((f) => [f.kind.name, Math.round(f.health), f.dead, f.away, f.aware]) }; });
@@ -30,7 +30,7 @@ const parts = {
     for (const [id, order] of [['harbour', [3, 0, 1, 2]], ['temple', [0]], ['falls', [0, 1, 2]]]) {
       const { page, put, check, shot, wait } = await open(null, saved({ at: id, visited: ['yard', id], cleared: ALL, health: 160 }));
       const beat = () => page.evaluate(() => { const { play } = window.beacon; play.bout.camps.forEach((c, n) => { if (!c.waits || play.fight.hunters().length) for (const w of c.who) { const f = play.fight.fighters[w.enemy + 1]; if (!f.away) { f.health = 0; f.away = true; } } }); });
-      const look = () => page.evaluate(() => { const { play } = window.beacon; return { place: play.roam.place.id, prompt: play.hud.prompt?.text ?? null, near: play.fight.fighters.slice(1).filter((f) => !f.away).length, left: play.roam.place.camps.length - play.bout.cleared.size, taken: [...play.journey.taken], phase: play.bout.phase }; });
+      const look = () => page.evaluate(() => { const { play } = window.beacon; return { place: play.roam.place.id, prompt: play.hud.prompt?.text ?? null, near: play.fight.fighters.slice(1).filter((f) => !f.away).length, left: play.roam.place.camps.filter((c, n) => !c.needs && !play.bout.cleared.has(n)).length, taken: [...play.journey.taken], phase: play.bout.phase }; });
       await beat(); await wait(600);
       const { works, camps } = await page.evaluate(() => { const p = window.beacon.play.roam.place; return { works: p.works, camps: p.camps.map((c) => ({ waits: !!c.waits, n: c.who.length })) }; });
       for (const n of order) {
@@ -96,7 +96,7 @@ const parts = {
     await page.keyboard.press('d', { delay: 80 }); await wait(200); s = await state(); check('D picks the river', s.picked === 'river', s); await shot('map-river');
     await page.keyboard.press('d', { delay: 80 }); await wait(200); await page.keyboard.press('e'); await wait(300); s = await state(); check('unwalked places are refused', s.map && s.picked === 'bamboo', s);
     await page.keyboard.press('a', { delay: 80 }); await wait(200); await page.keyboard.press('e'); await wait(2500); s = await state(); check('E travels', !s.map && s.place === 'river', s);
-    for (const k of ['Escape', 'ArrowUp', 'ArrowUp', 'Enter']) { await page.keyboard.press(k); await wait(200); } await wait(1500); for (const k of ['ArrowDown', 'Enter', 'Enter']) { await page.keyboard.press(k); await wait(200); } await wait(1200); s = await state(); check('starting again from the main menu', s.place === 'yard' && s.health === 100 && s.phase !== 'over', s);
+    for (const k of ['Escape', 'ArrowUp', 'ArrowUp', 'Enter']) { await page.keyboard.press(k); await wait(200); } await wait(1500); for (const k of ['ArrowDown', 'Enter', 'Enter']) { await page.keyboard.press(k); await wait(200); } await wait(1200); await page.keyboard.press('e'); await wait(1500); s = await state(); check('starting again from the main menu', s.place === 'yard' && s.health === 100 && s.phase !== 'over', s);
   },
   async ending() {
     const { page, state, put, check, shot, wait } = await open(null, saved({ at: 'beacon', from: 'bamboo', visited: ['yard', 'beacon'], cleared: { ...ALL, beacon: [0] } }));

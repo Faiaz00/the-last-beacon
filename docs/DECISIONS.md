@@ -77,3 +77,7 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - Up to 21 people stand in a place instead of 15.
 - An enemy waits with an arrow, or with a blow, when both would land within half a second. After a hit nobody shoots for a moment, and shots are two seconds apart.
 - An attacker behind a wall keeps his sign, so nothing hits without a warning.
+- The island is no longer open. The user wanted one story in one order, so every road stays closed until its turn, also in older saves. This replaces walking freely between the places.
+- The order follows the story, not the danger marks of the first map: the harbour comes before the first captain, and the beacon is seen once before the cape, because it is the bait.
+- The signal fire is lit after the third captain and the freed men, never earlier.
+- The opening is four moving pictures of the real places with short lines, not a text page. It is shown once and can be skipped.

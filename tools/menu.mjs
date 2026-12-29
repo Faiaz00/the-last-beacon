@@ -16,7 +16,7 @@ const get = (f) => page.evaluate(f);
 const key = async (...ks) => { for (const k of ks) { await page.keyboard.press(k); await wait(90); } };
 await page.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('refused')); });
 await page.addInitScript(() => { if (!sessionStorage.once) { sessionStorage.once = '1'; localStorage['the-last-beacon'] = JSON.stringify({ v: 1, at: 'river', visited: ['yard', 'river'], cleared: { yard: [0, 1, 2, 3], river: [0, 1, 2] }, taken: [], health: 100, shadow: 20, help: false }); } });
-const load = async () => { await page.goto('http://localhost:5173/?go'); await page.waitForSelector('html[data-ready]', { state: 'attached' }); await wait(900); };
+const load = async () => { await page.goto(`${process.env.BASE ?? 'http://localhost:5173/'}?go&open`); await page.waitForSelector('html[data-ready]', { state: 'attached' }); await wait(900); };
 await load();
 const at = () => get(() => { const { play } = window.beacon; return { still: play.still, menu: play.menu.open, sheet: play.menu.sheet, book: play.book.open, tab: play.book.tab }; });
 const cell = await get(() => { const r = document.querySelector('#game').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width / 320, h: r.height / 120 }; });
@@ -68,7 +68,7 @@ await key('ArrowDown', 'Enter'); await wait(900); await shot('exit'); s = await 
 await key('Enter'); await wait(1500); s = await at(); check('any key goes back', s.sheet === 'main');
 await key('Enter'); await wait(500); s = await at(); check('continue goes on', !s.still && await get(() => !window.beacon.play.bout.asleep));
 await key('Escape', 'ArrowUp', 'ArrowUp', 'Enter'); await wait(1500); await key('ArrowDown', 'Enter'); await wait(100); await shot('sure'); check('it asks before starting again', await get(() => window.beacon.play.journey.at === 'river'));
-await key('Enter'); await wait(1200);
+await key('Enter'); await wait(1200); await key('e'); await wait(1500);
 check('then it starts again', await get(() => window.beacon.play.journey.at === 'yard' && !window.beacon.play.still));
 console.log(bad.length ? `problems: ${bad.join('; ')}` : 'no problems');
 await browser.close();

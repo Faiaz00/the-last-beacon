@@ -18,7 +18,7 @@ const get = (f) => page.evaluate(f);
 await page.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('refused')); });
 const cleared = { yard: [0, 1, 2, 3], village: [0, 1, 2] };
 await page.addInitScript((c) => { if (!sessionStorage.once) { sessionStorage.once = '1'; localStorage['the-last-beacon'] = JSON.stringify({ v: 1, at: 'river', visited: ['yard', 'river'], cleared: c, taken: [], health: 100, shadow: 20, help: false }); } }, { ...cleared, river: [0, 1, 2] });
-await page.goto('http://localhost:5173/?go');
+await page.goto(`${process.env.BASE ?? 'http://localhost:5173/'}?go&open`);
 await page.waitForSelector('html[data-ready]');
 await wait(900);
 
