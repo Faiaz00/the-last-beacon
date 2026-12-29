@@ -45,14 +45,15 @@ export const CLIMBS: Partial<Record<PlaceId, Climbs>> = {
   falls: { stands: [{ x: -5.8, z: -0.6, turn: 0, h: 3.6 }, { x: 8, z: 0.4, turn: 0, h: 3.6 }], walks: [[0, 1]] },
   beacon: { stands: [{ x: -8.2, z: 14.4, turn: 0, h: 3.4 }, { x: 9.4, z: 13.2, turn: 0, h: 3.4 }] },
 };
-/** Nothing grows where they stand. */
-export const roomFor = (c: Climbs | undefined): (readonly [number, number, number])[] => (c?.stands ?? []).map((s) => [s.x, s.z, 3 + (s.bars ?? 0) * 1.6] as const);
-
 /** A point in the directions of a stand. */
 export const beside = (s: Stand, x: number, z: number): [number, number] => {
   const [c, n] = [Math.cos(s.turn), Math.sin(s.turn)];
   return [s.x + c * x + n * z, s.z - n * x + c * z];
 };
+
+/** Nothing grows where they stand, nor where somebody swings from bar to bar. */
+export const roomFor = (c: Climbs | undefined): (readonly [number, number, number])[] =>
+  (c?.stands ?? []).flatMap((s) => [[s.x, s.z, 3] as const, ...Array.from({ length: s.bars ?? 0 }, (_, i) => [...beside(s, 0, -STAND.half - STAND.gap * (i + 1) - (i + 1 === s.bars ? 0.7 : 0)), 2.2] as const)]);
 
 function bar(b: MeshBuilder, solids: Solids, s: Stand, x0: number, x1: number, y: number, z: number, wall: number | null): void {
   const at = (x: number): THREE.Vector3 => {
