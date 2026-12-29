@@ -96,7 +96,7 @@ export class Brain implements Command {
     if (me.notice > 0.3) {
       // Something is there. He turns to it, and takes a few steps when he is nearly sure.
       this.face = { x: foe.x, z: foe.z };
-      if (me.notice > 0.6 && d > 3 && level) {
+      if (me.notice > 0.6 && d > 3 && level && !post.hold) {
         this.x = ((foe.x - me.x) / d) * 0.45;
         this.z = ((foe.z - me.z) / d) * 0.45;
       }
@@ -278,7 +278,8 @@ export class Brain implements Command {
       this.clear = fight.place.open(me.mover, foe.mover);
     }
     const level = Math.abs(foe.mover.y - me.mover.y) < 1.4;
-    if (this.calm) return d < far + 6;
+    // Whoever has his place up here stays, also while the others bow.
+    if (this.calm) return post.hold || d < far + 6;
     if (this.patience > 0) this.patience--;
     const close = d < 2.9 && level;
     if (this.clear && this.patience <= 0 && d < far + 10 && (close ? fight.mayAttack(me) : fight.mayShoot(me))) {
