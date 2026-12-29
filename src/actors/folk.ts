@@ -3,12 +3,12 @@ import { TAU } from '../core/math';
 import { Mat } from '../materials/table';
 import { at, face, foot, limb, mix, torso, V, type Body } from './bodies';
 import { MeshBuilder, type Paint, type Ring } from './builder';
-import { arms, belt, cloth, fur, hairCap, hands, iron, leather, legs, quiet, ring, skinOf, skirt, sleeves, strap, tail, UP, wood } from './garments';
+import { arms, belt, cloth, fur, hairCap, hands, iron, leather, legs, quiet, ring, shoulders, skinOf, skirt, sleeves, strap, tail, UP, wood } from './garments';
 import { bottle, chain, coil, knot, necklace, pouch } from './pieces';
 import { Bone, REST } from './skeleton';
 
 /** The people of the island who carry no swords. */
-export type Folk = 'tatsu' | 'hana' | 'rokuro' | 'otsu' | 'chiyo' | 'enshin' | 'kaku' | 'sada' | 'mio' | 'jiro' | 'goro';
+export type Folk = 'tatsu' | 'hana' | 'rokuro' | 'otsu' | 'chiyo' | 'enshin' | 'kaku' | 'sada' | 'mio' | 'jiro' | 'goro' | 'heizo' | 'denzo' | 'matsu';
 
 const straw = (color = 0xa88a48): Paint => ({ color, mat: Mat.straw });
 const pole = (b: MeshBuilder, p: THREE.Vector3, q: THREE.Vector3, r: number, paint: Paint, thin = 1, sides = 7): void => void b.tube([{ c: p, rx: r, rz: r }, { c: q, rx: r * thin, rz: r * thin }], paint, { sides, capStart: true, capEnd: true });
@@ -463,6 +463,84 @@ function buildGoro(): Body {
   return quiet(b, [tail(Bone.head, V(-0.02, 1.72, -0.12), V(-0.3, -0.6, -1), 0.3, 0.05, 0x8a4a34, 0.8), tail(Bone.hips, V(0.1, 0.99, 0.17), V(0.1, -1, 0.3), 0.34, 0.06, 0x7a6a50, 0.6)], 'bound', 'free', 1.13, 1.22);
 }
 
+/** One of the thirty-one: what is left of a corporal's armour, his bedroll, and a back that stays straight. */
+function buildHeizo(): Body {
+  const b = new MeshBuilder();
+  const skin = skinOf(0xb07c54);
+  const blue = cloth(0x3c4a6e);
+  robe(b, blue, cloth(0xc8c0a8), 1.04);
+  arms(b, skin, 1.12);
+  sleeves(b, blue, { to: 0.72, wide: 1.1, loose: 0.3 });
+  hands(b, skin);
+  skirt(b, blue, 0.34, 0.09, { split: 0.3 });
+  legs(b, cloth(0x2c3048), straw(0x9a8250), { wide: 1.05, wrap: cloth(0xa89c80) });
+  belt(b, cloth(0x8c3a2c), 1.0, 0.07);
+  // Half a breastplate, held by one cord.
+  b.tube([ring(1.06, 0.19, 0.162), ring(1.18, 0.192, 0.166), ring(1.32, 0.212, 0.172), ring(1.42, 0.186, 0.134)].map((r) => ({ ...r, skin: { bones: [Bone.chest] } })), { color: 0x4a3a34, mat: Mat.armour, gloss: 0.4, variant: 1 }, { sides: 26, arc: [-0.3, 0.55] });
+  strap(b, 1, cloth(0x8c3a2c), 0.016);
+  shoulders(b, { color: 0x4a3a34, mat: Mat.armour, gloss: 0.4, variant: 1 }, 0.2, 0.3, 0.1, [1, -1]);
+  // His bedroll, tied across the back.
+  b.bind(Bone.chest);
+  const roll = (x: number, r: number) => ({ c: V(x * 1.15, 1.44 + x * 0.22, -0.24), rx: r, rz: r });
+  b.tube([roll(-0.4, 0.05), roll(-0.38, 0.085), roll(-0.12, 0.092), roll(0.12, 0.092), roll(0.38, 0.085), roll(0.4, 0.05)], straw(0xa8925a), { sides: 14, capStart: true, capEnd: true });
+  for (const x of [-0.2, 0.2]) b.tube([roll(x - 0.014, 0.1), roll(x + 0.014, 0.1)], cloth(0x8c3a2c), { sides: 14 });
+  face(b, skin, { age: 0.45, stern: 0.25, broad: 1.06, nose: 1.05, stubble: 0x7a5236, scars: [[[0.02, 1.7], [0.045, 1.67], [0.05, 1.63]]] });
+  hairCap(b, 0x1a1412, 1, 0.45);
+  b.tube([ring(1.705, 0.094, 0.11, -0.004), ring(1.74, 0.096, 0.112, -0.004), ring(1.768, 0.082, 0.098, -0.008)], cloth(0xd8ccb0), { sides: 20 });
+  b.tube([{ c: V(0, 1.77, -0.06), rx: 0.026, rz: 0.024 }, { c: V(0, 1.84, -0.07), rx: 0.03, rz: 0.028 }, { c: V(0, 1.87, -0.03), rx: 0.012, rz: 0.012 }], fur(0x1a1412), { sides: 9, capEnd: true });
+  return quiet(b, [tail(Bone.head, V(0.05, 1.73, -0.11), V(0.4, -0.5, -1), 0.26, 0.045, 0xd8ccb0, 0.7), tail(Bone.hips, V(-0.12, 0.98, 0.16), V(-0.1, -1, 0.3), 0.32, 0.055, 0x8c3a2c, 0.6)], 'stand', 'free', 1.04, 1.06);
+}
+
+/** Another of them, as wide as a door, under a cape of straw. */
+function buildDenzo(): Body {
+  const b = new MeshBuilder();
+  const skin = skinOf(0x9a6642);
+  const grey = cloth(0x6a6258);
+  robe(b, grey, cloth(0x4a4238), 1.2, 1.2);
+  arms(b, skin, 1.4);
+  hands(b, skin);
+  skirt(b, grey, 0.66, 0.06, { wide: 1.2 });
+  bareLegs(b, skin, 1.25);
+  belt(b, straw(0xb09654), 1.0, 0.06, 1.2);
+  shawl(b, straw(0xa89050), straw(0x86703c), 0.42, 1.28);
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * TAU;
+    b.bind(Bone.chest);
+    b.tube([{ c: V(Math.sin(a) * 0.35, 1.0, Math.cos(a) * 0.25), rx: 0.018, rz: 0.01 }, { c: V(Math.sin(a) * 0.38, 0.82 + 0.05 * (i % 3), Math.cos(a) * 0.28), rx: 0.004, rz: 0.004 }], straw(i % 2 ? 0xb89c5a : 0x927a42), { sides: 4, sway: (t) => t * 0.7 });
+  }
+  face(b, skin, { age: 0.5, stern: 0.05, broad: 1.22, nose: 1.25, beard: 0x241a14, iris: 0x2a1c12 });
+  // Shaved, but not lately.
+  b.bind(Bone.head);
+  b.blob(V(0, 1.7, -0.012), V(0.088, 0.084, 0.099), { color: 0x4a3628, mat: Mat.skin }, 12, (n) => (n.z > 0.3 && n.y < 0.5 ? 0.86 : 1));
+  return quiet(b, [tail(Bone.hips, V(0.08, 0.98, 0.2), V(0.1, -1, 0.3), 0.3, 0.05, 0xb09654, 0.6)], 'folded', 'free', 1.1, 1.2);
+}
+
+/** The youngest of them. Somebody else's helmet, and a stick he calls a spear. */
+function buildMatsu(): Body {
+  const b = new MeshBuilder();
+  const skin = skinOf(0xc08c62);
+  const sand = cloth(0xa08a5c);
+  robe(b, sand, cloth(0x6e2f28), 0.92, 0.94);
+  arms(b, skin, 0.94);
+  sleeves(b, sand, { to: 0.45, wide: 1.05 });
+  hands(b, skin);
+  skirt(b, sand, 0.72, 0.03, { wide: 0.94 });
+  bareLegs(b, skin, 0.92);
+  belt(b, cloth(0x6e2f28), 1.0, 0.06, 0.94);
+  pouch(b, 0.7, 0.05, leather(0x6a4a2c), leather(0x523820), iron(0x9a8a60, 0.5));
+  face(b, skin, { age: 0.05, stern: -0.3, broad: 0.94, nose: 0.9, iris: 0x33241a });
+  hairCap(b, 0x17110e, 1, 0.75);
+  // A wide iron hat, too big for him.
+  b.bind(Bone.head);
+  b.tube([ring(1.715, 0.235, 0.25, 0), ring(1.735, 0.21, 0.225, 0), ring(1.8, 0.12, 0.13, -0.004), ring(1.85, 0.03, 0.03, -0.006)], iron(0x4e5058, 0.5), { sides: 24, capEnd: true });
+  b.tube([ring(1.712, 0.238, 0.253, 0), ring(1.722, 0.242, 0.257, 0)], iron(0xa08848, 0.5), { sides: 24 });
+  // The stick stands on the ground beside him.
+  b.bind(Bone.handR);
+  const at0 = at(REST.wrist, -1);
+  pole(b, V(at0.x, at0.y - 0.9, at0.z + 0.03), V(at0.x, at0.y + 1.0, at0.z + 0.03), 0.015, wood);
+  return quiet(b, [tail(Bone.hips, V(-0.1, 0.98, 0.15), V(-0.1, -1, 0.3), 0.3, 0.05, 0x6e2f28, 0.6)], 'staff', 'free', 0.92, 0.92);
+}
+
 export const FOLK: Record<Folk, { name: string; build: () => Body }> = {
   tatsu: { name: 'Tatsu', build: buildTatsu },
   hana: { name: 'Hana', build: buildHana },
@@ -475,4 +553,7 @@ export const FOLK: Record<Folk, { name: string; build: () => Body }> = {
   mio: { name: 'Mio', build: buildMio },
   jiro: { name: 'Jiro', build: buildJiro },
   goro: { name: 'Goro', build: buildGoro },
+  heizo: { name: 'Heizo', build: buildHeizo },
+  denzo: { name: 'Denzo', build: buildDenzo },
+  matsu: { name: 'Matsu', build: buildMatsu },
 };
