@@ -56,7 +56,7 @@ describe.runIf(DIAG)('how the fights go', () => {
 
 describe.skipIf(DIAG)('balance', () => {
   const near = (plans: readonly Plan[], tell: string): boolean => plans.some((p) => p.from <= 2 && p.to >= 2 && p.moves.some((m) => MOVES[m]!.tell === tell));
-  it.each(Object.entries(KINDS).filter(([, k]) => k.plans.length))('%s shows yellow and red up close, a boss in every stage', (_, k) => {
+  it.each(Object.entries(KINDS).filter(([, k]) => k.plans.length && !k.range))('%s shows yellow and red up close, a boss in every stage', (_, k) => {
     for (const plans of [k.plans, ...(k.phases ?? []).map((p) => p.plans)]) {
       expect(near(plans, 'gold')).toBe(true);
       expect(near(plans, 'red')).toBe(true);

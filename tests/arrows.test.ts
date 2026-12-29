@@ -5,8 +5,9 @@ import type { Blow } from '../src/combat/fight';
 import type { Fighter } from '../src/combat/fighter';
 import { Brain } from '../src/combat/brain';
 import { Pack } from '../src/combat/pack';
-import { QUIVER, SHOTS } from '../src/content/bow';
-import type { KindName } from '../src/content/fighters';
+import { BOW, QUIVER, SHOTS } from '../src/content/bow';
+import { KINDS, type KindName } from '../src/content/fighters';
+import { MOVES } from '../src/content/moves';
 import { arena } from './bot';
 
 interface Range { a: ReturnType<typeof arena>; me: Fighter; foe: Fighter; blows: Blow[] }
@@ -108,5 +109,83 @@ describe('the bow', () => {
     expect(p.arrows).toBe(QUIVER.least);
     const again = new Pack(JSON.parse(JSON.stringify(p.data('bow'))));
     expect([again.arrows, again.found.has('bow')]).toEqual([QUIVER.least, true]);
+  });
+});
+
+describe('arrows that come at him', () => {
+  const at = (move: string, answer: (r: Range, left: number) => void, far = 14): Range => {
+    const r = range('archer', far, { bow: false });
+    r.foe.target = r.me;
+    r.foe.attack(move);
+    r.a.run(170, () => {
+      const m = r.a.fight.arrows.all.find((x) => x.state === 'fly' && x.from === r.foe);
+      answer(r, m ? (r.foe.reach(r.me) - Math.hypot(m.at.x - r.foe.x, m.at.z - r.foe.z)) / Math.hypot(m.v.x, m.v.z) * 60 : 999);
+    });
+    return r;
+  };
+  it('are announced, every one, long enough before', () => {
+    for (const k of Object.values(KINDS)) if (k.range) for (const p of k.plans) for (const m of p.moves) if (MOVES[m]!.shoot) {
+      expect(MOVES[m]!.tell, m).not.toBe('white');
+      expect(MOVES[m]!.warn, m).toBeGreaterThanOrEqual(26);
+    }
+  });
+  it('hit him when he does nothing', () => {
+    expect(at('steppeShot', () => undefined).blows.map((b) => b.outcome)).toEqual(['hit']);
+  });
+  it('are stopped by a block', () => {
+    expect(at('steppeShot', (r) => void (r.a.hands.block = true)).blows.map((b) => b.outcome)).toEqual(['block']);
+  });
+  it('a red one goes through a block', () => {
+    expect(at('steppeIron', (r) => void (r.a.hands.block = true)).blows.map((b) => b.outcome)).toEqual(['hit']);
+  });
+  it('fly back to whoever shot them when they are parried in time', () => {
+    let tapped = false;
+    const r = at('steppeShot', (r, left) => {
+      if (left > 6 || tapped) return;
+      tapped = true;
+      r.a.hands.press('block');
+    });
+    expect(r.blows[0]!.outcome).toMatch(/parry|perfect/);
+    if (r.blows[0]!.outcome === 'perfect') expect(r.blows[1]).toMatchObject({ outcome: 'hit', to: r.foe });
+  });
+  it('miss him when he dashes aside', () => {
+    let done = false;
+    const r = at('steppeIron', (r, left) => {
+      r.a.hands.x = 0;
+      if (left > 14 || done) return;
+      done = true;
+      r.a.hands.x = 1;
+      r.a.hands.press('dodge');
+    });
+    expect(r.blows.filter((b) => b.outcome === 'hit')).toEqual([]);
+  });
+  it('a pot of fire bursts where he stood, and the ground burns', () => {
+    const r = range('thrower', 10, { bow: false });
+    r.foe.target = r.me;
+    r.foe.attack('clayLob');
+    let burst = 0;
+    r.a.fight.events.on('burst', () => void burst++);
+    r.a.run(70);
+    const pot = r.a.fight.arrows.all[0]!;
+    expect(pot.land!.distanceTo(new THREE.Vector3(0, 0, 0))).toBeLessThan(0.8);
+    r.me.mover.place(4, 0, 0);
+    r.a.run(80);
+    expect([burst, r.blows.length, r.a.fight.arrows.fires.length]).toEqual([1, 0, 1]);
+    const { health } = r.me;
+    r.me.mover.place(pot.at.x, pot.at.z, 0);
+    r.a.run(70);
+    expect(r.me.health).toBeLessThan(health - 4);
+    r.a.run(260);
+    expect(r.a.fight.arrows.fires.length).toBe(0);
+  });
+  it.each(['archer', 'marksman', 'thrower'] as const)('%s keeps his distance and shoots', (kind) => {
+    const r = range(kind, 5, { bow: false, still: false });
+    r.me.health = 1e5;
+    let shots = 0;
+    r.a.fight.events.on('loose', () => void shots++);
+    r.a.run(900);
+    expect(shots).toBeGreaterThan(2);
+    expect(r.foe.reach(r.me)).toBeGreaterThan(5.5);
+    expect(BOW.far).toBeGreaterThan(KINDS[kind].range![1]);
   });
 });

@@ -12,7 +12,7 @@ interface Report { hands: number; handsAt: string; slide: number; pop: number; p
 
 /** Plays one attack from its stance back to its stance and measures the drawn skeleton. */
 function measure(move: string): Report {
-  const kind = move.startsWith('sabre') ? 'swordsman' : move.startsWith('spear') ? 'spearman' : move.startsWith('club') ? 'brute' : move.startsWith('captain') ? 'masanari' : 'toma';
+  const kind = move.startsWith('sabre') ? 'swordsman' : move.startsWith('spear') ? 'spearman' : move.startsWith('club') ? 'brute' : move.startsWith('captain') ? 'masanari' : move.startsWith('steppe') ? 'archer' : move.startsWith('clay') ? 'thrower' : 'toma';
   const own = MOVES[move]!;
   const arms = /^(dag|twin|crab|vanish)/.test(move) ? 'daggers' : /^(chuck|hail|thunder|mill)/.test(move) ? 'nunchucks' : /^(bow|three|gate|fallingStars|steppe)/.test(move) ? 'bow' : 'sword';
   const a = arena(kind === 'toma' ? ['toma', 'swordsman'] : ['toma', kind]);

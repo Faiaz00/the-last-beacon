@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAU } from '../core/math';
 import { Mat } from '../materials/table';
-import { at, blade, buildSwordsman, buildToma, face, foot, limb, mix, plate, sheath, torso, V, type Body, type Lace } from './bodies';
+import { bowAndArrow, at, blade, buildSwordsman, buildToma, face, foot, limb, mix, plate, sheath, torso, V, type Body, type Lace } from './bodies';
 import { MeshBuilder, type Paint, type Ring } from './builder';
 import { band, bedroll, bottle, buckle, chain, coil, cords, elbows, knees, knot, lacedWith, mirror, necklace, plaques, pouch, shins, studs, thighs, throat, ties } from './pieces';
 import type { RibbonDef } from './ribbons';
@@ -362,12 +362,14 @@ function buildSpearman(): Body {
 }
 
 /** Archer: side quiver, light armour, half turned, bow in hand. */
-function buildArcher(): Body {
+/** Archer: light, green, a short bow. The marksman is one who wears the banner's lamellar and a crested helmet. */
+function buildArcher(elite = false): Body {
   const b = new MeshBuilder();
   const skin = skinOf(0xbd895d);
-  const coat = cloth(0x586b3c);
+  const coat = cloth(elite ? 0x6e1f28 : 0x586b3c);
   torso(b, [[0.98, 0.164, 0.134], [1.1, 0.16, 0.13], [1.26, 0.18, 0.142], [1.38, 0.172, 0.126], [1.45, 0.11, 0.09], [1.49, 0.076, 0.07]], coat, 22);
-  torso(b, [[1.12, 0.171, 0.141], [1.24, 0.188, 0.153], [1.33, 0.19, 0.15]], leather(0x7a5230), 22);
+  const hide: Paint = elite ? { color: 0x39343c, mat: Mat.armour, gloss: 0.6, variant: 1 } : leather(0x7a5230);
+  torso(b, elite ? [[1.0, 0.172, 0.14], [1.12, 0.179, 0.147], [1.24, 0.196, 0.159], [1.35, 0.2, 0.156]] : [[1.12, 0.171, 0.141], [1.24, 0.188, 0.153], [1.33, 0.19, 0.15]], hide, 22);
   skirt(b, coat, 0.66, 0.07, { split: 0.03 });
   sleeves(b, coat, { to: 1.5, wide: 0.94 });
   bracers(b, leather(0x4b321f));
@@ -387,10 +389,14 @@ function buildArcher(): Body {
     b.tube([{ c: e.clone().addScaledVector(dir, -0.09), rx: 0.008, rz: 0.018 }, { c: e.clone().addScaledVector(dir, -0.05), rx: 0.012, rz: 0.03 }, { c: e, rx: 0.008, rz: 0.022 }], cloth(i % 2 ? 0xe8e0cc : 0xc0452c), { sides: 5 });
   }
   strap(b, 1, leather(0x3a2616), 0.014);
-  const horn: Paint = { color: 0xd8c8a0, mat: Mat.steel, gloss: 0.35 };
-  const green = cloth(0x9aa860);
+  const horn: Paint = { color: elite ? 0xd0a040 : 0xd8c8a0, mat: Mat.steel, gloss: elite ? 0.7 : 0.35 };
+  const green = cloth(elite ? 0xd08a28 : 0x9aa860);
   // Only the arm that holds the bow is guarded: one shoulder, a long bracer with splints.
-  shoulders(b, leather(0x7a5230), 0.23, 0.24, 0.06, [1], { cord: green, edge: horn, n: 4 });
+  shoulders(b, hide, elite ? 0.3 : 0.23, elite ? 0.32 : 0.24, elite ? 0.08 : 0.06, elite ? [1, -1] : [1], { cord: green, edge: horn, n: 4 });
+  if (elite) {
+    thighs(b, hide, { cord: green, edge: horn, n: 4 }, 0.14);
+    throat(b, hide, horn);
+  }
   ties(b, 'arm', [[1.35, 0.057], [1.5, 0.055], [1.65, 0.052], [1.8, 0.05], [1.95, 0.046]], horn, 0.05, [1]);
   ties(b, 'arm', [[1.6, 0.051], [1.9, 0.046]], green, 0.06, [-1]);
   cords(b, [[1.13, 0.172, 0.142], [1.24, 0.188, 0.153], [1.33, 0.19, 0.15]], [0.1, 0.2, 0.3, 0.4, 0.65, 0.85], green, 0.018, 2.5);
@@ -399,21 +405,24 @@ function buildArcher(): Body {
   buckle(b, 1.0, 0.166, 0.032, horn, leather(0x241710));
   pouch(b, 0.13, 0.048, leather(0x8c3f24), leather(0x5a2a18), horn, 0.94);
   bottle(b, 0.34, { color: 0x9a7a40, mat: Mat.wood, gloss: 0.4 }, green);
-  knees(b, leather(0x7a5230), green, 1.08);
+  knees(b, hide, green, 1.08);
   ties(b, 'leg', [[1.3, 0.088], [1.5, 0.082], [1.7, 0.073]], green, 0.05);
   face(b, skin, { moustache: 0x2a1d15, stubble: 0x6e4c38, age: 0.45, broad: 1.05, stern: 0.4 });
   b.bind(Bone.head);
-  b.tube([ring(1.695, 0.1, 0.115, -0.004), ring(1.75, 0.1, 0.113, -0.004), ring(1.81, 0.07, 0.08, -0.004), ring(1.835, 0.012, 0.012, -0.004)], cloth(0x3d4a2a), { sides: 18, capEnd: true });
-  b.tube([ring(1.685, 0.106, 0.12, -0.004), ring(1.725, 0.11, 0.124, -0.004)], leather(0x7a5230), { sides: 20 });
-  // Short recurved bow, string toward him, one arrow resting on it.
-  b.bind(Bone.weapon);
-  for (const s of [1, -1]) {
-    b.tube([{ c: V(0, 0, 0), rx: 0.013, rz: 0.018 }, { c: V(0, 0.2 * s, 0.035), rx: 0.016, rz: 0.012 }, { c: V(0, 0.42 * s, -0.02), rx: 0.015, rz: 0.01 }, { c: V(0, 0.56 * s, -0.13), rx: 0.012, rz: 0.009 }, { c: V(0, 0.66 * s, -0.13), rx: 0.008, rz: 0.008 }], { color: 0x6b3a20, mat: Mat.wood, gloss: 0.4 }, { sides: 7, side: V(1, 0, 0), capEnd: true });
-    b.tube([{ c: V(0, 0.63 * s, -0.14), rx: 0.004, rz: 0.004 }, { c: V(0, 0, -0.3), rx: 0.004, rz: 0.004 }], cloth(0xe8e0cc), { sides: 4 });
+  b.tube([ring(1.695, 0.1, 0.115, -0.004), ring(1.75, 0.1, 0.113, -0.004), ring(1.81, 0.07, 0.08, -0.004), ring(1.835, 0.012, 0.012, -0.004)], elite ? hide : cloth(0x3d4a2a), { sides: 18, capEnd: true });
+  b.tube([ring(1.685, 0.106, 0.12, -0.004), ring(1.725, 0.11, 0.124, -0.004)], elite ? horn : leather(0x7a5230), { sides: 20 });
+  if (elite) {
+    // A spike with a plume, and flaps that hang over ears and neck.
+    b.tube([{ c: V(0, 1.82, -0.004), rx: 0.018, rz: 0.018 }, { c: V(0, 1.93, -0.004), rx: 0.004, rz: 0.004 }], horn, { sides: 7, capEnd: true });
+    b.tube([ring(1.69, 0.108, 0.122, -0.006), ring(1.6, 0.118, 0.13, -0.018), ring(1.53, 0.135, 0.142, -0.03)], hide, { sides: 20, arc: [0.16, 0.84] });
+    b.tube([ring(1.54, 0.137, 0.144, -0.03), ring(1.525, 0.139, 0.146, -0.03)], horn, { sides: 20, arc: [0.16, 0.84] });
   }
-  b.tube([{ c: V(0.012, 0.01, -0.3), rx: 0.005, rz: 0.005 }, { c: V(0.012, 0.01, 0.42), rx: 0.005, rz: 0.005 }], { color: 0xb08a58, mat: Mat.wood }, { sides: 5 });
-  b.tube([{ c: V(0.012, 0.01, 0.41), rx: 0.012, rz: 0.012 }, { c: V(0.012, 0.01, 0.48), rx: 0.001, rz: 0.001 }], iron(0xd6dde6, 0.9), { sides: 6 });
-  return quiet(b, [tail(Bone.head, V(0, 1.7, -0.12), V(0, -0.5, -1), 0.26, 0.034, 0x7a5230, 0.8)], 'archer', 'keep', 0.99, 0.95);
+  // Short recurved bow, string toward him, one arrow resting on it.
+  bowAndArrow(b, elite ? { up: 0.74, down: 0.7, bend: 0.075, wood: 0x3a1420, wrap: 0xd0a040, metal: 0xd6dde6, feather: 0xc0352c } : { up: 0.62, down: 0.58, bend: 0.07, wood: 0x6b3a20, wrap: 0x9aa860, metal: 0xd6dde6, feather: 0xe8e0cc });
+  const body = quiet(b, elite
+    ? [tail(Bone.head, V(0, 1.93, -0.01), V(0, 0.3, -1), 0.44, 0.05, 0xc0352c, 0.8, Mat.hair), tail(Bone.hips, V(-0.02, 1.0, -0.16), V(0, -1, -0.4), 0.5, 0.07, 0x6e1f28, 0.6)]
+    : [tail(Bone.head, V(0, 1.7, -0.12), V(0, -0.5, -1), 0.26, 0.034, 0x7a5230, 0.8)], 'bowReady', 'keep', elite ? 1.05 : 0.99, elite ? 1.02 : 0.95);
+  return { ...body, manner: { ...body.manner, ready: 'bowReady', cover: 'bowReady', arms: 'bow' } };
 }
 
 /** Brute: twice as wide, iron club, face covered. */
@@ -540,7 +549,8 @@ function buildFireThrower(): Body {
   b.tube([{ c: V(0, 0.15, 0), rx: 0.03, rz: 0.03 }, { c: V(0, 0.19, 0), rx: 0.022, rz: 0.022 }], { color: 0x5a3020, mat: Mat.ground }, { sides: 9, capEnd: true });
   b.tube([{ c: V(0, 0.185, 0), rx: 0.009, rz: 0.009 }, { c: V(0.025, 0.24, 0.01), rx: 0.009, rz: 0.009 }, { c: V(0.015, 0.29, 0.03), rx: 0.008, rz: 0.008 }], { color: 0xd8cdb0, mat: Mat.straw }, { sides: 5 });
   b.blob(V(0.015, 0.305, 0.034), V(0.028, 0.036, 0.028), { color: 0xffa030, mat: Mat.fire, through: 1 }, 6);
-  return quiet(b, [tail(Bone.head, V(0.02, 1.68, -0.11), V(0.2, -0.4, -1), 0.4, 0.045, 0xb5521c, 0.9), tail(Bone.head, V(-0.02, 1.68, -0.11), V(-0.3, -0.6, -1), 0.3, 0.04, 0x9a4316, 0.9)], 'thrower', 'keep', 0.96, 1);
+  const body = quiet(b, [tail(Bone.head, V(0.02, 1.68, -0.11), V(0.2, -0.4, -1), 0.4, 0.045, 0xb5521c, 0.9), tail(Bone.head, V(-0.02, 1.68, -0.11), V(-0.3, -0.6, -1), 0.3, 0.04, 0x9a4316, 0.9)], 'thrower', 'keep', 0.96, 1);
+  return { ...body, manner: { ...body.manner, ready: 'thrower' } };
 }
 
 /** Veteran: masked helmet, two swords, scarred plates. */
@@ -614,7 +624,7 @@ function buildVeteran(): Body {
   return { ...body, manner: { ...body.manner, ready: 'twin', cover: 'sabreCover' } };
 }
 
-export type Who = 'toma' | 'ise' | 'seoyun' | 'kiku' | 'masanari' | 'arslan' | 'naidan' | 'swordsman' | 'shield' | 'spearman' | 'archer' | 'brute' | 'thrower' | 'veteran' | Folk;
+export type Who = 'toma' | 'ise' | 'seoyun' | 'kiku' | 'masanari' | 'arslan' | 'naidan' | 'swordsman' | 'shield' | 'spearman' | 'archer' | 'marksman' | 'brute' | 'thrower' | 'veteran' | Folk;
 
 export const CAST: Record<Who, { name: string; build: (worn?: number, bow?: boolean) => Body }> = {
   toma: { name: 'Toma', build: buildToma },
@@ -627,7 +637,8 @@ export const CAST: Record<Who, { name: string; build: (worn?: number, bow?: bool
   swordsman: { name: 'Swordsman', build: buildSwordsman },
   shield: { name: 'Shield bearer', build: buildShieldBearer },
   spearman: { name: 'Spearman', build: buildSpearman },
-  archer: { name: 'Archer', build: buildArcher },
+  archer: { name: 'Archer', build: () => buildArcher() },
+  marksman: { name: 'Marksman', build: () => buildArcher(true) },
   brute: { name: 'Brute', build: buildBrute },
   thrower: { name: 'Fire thrower', build: buildFireThrower },
   veteran: { name: 'Veteran', build: buildVeteran },

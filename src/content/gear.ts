@@ -41,6 +41,6 @@ export const foeHealth = (danger: number): number => 1 + DANGER.health * (danger
 export const foeDamage = (danger: number): number => 1 + DANGER.damage * (danger - 1);
 
 /** Coins on a man, before danger adds to it. */
-export const PURSE: Record<Exclude<KindName, 'toma'>, number> = { swordsman: 11, spearman: 11, veteran: 26, brute: 32, naidan: 130, masanari: 130, arslan: 160 };
+export const PURSE: Record<Exclude<KindName, 'toma'>, number> = { swordsman: 11, spearman: 11, veteran: 26, brute: 32, archer: 16, thrower: 22, marksman: 44, naidan: 130, masanari: 130, arslan: 160 };
 export const CAMP_COINS = 15;
 export const coinsFor = (who: Exclude<KindName, 'toma'>, danger: number): number => Math.round(PURSE[who] * (1 + 0.25 * (danger - 1)));

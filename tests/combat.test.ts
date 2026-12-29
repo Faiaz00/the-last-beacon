@@ -261,7 +261,8 @@ describe('on real bodies', () => {
   });
   it('everyone who fights has all three kinds of attack', () => {
     for (const [name, kind] of Object.entries(KINDS)) {
-      if (name === 'toma') continue;
+      // Whoever shoots has nothing without a mark: arrows.test.
+      if (name === 'toma' || kind.range) continue;
       const all = [kind.plans, ...(kind.phases ?? []).map((p) => p.plans)].flat().flatMap((p) => p.moves);
       expect([...new Set(all.map((m) => MOVES[m]!.tell))].sort(), name).toEqual(['gold', 'red', 'white']);
     }

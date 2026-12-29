@@ -20,6 +20,9 @@ const flat = { height: () => 0 };
 const MANNERS: Record<Exclude<KindName, 'toma' | 'swordsman' | 'spearman'>, Manner> = {
   veteran: { idle: 'twin', walk: 'keep', scale: 1.03, wide: 1.03, ready: 'twin', cover: 'sabreCover' },
   brute: { idle: 'brute', walk: 'keep', scale: 1.12, wide: 1.52, ready: 'brute', cover: 'bruteCover' },
+  archer: { idle: 'bowReady', walk: 'keep', scale: 0.99, wide: 0.95, ready: 'bowReady', cover: 'bowReady', arms: 'bow' },
+  marksman: { idle: 'bowReady', walk: 'keep', scale: 1.05, wide: 1.02, ready: 'bowReady', cover: 'bowReady', arms: 'bow' },
+  thrower: { idle: 'thrower', walk: 'keep', scale: 0.96, wide: 1, ready: 'thrower' },
   naidan: { idle: 'spear', walk: 'keep', scale: 1.1, wide: 1.17, ready: 'spearReady', cover: 'spearCover' },
   masanari: { idle: 'proud', walk: 'hilt', scale: 1.05, wide: 1.03 },
   arslan: { idle: 'heavy', walk: 'hilt', scale: 1.07, wide: 1.08, ready: 'sabreReady', cover: 'sabreCover' },

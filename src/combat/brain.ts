@@ -16,7 +16,7 @@ export class Brain implements Command {
   /** Stands and waits instead of attacking, for example before a first cut. */
   calm = false;
   /** Where he belongs, and the round he walks while nobody disturbs him. */
-  post: { x: number; y: number; z: number; heading: number; walk: readonly (readonly [number, number])[] } = { x: 0, y: 0, z: 0, heading: 0, walk: [] };
+  post: { x: number; y: number; z: number; heading: number; walk: readonly (readonly [number, number])[]; hold?: boolean } = { x: 0, y: 0, z: 0, heading: 0, walk: [] };
   /** Cannot be surprised: sees anyone who comes near, whichever way he looks. */
   watchful = false;
   /** Notices nobody. */
@@ -40,6 +40,9 @@ export class Brain implements Command {
   /** Frames without a way to him, and frames of walking round something that stands in the way. */
   private lost = 0;
   private around = 0;
+  /** Whether a shot would reach him, looked up a few times a second. */
+  private clear = false;
+  private lookIn = 0;
 
   constructor(readonly me: Fighter, private readonly fight: Fight) {
     me.input = this;
@@ -72,15 +75,16 @@ export class Brain implements Command {
     const { me, fight, post } = this;
     if (me.act) return;
     const m = foe.mover;
+    const eyes = me.kind.eyes ?? 1;
     // Through a floor nothing is seen, and little is heard.
     const d = me.reach(foe);
     const level = Math.abs(m.y - me.mover.y) < 1.7;
     const S = SENSES;
     let gain = 0;
-    if (!foe.dead && d < 22 && !this.blind && !foe.pouncing) {
+    if (!foe.dead && d < 22 * eyes && !this.blind && !foe.pouncing) {
       const open = fight.place.open(me.mover, m);
       const grass = fight.place.hides(foe.x, foe.z);
-      const range = m.crouched ? lerp(S.crouched, S.grass, grass) : lerp(S.sight, S.crouched, grass);
+      const range = (m.crouched ? lerp(S.crouched, S.grass, grass) : lerp(S.sight, S.crouched, grass)) * eyes;
       const off = Math.abs(wrap(me.bearing(foe) - me.mover.heading));
       if (open && (this.watchful ? d < 13 : d < range && off < S.angle)) gain = 1 / lerp(S.quick, S.slow, clamp(d / range, 0, 1));
       const loud = (m.speed > 3.4 || m.mode === 'land' ? S.run : m.speed > 0.4 ? (m.crouched ? S.creep : S.walk) : 0) * foe.hush;
@@ -198,6 +202,7 @@ export class Brain implements Command {
       return;
     }
 
+    if (me.kind.range && this.shoot(foe, d, go)) return;
     if (!this.calm && this.follow(foe)) return;
 
     if (me.temper > 0) {
@@ -261,6 +266,63 @@ export class Brain implements Command {
     const sway = Math.sin(this.turnLeft * 0.07) * 0.35;
     go(ahead + sway, this.turn * (this.calm ? 0 : 0.75));
     if (this.calm && ahead === 0) this.x = this.z = 0;
+  }
+
+  /** Keeps his distance and a free line, and shoots along it. False when he has to walk like everybody else. */
+  private shoot(foe: Fighter, d: number, go: (ahead: number, left: number) => void): boolean {
+    const { me, fight, post } = this;
+    const [near, far] = me.kind.range!;
+    if (--this.lookIn <= 0) {
+      this.lookIn = 9;
+      this.clear = fight.place.open(me.mover, foe.mover);
+    }
+    const level = Math.abs(foe.mover.y - me.mover.y) < 1.4;
+    if (this.calm) return d < far + 6;
+    if (this.patience > 0) this.patience--;
+    const close = d < 2.9 && level;
+    if (this.clear && this.patience <= 0 && d < far + 10 && (close ? fight.mayAttack(me) : fight.mayShoot(me))) {
+      const plan = this.choose(Math.hypot(d, foe.mover.y - me.mover.y));
+      if (plan) {
+        this.plan = { plan, next: 1, age: 0 };
+        me.order = { move: plan.moves[0]!, wait: 0 };
+        return true;
+      }
+    }
+    if (--this.turnLeft <= 0) {
+      this.turnLeft = Math.round(fight.rng.range(70, 190));
+      this.turn = fight.rng.next() < 0.5 ? -1 : 1;
+    }
+    if (post.hold && me.reach(foe) > 2.2) {
+      // His place is up here. He goes from side to side, never over the edge.
+      const [x, z] = [post.x + Math.cos(post.heading) * this.turn * 0.55, post.z - Math.sin(post.heading) * this.turn * 0.55];
+      const off = Math.hypot(x - me.x, z - me.z);
+      if (off > 0.25) {
+        this.x = ((x - me.x) / off) * 0.4;
+        this.z = ((z - me.z) / off) * 0.4;
+      }
+      this.forget(foe);
+      return true;
+    }
+    if (!this.clear) return false;
+    this.lost = 0;
+    this.unstick();
+    const back = this.stuck > 0 ? 0.2 : -1;
+    if (d < near) go(back, this.turn * (this.stuck > 0 ? 0.8 : 0.35));
+    else if (d > far) {
+      go(1, this.turn * 0.2);
+      this.run = d > far + 6;
+    } else go(0, this.turn * 0.55);
+    return true;
+  }
+
+  /** After a while without a sign of him nobody keeps looking. */
+  private forget(foe: Fighter): void {
+    const { me } = this;
+    this.lost = this.clear ? 0 : this.lost + 1;
+    if (this.lost < 480 || me.sinceHurt < 300 || me.reach(foe) < 4) return;
+    this.lost = 0;
+    me.aware = false;
+    me.notice = 0;
   }
 
   /** Goes after him through doors and over stairs. True while there is still something between them. */

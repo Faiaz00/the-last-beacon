@@ -1,4 +1,4 @@
-import { Bone } from '../actors/skeleton';
+import { Bone, Extra } from '../actors/skeleton';
 import type { Guard } from './movement';
 import type { Edge } from './weapons';
 
@@ -51,7 +51,7 @@ export interface Kind {
   learns?: boolean;
 }
 
-export type KindName = 'toma' | 'swordsman' | 'spearman' | 'veteran' | 'brute' | 'naidan' | 'masanari' | 'arslan';
+export type KindName = 'toma' | 'swordsman' | 'spearman' | 'veteran' | 'brute' | 'archer' | 'thrower' | 'marksman' | 'naidan' | 'masanari' | 'arslan';
 const main = (from: number, to: number): Edge => ({ bone: Bone.weapon, from, to });
 
 export const KINDS: Record<KindName, Kind> = {
@@ -105,6 +105,37 @@ export const KINDS: Record<KindName, Kind> = {
       { moves: ['clubCharge'], from: 2.8, to: 5.4, weight: 3 },
     ],
     patience: [48, 110], cover: 0, back: 0.05, rush: 'clubCharge', riposte: 0, steady: 0.9,
+  },
+  archer: {
+    name: 'Archer', health: 46, posture: 72, weak: null, edges: [{ bone: Extra.bow, from: -0.6, to: 0.62 }], ring: [1.8, 2.8], range: [8, 17], eyes: 1.25,
+    plans: [
+      { moves: ['steppeShot'], from: 4.5, to: 27, weight: 5 },
+      { moves: ['steppeShot', 'steppeNext'], from: 5, to: 24, weight: 3, delay: [0, 26] },
+      { moves: ['steppeIron'], from: 8, to: 28, weight: 1.6 },
+      { moves: ['steppeShove'], from: 0, to: 2.4, weight: 5 },
+      { moves: ['steppeShove', 'steppeNext'], from: 0, to: 2.4, weight: 3, delay: [0, 10] },
+    ],
+    patience: [44, 120], cover: 0, back: 0.5, rush: 'steppeShove', riposte: 0,
+  },
+  thrower: {
+    name: 'Fire thrower', health: 64, posture: 96, weak: null, edges: [{ bone: Bone.handL, from: -0.2, to: 0.05 }], ring: [1.8, 2.8], range: [6.5, 12.5],
+    plans: [
+      { moves: ['clayLob'], from: 4, to: 17, weight: 5 },
+      { moves: ['clayLob', 'clayLob'], from: 5, to: 15, weight: 2, delay: [0, 18] },
+      { moves: ['clayShove'], from: 0, to: 2.4, weight: 5 },
+    ],
+    patience: [70, 150], cover: 0, back: 0.5, rush: 'clayShove', riposte: 0, steady: 0.8,
+  },
+  marksman: {
+    name: 'Marksman of the Banner', health: 108, posture: 150, weak: null, edges: [{ bone: Extra.bow, from: -0.6, to: 0.62 }], ring: [1.8, 2.8], range: [10, 22], eyes: 1.45, steady: 0.5,
+    plans: [
+      { moves: ['steppeShot', 'steppeNext', 'steppeNext'], from: 5, to: 28, weight: 4, delay: [0, 30] },
+      { moves: ['steppeNext', 'steppeIron'], from: 7, to: 28, weight: 3, delay: [0, 12] },
+      { moves: ['steppeIron'], from: 8, to: 30, weight: 2.4 },
+      { moves: ['steppeShove', 'steppeShove'], from: 0, to: 2.4, weight: 4, delay: [0, 12] },
+      { moves: ['steppeShove', 'steppeIron'], from: 0, to: 2.4, weight: 3, delay: [0, 8] },
+    ],
+    patience: [30, 80], cover: 0, back: 0.6, rush: 'steppeShove', riposte: 0,
   },
   naidan: {
     name: 'Naidan', title: 'the Spear on the Shore', health: 720, posture: 270, weak: 'low', edges: [main(1.0, 2.05), main(-1.05, -0.5)], ring: [3.4, 4.6],
@@ -187,7 +218,7 @@ export const KINDS: Record<KindName, Kind> = {
 };
 
 /** How hard the world is. Attackers is how many may strike at the same time. */
-export const DIFFICULTY = { attackers: 2, gap: 50, damage: 1 } as const;
+export const DIFFICULTY = { attackers: 2, gap: 50, damage: 1, /** Frames between one shot and the next, whoever shoots. */ shots: 58 } as const;
 
 /** What a man who has not noticed him can see and hear, in metres. */
 export const SENSES = {

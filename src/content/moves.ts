@@ -150,6 +150,14 @@ export const MOVES: Record<string, Move> = {
   threeGeese: cut(30, 4, 24, 0, 0, { step: 0, shoot: 'goose', shape: 'bowShot' }),
   gateBreaker: cut(46, 4, 30, 0, 0, { step: 0, shoot: 'gate', shape: 'bowShot', firm: true }),
   fallingStars: cut(38, 4, 26, 0, 0, { step: 0, shoot: 'rain', shape: 'bowSky' }),
+  // Men with bows. Every arrow is announced.
+  steppeShot: cut(58, 3, 36, 0, 0, { warn: 34, tell: 'gold', step: 0, shoot: 'steppe', shape: 'bowShot' }),
+  steppeNext: cut(36, 3, 36, 0, 0, { warn: 26, tell: 'gold', step: 0, shoot: 'steppe', shape: 'bowShot' }),
+  steppeIron: cut(84, 3, 44, 0, 0, { warn: 56, tell: 'red', step: 0, shoot: 'iron', shape: 'bowShot' }),
+  steppeShove: cut(28, 5, 28, 14, 18, { warn: 15, step: 0.8, ideal: 1, push: 1.7, shape: 'bowShove' }),
+  // Men with pots of fire.
+  clayLob: cut(62, 3, 40, 0, 0, { warn: 40, tell: 'red', step: 0, shoot: 'clay' }),
+  clayShove: cut(27, 5, 30, 12, 20, { warn: 24, tell: 'gold', step: 0.7, ideal: 0.85, push: 1.9 }),
 };
 
 export const total = (m: Move): number => m.windup + m.active + m.recovery;

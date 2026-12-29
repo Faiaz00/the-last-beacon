@@ -159,6 +159,17 @@ export class Fight {
     return busy < DIFFICULTY.attackers && (busy === 0 || this.sinceAttack > DIFFICULTY.gap);
   }
 
+  /** The same for somebody who shoots. Arrows keep their own time, but nobody shoots into a crowd of blows. */
+  mayShoot(me: Fighter): boolean {
+    const p = this.player;
+    if (p.dead || p.bound || p.act?.name === 'finisher' || p.act?.name === 'firstCut') return false;
+    if (p.act?.kind === 'knock' && p.act.frame < 24) return false;
+    if (this.sinceShot < DIFFICULTY.shots) return false;
+    // One string at a time, so that every arrow can be seen coming.
+    const busy = this.fighters.filter((f) => f !== me && f.team === 1 && f.attacking && f.act!.frame <= f.act!.move!.windup);
+    return busy.length < DIFFICULTY.attackers && !busy.some((f) => f.act!.move!.shoot);
+  }
+
   step(dt: number, time: number): void {
     this.time = time;
     if (this.slow.left > 0) this.slow.left--;

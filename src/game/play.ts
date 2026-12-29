@@ -145,7 +145,10 @@ export class Play {
   /** Who his block should point at: first the one whose blow is on its way, then the one he looks at, then the closest. */
   private threat(): Actor | null {
     const me = this.fight.player;
-    const near = this.fight.hunters().filter((f) => me.reach(f) < 9);
+    // An arrow on its way comes before everybody else.
+    const missile = this.fight.arrows.coming(me, 0.5);
+    if (missile) return missile.from.figure as Actor;
+    const near = this.fight.hunters().filter((f) => me.reach(f) < 9 || (f.act?.move?.shoot && f.act.frame <= f.act.move.windup));
     const score = (f: Fighter): number => {
       const a = f.act;
       const coming = a?.kind === 'attack' && a.frame <= a.move!.windup + a.move!.active;

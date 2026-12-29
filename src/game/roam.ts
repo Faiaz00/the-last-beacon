@@ -85,6 +85,8 @@ export class Roam {
         if (who === this.struck && me.pack!.charms.has('wolfTooth')) me.resolve = Math.min(COMBAT.resolve, me.resolve + 1);
         const kind = place.enemies[fight.fighters.indexOf(who) - 1] as Exclude<KindName, 'toma'>;
         this.earn(coinsFor(kind, place.danger), who.x, who.mover.y + 0.8, who.z);
+        // The arrows he had left are as good as any.
+        if (who.kind.range && kind !== 'thrower') this.arrows(kind === 'marksman' ? 5 : 3, who.x, who.mover.y + 0.8, who.z);
         const boss = !!who.kind.phases;
         if (!boss && this.rng.next() > DROP_CHANCE) return;
         const roll = this.rng.next();

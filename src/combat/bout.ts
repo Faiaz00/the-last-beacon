@@ -17,6 +17,8 @@ export interface Post {
   heading?: number;
   /** The round he walks. */
   walk?: readonly (readonly [number, number])[];
+  /** Stays up there and shoots, whatever happens. */
+  hold?: boolean;
 }
 /** People who belong together: when one knows, all know. */
 export interface Camp {
@@ -146,7 +148,7 @@ export class Bout {
         f.notice = 0;
         f.mover.drawn = !!f.kind.phases ? false : f.figure.manner.walk === 'keep' && f.figure.manner.idle !== 'stand';
         const b = this.brains[w.enemy]!;
-        b.post = { x: w.x, y: f.mover.y, z: w.z, heading, walk: w.walk ?? [] };
+        b.post = { x: w.x, y: f.mover.y, z: w.z, heading, walk: w.walk ?? [], ...(w.hold ? { hold: true } : {}) };
         b.watchful = !!c.boss;
         b.calm = false;
       }
@@ -157,7 +159,8 @@ export class Bout {
   get mayCall(): Fighter | null {
     if (this.phase !== 'coming' || this.player.act || this.player.dead || this.camps[this.round]?.boss) return null;
     const near = this.left.sort((a, b) => this.player.reach(a) - this.player.reach(b))[0];
-    if (!near) return null;
+    // Nobody comes over for a duel from up there, or with a string in his hand.
+    if (!near || near.kind.range) return null;
     const d = this.player.reach(near);
     return d >= FIRST_CUT.from && d <= FIRST_CUT.to && Math.abs(near.mover.y - this.player.mover.y) < 1 ? near : null;
   }
@@ -231,7 +234,7 @@ export class Bout {
     this.struck = 0;
     this.lonely = 0;
     this.events.emit('camp', { index: this.round, camp: c });
-    const fair = player.reach(first) > FIRST_CUT.from + 0.4 && !player.attacking && this.left.every((f) => f.health === f.kind.health);
+    const fair = !this.left.some((f) => f.kind.range) && player.reach(first) > FIRST_CUT.from + 0.4 && !player.attacking && this.left.every((f) => f.health === f.kind.health);
     if (!fair) return this.charge();
     for (const b of this.brains) b.calm = true;
     this.go('coming');
