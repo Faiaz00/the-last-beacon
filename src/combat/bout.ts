@@ -1,4 +1,5 @@
 import type { KeyName } from '../content/items';
+import type { Arms } from '../content/weapons';
 import { COMBAT, FIRST_CUT } from '../content/moves';
 import { Events } from '../core/events';
 import type { Solids } from '../world/solids';
@@ -20,6 +21,8 @@ export interface Post {
   /** Stays up there and shoots, whatever happens. */
   hold?: boolean;
 }
+/** Not everybody has to be beaten for a place to be free. */
+export const extra = (c: Camp): boolean => !!c.tower || !!c.needs;
 /** People who belong together: when one knows, all know. */
 export interface Camp {
   /** Shown for a moment as it begins. */
@@ -33,6 +36,8 @@ export interface Camp {
   waits?: boolean;
   /** Holds a floor of a tower. Nobody has to go in there for the place to be free. */
   tower?: boolean;
+  /** Stands about only once he owns this. Like a tower, nobody has to beat it. */
+  needs?: Arms;
   /** The camp that comes a moment after this one has fallen. */
   then?: number;
   /** The last of them carries a key. */
@@ -91,6 +96,7 @@ export class Bout {
     this.inTurn = o.inTurn ?? false;
     this.cleared = new Set(o.cleared ?? []);
     camps.forEach((c, i) => c.waits && !o.called?.includes(i) && !this.cleared.has(i) && this.dormant.add(i));
+    this.arm();
     this.brains = fight.fighters.slice(1).map((f) => {
       const b = new Brain(f, fight);
       fight.steer(b);
@@ -112,6 +118,15 @@ export class Bout {
     while (this.cleared.has(this.round)) this.round++;
     if (!this.inTurn) this.settle();
     if (camps.length && this.cleared.size >= camps.length) this.phase = 'over';
+  }
+
+  /** Whoever waited for him to find a weapon comes to his post. */
+  arm(late = false): void {
+    this.camps.forEach((c, i) => {
+      if (!c.needs || this.cleared.has(i)) return;
+      if (!this.fight.player.pack?.found.has(c.needs)) return void this.dormant.add(i);
+      if (this.dormant.delete(i) && late) this.settle(i);
+    });
   }
 
   get player(): Fighter {
@@ -192,6 +207,7 @@ export class Bout {
     this.round = 0;
     this.cleared.clear();
     this.camps.forEach((c, i) => c.waits && this.dormant.add(i));
+    this.arm();
     this.next = null;
     this.player.resolve = 1;
     this.again();

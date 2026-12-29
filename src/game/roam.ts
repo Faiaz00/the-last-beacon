@@ -298,6 +298,8 @@ export class Roam {
       me.pack!.found.add(p.arms);
       if (p.arms === 'bow') me.pack!.gather(QUIVER.start);
       me.wants = p.arms;
+      // Word gets round. From now on they have bows as well.
+      this.bout.arm(true);
       this.world.dress(me.pack!.gear.armour, me.pack!.found.has('bow'));
       this.hud.pop(p.arms);
       this.hud.say(WEAPONS[p.arms].name, WEAPONS[p.arms].note, 4.5);
