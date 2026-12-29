@@ -67,3 +67,23 @@ describe('a captain whose turn has not come', () => {
     expect(fight.fighters.slice(1).map((f) => f.away)).toEqual([false, false]);
   });
 });
+
+describe('a lookout', () => {
+  const sees = (high: number): boolean => {
+    const solids = new Solids({ height: (_, z) => (z > 5 ? high : 0) });
+    const fight = new Fight(5);
+    fight.add(figure('toma', solids), 'toma', 0).input = new Hands();
+    fight.add(figure('swordsman', solids), 'swordsman', 1);
+    Object.assign(fight, { place: { ...fight.place, hides: () => 1, open: () => true, height: (_: number, z: number) => (z > 5 ? high : 0) } });
+    fight.player.mover.place(0, -5, 0);
+    const bout = new Bout(fight, [{ title: 'lookout', who: [{ enemy: 0, x: 0, z: 7.5, heading: Math.PI }] }], solids, { x: 0, z: -5, heading: 0 });
+    for (let i = 0; i < 400; i++) {
+      fight.step(STEP, i * STEP);
+      bout.step();
+    }
+    return fight.fighters[1]!.aware;
+  };
+  it('finds a man who stands in tall grass below him, but not one on his own level', () => {
+    expect([sees(4), sees(0)]).toEqual([true, false]);
+  });
+});

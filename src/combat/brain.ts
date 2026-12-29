@@ -78,15 +78,19 @@ export class Brain implements Command {
     const eyes = me.kind.eyes ?? 1;
     // Through a floor nothing is seen, and little is heard.
     const d = me.reach(foe);
+    // Eyes go the straight way down, not over the stairs.
+    const far = Math.hypot(foe.x - me.x, foe.z - me.z, m.y - me.mover.y);
     const level = Math.abs(m.y - me.mover.y) < 1.7;
     const S = SENSES;
     let gain = 0;
-    if (!foe.dead && d < 22 * eyes && !this.blind && !foe.pouncing) {
+    if (!foe.dead && far < 22 * eyes && !this.blind && !foe.pouncing) {
       const open = fight.place.open(me.mover, m);
-      const grass = fight.place.hides(foe.x, foe.z);
+      // From high above one looks down between the stalks. Only who crouches is still half hidden.
+      const above = clamp((me.mover.y - m.y - 1.5) / 2, 0, 1);
+      const grass = fight.place.hides(foe.x, foe.z) * (1 - above * (m.crouched ? 0.5 : 0.9));
       const range = (m.crouched ? lerp(S.crouched, S.grass, grass) : lerp(S.sight, S.crouched, grass)) * eyes;
       const off = Math.abs(wrap(me.bearing(foe) - me.mover.heading));
-      if (open && (this.watchful ? d < 13 : d < range && off < S.angle)) gain = 1 / lerp(S.quick, S.slow, clamp(d / range, 0, 1));
+      if (open && (this.watchful ? d < 13 : far < range && off < S.angle)) gain = 1 / lerp(S.quick, S.slow, clamp(far / range, 0, 1));
       const loud = (m.speed > 3.4 || m.mode === 'land' ? S.run : m.speed > 0.4 ? (m.crouched ? S.creep : S.walk) : 0) * foe.hush;
       if (d < loud * (level ? 1 : 0.6)) gain = Math.max(gain, open ? 0.9 : 0.4);
       if (d < S.near && !m.crouched) gain = Math.max(gain, 2.5);
@@ -109,11 +113,11 @@ export class Brain implements Command {
     const door = typeof by === 'string' ? null : by;
     const dx = (door?.x ?? to[0]) - me.x;
     const dz = (door?.z ?? to[1]) - me.z;
-    const far = Math.max(door ? 0.6 : 0, Math.hypot(dx, dz));
+    const left = Math.max(door ? 0.6 : 0, Math.hypot(dx, dz));
     if (this.rests > 0) this.rests--;
-    if (far > 0.5 && (this.rests === 0 || !post.walk.length)) {
-      this.x = (dx / far) * 0.55;
-      this.z = (dz / far) * 0.55;
+    if (left > 0.5 && (this.rests === 0 || !post.walk.length)) {
+      this.x = (dx / left) * 0.55;
+      this.z = (dz / left) * 0.55;
       this.face = null;
       return;
     }
