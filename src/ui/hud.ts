@@ -410,15 +410,15 @@ export class Hud {
       for (let i = 0; i < QUIVER.most; i++) {
         const on = i < n;
         const q: Ink = !on ? 'dim' : n < 4 ? 'red' : hop && i === n - 1 ? 'paper' : 'green';
-        text.write(from + 2 + i * 3, y - 1 - (hop && i === n - 1 ? 1 : 0), on ? '^' : '.', q, 1, 0.82);
-        if (on) text.write(from + 2 + i * 3, y, '|', q, 1, 0.82);
+        text.write(from + 9 + i * 3, y - 1 - (hop && i === n - 1 ? 1 : 0), on ? '^' : '.', q, 1, 0.82);
+        if (on) text.write(from + 9 + i * 3, y, '|', q, 1, 0.82);
       }
     } else if (gone || p.warded || share < 1 || this.busy > 0) this.strip(from + 2 + rattle, y - 1, wide, 1, share, 0, ink, { full, light: gone ? '/' : '%', parts: Math.max(2, Math.round(s.most / 22)), empty: gone ? 'x' : '.' });
     for (let i = 0; i < COMBAT.resolve; i++) {
       // Small flames that lean from side to side.
       const on = p.resolve >= i + 1;
       const lean = Math.sin(time * 4.2 + i * 1.9);
-      if (on || this.busy > 0) text.write(from + 3 + i * 4, y + 2, on ? (lean > 0.35 ? ')' : lean < -0.35 ? '(' : '|') : '.', on ? 'gold' : 'dim', 2, 0.7);
+      if (on || this.busy > 0) text.write(from + 8 + i * 4, y + 2, on ? (lean > 0.35 ? ')' : lean < -0.35 ? '(' : '|') : '.', on ? 'gold' : 'dim', 2, 0.7);
     }
     this.crests(w.skills, w.ink);
     // The guard itself, with what he holds. Its rim is his breath, one piece for each dash.
