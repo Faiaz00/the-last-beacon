@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import type { Bout } from '../combat/bout';
 import type { Fight } from '../combat/fight';
+import type { Missile } from '../combat/arrows';
 import type { Fighter } from '../combat/fighter';
+import { QUIVER, SHOTS } from '../content/bow';
+import { Bone } from '../actors/skeleton';
 import type { Emblem } from '../content/emblems';
 import { ITEMS } from '../content/items';
 import { GUARDS, STAMINA } from '../content/movement';
@@ -27,7 +30,7 @@ const GOALS = { x: 6, y: 5, row: 3 } as const;
 const LEARNT = 3;
 
 export interface Aims { title: string; lines: readonly { text: string; done: boolean; now: boolean; extra: boolean }[]; lead: { x: number; z: number; d: number } | null }
-type Mark = { cut?: boolean; tell: Tell; left: number; act: Fighter['act']; since: number };
+type Mark = { flies?: Missile; cut?: boolean; tell: Tell; left: number; act: Fighter['act']; since: number };
 
 /** What is to be known at a glance while fighting: shapes in the corners, light on them, and nothing in the middle. */
 export class Hud {
@@ -47,7 +50,7 @@ export class Hud {
   /** Coins that came in just now. */
   private gain = { n: 0, left: 0 };
   /** Seconds since things in the corners changed. */
-  private readonly fresh = { arms: 9, food: 9, block: 9 };
+  private readonly fresh = { arms: 9, food: 9, block: 9, quiver: 9, full: 9 };
   private readonly learnt = { parry: 0, dodge: 0 };
   /** What somebody is saying to him right now. Stays until he goes on. */
   speech: { who: string; text: string } | null = null;
@@ -74,6 +77,14 @@ export class Hud {
     this.sym = new Symbols(text);
     const { events } = fight;
     events.on('tell', ({ who, tell }) => void (tell !== 'white' && this.tells.set(who, { tell, left: 0.6, act: who.act, since: this.world.time })));
+    events.on('loose', ({ who, missile }) => {
+      const t = this.tells.get(who);
+      if (t && t.act === who.act) t.flies = missile;
+      if (!who.team) this.fresh.quiver = 0;
+    });
+    events.on('gather', () => void (this.fresh.quiver = 0));
+    events.on('full', () => void (this.fresh.full = 0));
+    events.on('empty', () => this.pop('arrow', { no: true }));
     events.on('wake', ({ who }) => void this.woke.set(who, 1.1));
     events.on('swap', ({ who }) => {
       this.busy = 4;
@@ -156,14 +167,38 @@ export class Hud {
     this.busy = Math.max(0, this.busy - dt);
     if (this.fight.hunters().length) this.busy = Math.max(this.busy, 1.5);
     this.out = clamp(this.out + (this.busy > 0 ? dt : -dt) * 5, 0, 1);
-    for (const k of ['arms', 'food', 'block'] as const) this.fresh[k] += dt;
+    for (const k of ['arms', 'food', 'block', 'quiver', 'full'] as const) this.fresh[k] += dt;
     this.names(camera);
     this.heads(dt, camera, target);
     this.own(dt, target);
     this.carried(dt);
     this.boss();
     if (!this.quiet) this.middle(dt);
+    if (!this.quiet) this.sight(camera);
     this.steps(dt, camera);
+  }
+
+  /** Where the arrow will go: a ring that closes as he pulls, with a point in the middle. */
+  private sight(camera: THREE.PerspectiveCamera): void {
+    const a = this.fight.player.archer;
+    if (!a?.busy || this.fight.player.dead) return;
+    const { text, time, p, fresh } = this;
+    p.copy(a.point).project(camera);
+    // Aimed by hand it stays in the middle, where he looks.
+    const mine = a.aiming || p.z > 1;
+    const x = mine ? text.cols / 2 : (p.x * 0.5 + 0.5) * text.cols;
+    const y = mine ? text.rows / 2 : (0.5 - p.y * 0.5) * text.rows;
+    const full = a.pull >= 1;
+    const head = a.mark && a.point.y > this.q.setFromMatrixPosition(a.mark.figure.skeleton.frames[Bone.neck]!).y + 0.02;
+    const ink: Ink = !this.fight.player.pack!.arrows ? 'red' : head ? 'yellow' : a.mark ? 'gold' : 'paper';
+    const r = 13 - 7 * a.pull + (full ? 0.35 * Math.sin(time * 16) : 0) + 2.5 * (1 - smooth(0, 0.14, fresh.quiver));
+    for (let i = 0; i < 4; i++) {
+      const at = i / 4 + 0.125;
+      this.sym.arc(x, y, r, at - 0.085, at + 0.085, full ? '#' : '*', full ? ink : 'paper', 0.6);
+    }
+    for (const [dx, dy, ch] of [[-3, 0, '-'], [3, 0, '-'], [0, -3, '|'], [0, 3, '|']] as const) text.write(Math.round(x) + dx, Math.round(y) + dy, ch, ink, 1, 0.5);
+    text.write(Math.round(x) - 1, Math.round(y) - 1, head ? '*' : '+', ink, 2, 0.5);
+    if (fresh.full < 0.2) this.sym.arc(x, y, r + 1 + fresh.full * 16, 0, 1, '*', 'gold', 0.1);
   }
 
   /** The list at the top left. A finished line is ticked before it goes, and a new chapter is written in letter by letter. */
@@ -355,7 +390,17 @@ export class Hud {
     const share = gone ? 1 - s.gone / s.wait : s.now / s.most;
     const rattle = fresh.block < 0.25 ? Math.round(Math.sin(fresh.block * 60)) : 0;
     const [full, ink]: [string, Ink] = gone ? ['/', 'red'] : p.warded ? ['X', 'paper'] : [share < 0.35 ? '-' : '=', share < 0.35 ? 'red' : 'gold'];
-    if (gone || p.warded || share < 1 || this.busy > 0) this.strip(from + 2 + rattle, y - 1, wide, 1, share, 0, ink, { full, light: gone ? '/' : '%', parts: Math.max(2, Math.round(s.most / 22)), empty: gone ? 'x' : '.' });
+    if (p.arms === 'bow') {
+      // No block with a bow: here stand his arrows.
+      const n = p.pack!.arrows;
+      const hop = fresh.quiver < 0.2 ? 1 : 0;
+      for (let i = 0; i < QUIVER.most; i++) {
+        const on = i < n;
+        const q: Ink = !on ? 'dim' : n < 4 ? 'red' : hop && i === n - 1 ? 'paper' : 'green';
+        text.write(from + 2 + i * 3, y - 1 - (hop && i === n - 1 ? 1 : 0), on ? '^' : '.', q, 1, 0.82);
+        if (on) text.write(from + 2 + i * 3, y, '|', q, 1, 0.82);
+      }
+    } else if (gone || p.warded || share < 1 || this.busy > 0) this.strip(from + 2 + rattle, y - 1, wide, 1, share, 0, ink, { full, light: gone ? '/' : '%', parts: Math.max(2, Math.round(s.most / 22)), empty: gone ? 'x' : '.' });
     for (let i = 0; i < COMBAT.resolve; i++) {
       // Small flames that lean from side to side.
       const on = p.resolve >= i + 1;
@@ -440,13 +485,26 @@ export class Hud {
     if (got) text.write(cx - 4, y - 10 - Math.round((1 - this.gain.left / 2.6) * 5), `+${this.gain.n}`, 'gold', 2, 0.5);
   }
 
+  /** It has gone by. */
+  private past(m: Missile): boolean {
+    const me = this.fight.player;
+    return (me.x - m.at.x) * m.v.x + (me.z - m.at.z) * m.v.z < 0;
+  }
+  /** Frames until something that was or will be shot gets to him. */
+  private due(t: Mark, f: Fighter): number {
+    const a = t.act!;
+    const shot = SHOTS[a.move!.shoot!];
+    if (t.flies) return 60 * (t.flies.land ? t.flies.flight - t.flies.age : this.p.set(this.fight.player.x, this.fight.player.mover.y + 1.2, this.fight.player.z).distanceTo(t.flies.at) / shot.speed[1]);
+    return Math.max(0, a.move!.windup - a.frame) + 60 * (shot.lob ?? Math.max(0, this.fight.player.reach(f) - 0.6) / shot.speed[1]);
+  }
+
   /** What stands over the heads of enemies: how much is left in them, and what they know. */
   private heads(dt: number, camera: THREE.PerspectiveCamera, target: Fighter | null): void {
     const { text, world, fight, p } = this;
     // A mark stays until the blow has fallen.
     for (const [f, t] of this.tells) {
       const a = t.act;
-      const over = a?.move ? f.act !== a || a.frame > a.move.windup + a.move.active : (t.left -= dt) <= 0;
+      const over = a?.move?.shoot ? (t.flies ? t.flies.state !== 'fly' || t.flies.from !== f || t.flies.struck.has(fight.player) || (!t.flies.land && this.past(t.flies)) : f.act !== a) : a?.move ? f.act !== a || a.frame > a.move.windup + a.move.active : (t.left -= dt) <= 0;
       if (!over && !f.dead) continue;
       this.tells.delete(f);
       // A red one came down and he was not there.
@@ -458,7 +516,7 @@ export class Hud {
       if (f.team === 0 || f.away || (f.dead && f.sinceHurt > 40)) continue;
       const was = this.was(f, dt);
       const d = me.reach(f);
-      if (d > 24) continue;
+      if (d > (f.kind.range ? 38 : 24)) continue;
       p.set(f.x, f.mover.y + (f.mover.crouched ? 1.5 : 2.02) * f.figure.manner.scale, f.z);
       const { x, y, z } = camera.position;
       const aside = this.q.copy(p).applyMatrix4(camera.matrixWorldInverse).x;
@@ -466,7 +524,7 @@ export class Hud {
       p.project(camera);
       const outside = p.z > 1 || Math.abs(p.x) > 0.97;
       const told = this.tells.get(f);
-      if (told && outside && d < 7) this.aside(told, aside);
+      if (told && outside && (d < 7 || told.act?.move?.shoot)) this.aside(told, aside);
       if (hidden || outside) continue;
       const col = Math.round((p.x * 0.5 + 0.5) * text.cols);
       const row = clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 12, text.rows - 24);
@@ -506,7 +564,8 @@ export class Hud {
     const { text, p } = this;
     const age = this.world.time - told.since;
     const move = told.act?.move;
-    const left = move && f.act === told.act ? clamp((move.windup - told.act!.frame) / (move.warn ?? 30), 0, 1) : 0.4;
+    const due = move?.shoot ? this.due(told, f) : 0;
+    const left = move?.shoot ? clamp(due / ((move.warn ?? 30) + 24), 0, 1) : move && f.act === told.act ? clamp((move.windup - told.act!.frame) / (move.warn ?? 30), 0, 1) : 0.4;
     const gold = told.tell === 'gold';
     const color: Ink = gold ? 'yellow' : 'scarlet';
     const big = (d < 11 ? 1 : 0.62) * smooth(0, 0.09, age) * (1 + 0.09 * Math.sin(age * 24)) * (1 + 0.35 * (1 - left));
@@ -523,11 +582,11 @@ export class Hud {
     const r = 5.6 * big + left * 9;
     // It opened a first cut, where letting go is the answer.
     const cutting = (told.cut ??= this.bout.phase === 'firstCut');
-    const ripe = cutting || (gold && !!move && f.act === told.act && move.windup - told.act!.frame <= COMBAT.parry.marked);
+    const ripe = cutting || (gold && !!move?.shoot && due <= COMBAT.parry.marked) || (gold && !!move && !move.shoot && f.act === told.act && move.windup - told.act!.frame <= COMBAT.parry.marked);
     for (const o of [0, 0.8, 1.6]) this.sym.arc(cx, cy, r + o, 0, 1, ripe ? '#' : '*', ripe ? 'paper' : color, 0.7);
     // Until he has done it a few times, the button is shown, and it goes down when it should.
     if (cutting) this.sym.press(Math.round(cx + 30), Math.round(cy), this.input.device === 'pad' ? 'X' : 'left', false, color, 2);
-    else if (d < 11 && this.hints && this.learnt[gold ? 'parry' : 'dodge'] < LEARNT) {
+    else if ((d < 11 || move?.shoot) && this.hints && this.learnt[gold ? 'parry' : 'dodge'] < LEARNT) {
       const pad = this.input.device === 'pad';
       this.sym.press(Math.round(cx + 30), Math.round(cy), gold ? (pad ? 'LB' : 'right') : pad ? 'LT' : 'Q', gold ? ripe : left < 0.22, color, 2);
     }

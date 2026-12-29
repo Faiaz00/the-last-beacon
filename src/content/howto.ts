@@ -11,7 +11,7 @@ export const STRIKES: readonly { name: string; color: Color; mark: boolean; answ
 
 export const LESSONS: readonly { title: string; lines: readonly string[] }[] = [
   { title: 'parry', lines: ['only the moment counts, not where he looks.', 'each one gives a part of the block back at once'] },
-  { title: 'block', lines: ['turns to the enemy by itself while he walks.', 'too many blows break it, then it needs a few seconds'] },
+  { title: 'block', lines: ['turns to the enemy by itself while he walks.', 'too many blows break it, then it needs a few seconds. arrows can be blocked and parried too'] },
   { title: 'break them', lines: ['the blue bar is balance. empty, or stunned:', 'strike hard, or end it when the game says so'] },
 ];
 
@@ -23,5 +23,5 @@ export const ISLAND: readonly { title: string; lines: readonly string[] }[] = [
   { title: 'unseen', lines: ['C crouches. tall grass hides him. from behind and unseen,', 'one cut is worth three'] },
   { title: 'climbing', lines: ['E takes hold of rods, sills and edges. W S A D climb on, Space leaps, Q lets go.', 'E at a window goes in. left mouse strikes the man behind it, or below him'] },
   { title: 'chests', lines: ['each stands in its own light. pale and blue ones just open.', 'violet needs a bronze key, gold a gold one. leaders of groups carry them'] },
-  { title: 'weapons', lines: ['the sword has three guards, G changes them, and each beats another enemy.', 'daggers are quick and quiet, nunchucks break balance'] },
+  { title: 'weapons', lines: ['the sword has three guards, G changes them, and each beats another enemy.', 'daggers are quick and quiet, nunchucks break balance. a bow lies in a gold chest:', 'right mouse aims, hold left to pull, let go. walk over arrows to take them back'] },
 ];

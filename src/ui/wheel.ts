@@ -6,10 +6,12 @@ import type { TextGrid } from './textgrid';
 
 export type Choice = { arms: Arms } | { item: ItemName };
 /** Clockwise from the top. Weapons above, things to eat below. */
-const SLOTS: readonly { choice: Choice; angle: number }[] = [
-  { choice: { arms: 'sword' }, angle: 0 }, { choice: { arms: 'daggers' }, angle: 60 }, { choice: { item: 'salve' }, angle: 120 },
-  { choice: { item: 'gourd' }, angle: 180 }, { choice: { item: 'riceBall' }, angle: 240 }, { choice: { arms: 'nunchucks' }, angle: 300 },
-];
+const FIRST: readonly Choice[] = [{ arms: 'sword' }, { arms: 'daggers' }, { item: 'salve' }, { item: 'gourd' }, { item: 'riceBall' }, { arms: 'nunchucks' }];
+/** A weapon he found gets its own place, and the others move together. */
+const slots = (pack: Pack): { choice: Choice; angle: number }[] => {
+  const all = [...FIRST, ...pack.arms.filter((a) => !FIRST.some((c) => 'arms' in c && c.arms === a)).map((arms) => ({ arms }))];
+  return all.map((choice, i) => ({ choice, angle: (i * 360) / all.length }));
+};
 
 /** Held open while time crawls. Pushing the mouse or stick toward a slot chooses it. */
 export class Wheel {
@@ -18,9 +20,11 @@ export class Wheel {
   private y = 0;
   private time = 0;
   pick: Choice | null = null;
+  private slots: { choice: Choice; angle: number }[] = [];
 
-  begin(): void {
+  begin(pack: Pack): void {
     this.open = true;
+    this.slots = slots(pack);
     this.x = this.y = this.time = 0;
     this.pick = null;
   }
@@ -37,7 +41,7 @@ export class Wheel {
     if (l < 0.07) return;
     const a = (Math.atan2(this.x, -this.y) * 180) / Math.PI;
     let low = 999;
-    for (const s of SLOTS) {
+    for (const s of this.slots) {
       const off = Math.abs(((a - s.angle + 540) % 360) - 180);
       if (off < low) [low, this.pick] = [off, s.choice];
     }
@@ -60,7 +64,7 @@ export class Wheel {
         text.write(Math.round(cx + Math.sin(a) * r * 1.5 * grow), Math.round(cy - Math.cos(a) * r * grow), ch, 'dim', 1, 0.5);
       }
     }
-    for (const { choice, angle } of SLOTS) {
+    for (const { choice, angle } of this.slots) {
       const a = (angle * Math.PI) / 180;
       const on = this.pick !== null && JSON.stringify(this.pick) === JSON.stringify(choice);
       const has = 'arms' in choice || pack.items[choice.item] > 0;
@@ -74,7 +78,8 @@ export class Wheel {
         // One point for each he has, and an empty one for each he could carry.
         const most = ITEMS[choice.item].most;
         for (let i = 0; i < most; i++) text.write(Math.round(x - most * 1.5 + i * 3), Math.round(y + art.length + 1), i < pack.items[choice.item] ? 'o' : '.', i < pack.items[choice.item] ? 'green' : 'dim', 2, 0.6);
-      } else if (choice.arms === arms) text.write(Math.round(x - 3), Math.round(y + art.length + 1), '===', 'gold', 2, 0.6);
+      } else if (choice.arms === 'bow' && choice.arms !== arms) text.write(Math.round(x - 3), Math.round(y + art.length + 1), String(pack.arrows), pack.arrows ? 'green' : 'red', 2, 0.6);
+      else if (choice.arms === arms) text.write(Math.round(x - 3), Math.round(y + art.length + 1), '===', 'gold', 2, 0.6);
     }
     // The needle in the middle points where he is pushing.
     const l = Math.hypot(this.x, this.y);

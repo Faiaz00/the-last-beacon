@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import type { Actor } from '../actors/actor';
 import type { Blow, Fight } from '../combat/fight';
 import type { Fighter } from '../combat/fighter';
+import type { Missile } from '../combat/arrows';
+import { SHOTS } from '../content/bow';
 import type { Tell } from '../content/moves';
 import type { CameraRig } from '../camera/rig';
 import { Rng } from '../core/rng';
@@ -24,11 +26,16 @@ const JADE: Rgb = [0.7, 2.0, 1.0];
 const FOAM: Rgb = [0.75, 0.85, 0.95];
 
 const HOT = codes("*+'\\/x");
+const FLAME = codes("^*'(){");
 const DRIP = codes(",;'*:\"%");
 const DUST = codes('.,:;~');
 const DROP = codes("'\"o.,:");
 const SHARD = codes('#%&=<>/');
-const [DASH, RING, STAR, GLOW] = codes('-o*+') as [number, number, number, number];
+const [DASH, RING, STAR, GLOW, HEAD, FEATHER, CROSS] = codes('-o*+>=x') as [number, number, number, number, number, number, number];
+const CLAY: Rgb = [0.75, 0.34, 0.17];
+const SHAFT: Rgb = [0.95, 0.74, 0.46];
+const DOWN: Rgb = [1.0, 0.93, 0.82];
+const FIRE: readonly Rgb[] = [[3.2, 1.9, 0.5], [3.0, 1.0, 0.2], [2.2, 0.4, 0.08]];
 
 /** Everything a blow throws into the air, and the push it gives the view. Never feeds back into the fight. */
 export class Effects {
@@ -94,6 +101,28 @@ export class Effects {
           this.bursts.add({ x: at.x + Math.cos(a) * r, y: at.y + this.rng.range(0.1, 1.2), z: at.z + Math.sin(a) * r, vy: this.rng.range(0.5, 1.2), life: this.rng.range(0.6, 1.2), code: GLOW, color: JADE, size: 0.07, glow: true, delay: this.rng.range(0, 0.3) }, world.time);
         }
       }),
+      events.on('loose', ({ who, missile: m }) => {
+        // The string hums.
+        const n = m.kind === 'gate' ? 26 : 7;
+        this.throw(m.at, n, m.kind === 'gate' || m.kind === 'goose' ? GOLD : STEEL, HOT, m.kind === 'gate' ? 4 : 1.6, 0.22, 0.05);
+        if (m.kind === 'gate') this.ring(m.at, WHITE, 1.2);
+        if (who.team === 0) this.rig.kick(-m.way.x * 0.3 * m.pull, 0, -m.way.z * 0.3 * m.pull, 10 + 24 * m.pull);
+      }),
+      events.on('stuck', ({ missile: m, body }) => {
+        if (!body) this.throw(m.at, 9, this.ground, SHARD, 1.7, 0.45, 0.05, { gravity: 6, lit: true, way: m.way.clone().negate() });
+      }),
+      events.on('burst', ({ at, reach }) => {
+        this.throw(at, 34, CLAY, SHARD, 6, 0.8, 0.09, { gravity: 9, up: 2, lit: true });
+        for (const c of FIRE) this.throw(at, 26, c, FLAME, 4.6, 0.6, 0.11, { gravity: -1.5, up: 1.6 });
+        this.ring(new THREE.Vector3(at.x, at.y + 0.1, at.z), EMBER, reach);
+        const d = this.rig.camera.position.distanceTo(at);
+        this.rig.kick(0, 2.2 / (1 + d * 0.25), 0, 60 / (1 + d * 0.3));
+      }),
+      events.on('burn', ({ who }) => this.throw(this.chest(who), 10, FIRE[1]!, FLAME, 1.4, 0.5, 0.08, { gravity: -2, up: 1 })),
+      events.on('gather', ({ at, n }) => {
+        const m = this.fight.player.mover;
+        for (let i = 0; i < 4 + n * 2; i++) this.bursts.add({ x: at.x, y: at.y, z: at.z, vx: (m.x - at.x) * 2, vy: (m.y + 1.3 - at.y) * 2 + this.rng.range(-0.6, 0.9), vz: (m.z - at.z) * 2, life: 0.45, code: i % 3 ? DASH : GLOW, color: DOWN, size: 0.08, glow: true, how: i % 3 ? 'along' : 'spin', delay: i * 0.02 }, this.world.time);
+      }),
       events.on('phase', ({ who }) => {
         const at = this.chest(who);
         this.throw(at, 60, EMBER, HOT, 6, 0.9, 0.09, { gravity: 2, up: 1.5 });
@@ -112,6 +141,54 @@ export class Effects {
     // A dark one behind it keeps it clear in front of red leaves and bright sky.
     this.bursts.hold({ x: at.x, y: at.y - size * 0.02, z: at.z, code: STAR, color: [0, 0, 0], size: size * 1.3, glow: true });
     this.bursts.hold({ x: at.x, y: at.y, z: at.z, code: STAR, color: tell === 'gold' ? MARK : ALARM, size, glow: true });
+  }
+
+  /** Everything that flies or sticks somewhere, drawn anew for every picture. */
+  flying(): void {
+    const { bursts, fight, world } = this;
+    const { all } = fight.arrows;
+    const eye = this.rig.camera.position;
+    const near = all.length > 34 ? [...all].sort((a, b) => Number(b.state === 'fly') - Number(a.state === 'fly') || a.at.distanceToSquared(eye) - b.at.distanceToSquared(eye)).slice(0, 34) : all;
+    for (const m of near) {
+      const shot = SHOTS[m.kind];
+      const foe = m.from.team === 1;
+      if (shot.lob) {
+        this.pot(m, shot.burst!.reach);
+        continue;
+      }
+      const on = m.state === 'fly';
+      const hot = on && (m.tell !== 'white' || shot.ink === 'gold');
+      const tip: Rgb = !on ? STEEL : m.tell === 'gold' ? MARK : m.tell === 'red' ? ALARM : shot.ink === 'gold' ? GOLD : WHITE;
+      const d = m.at.distanceTo(eye);
+      // Far away it is drawn larger, or nobody would see it coming.
+      const k = on ? 1 + Math.min(1.6, d * (foe ? 0.07 : 0.04)) : 1;
+      const long = m.body ? 0.55 : 0.78;
+      for (let i = 0; i < 6; i++) {
+        const back = (i / 5) * long * k;
+        const code = i === 0 ? HEAD : i > 3 ? FEATHER : DASH;
+        if (i === 0 && !on) continue;
+        bursts.hold({ x: m.at.x - m.way.x * back, y: m.at.y - m.way.y * back, z: m.at.z - m.way.z * back, vx: m.way.x, vy: m.way.y, vz: m.way.z, code, color: i === 0 ? tip : i > 3 ? DOWN : hot ? tip : SHAFT, size: (i === 0 ? 0.2 : i > 3 ? 0.15 : 0.13) * k, glow: on, how: 'stay' });
+      }
+      // What can be taken back twinkles now and then.
+      if (m.state === 'still' && !(m.body && !m.body.who.dead) && fight.player.pack?.found.has('bow') && Math.sin(world.time * 3 + m.id * 2.1) > 0.86) bursts.hold({ x: m.at.x - m.way.x * long, y: m.at.y - m.way.y * long + 0.05, z: m.at.z - m.way.z * long, code: STAR, color: WHITE, size: 0.12, glow: true });
+    }
+  }
+
+  /** A pot of fire on its way, and the place on the ground where it will come down. */
+  private pot(m: Missile, reach: number): void {
+    if (m.state !== 'fly') return;
+    const { bursts } = this;
+    const { at, land } = m;
+    for (const [dx, dy, c, s] of [[0, 0, RING, 0.34], [0.03, 0.02, RING, 0.22], [0, 0.16, STAR, 0.2]] as const) bursts.hold({ x: at.x + dx, y: at.y + dy, z: at.z, code: c, color: c === STAR ? FIRE[0]! : CLAY, size: s, glow: c === STAR, spin: m.age * 9 });
+    if (!land) return;
+    const t = Math.min(1, m.age / m.flight);
+    const y = land.y + 0.07;
+    for (const [r, n, c, s] of [[reach, 30, CROSS, 0.17], [reach * (1 - t) + 0.12, 16, RING, 0.13]] as const) {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.283 + this.world.time * (c === CROSS ? 0.8 : -2);
+        bursts.hold({ x: land.x + Math.sin(a) * r, y, z: land.z + Math.cos(a) * r, code: c, color: ALARM, size: s, glow: true });
+      }
+    }
   }
 
   /** Stars that go round the head of everyone who is stunned. They go out one after another until he is himself again. */
@@ -181,6 +258,7 @@ export class Effects {
     const push = (k: number, punch = 0): void => this.rig.kick(way.x * k, way.y * k * 0.7, way.z * k, punch);
     if (outcome === 'hit') {
       const n = b.crit || b.unseen ? 46 : heavy ? 34 : 18;
+      if (b.head) this.throw(at, 18, GOLD, HOT, 5.5, 0.4, 0.08, { along: true });
       this.throw(at, n, INK, DRIP, heavy ? 4.2 : 3, 0.7, 0.07, { way, gravity: 8, lit: true });
       this.throw(at, heavy ? 12 : 6, WHITE, HOT, 5, 0.18, 0.06, { way, along: true });
       this.put(at, STAR, WHITE, heavy ? 0.42 : 0.28, 0.1);
@@ -212,10 +290,31 @@ export class Effects {
   step(): void {
     const { world, fight, rng, bursts } = this;
     const { time } = world;
+    for (const m of fight.arrows.all) {
+      if (m.state !== 'fly') continue;
+      const { ink, lob } = SHOTS[m.kind];
+      if (lob) {
+        bursts.add({ x: m.at.x, y: m.at.y + 0.15, z: m.at.z, vx: rng.range(-0.4, 0.4), vy: rng.range(0, 0.8), vz: rng.range(-0.4, 0.4), life: 0.5, code: rng.pick(HOT), color: rng.pick(FIRE), size: 0.08, glow: true, drag: 1 }, time);
+        continue;
+      }
+      const color: Rgb = m.tell === 'gold' ? [1.6, 1.3, 0.1] : m.tell === 'red' ? [1.5, 0.02, 0.01] : ink === 'gold' ? GOLD : [0.9, 0.95, 1.05];
+      for (let i = 0; i < 3; i++) {
+        const k = (i + rng.next()) / 3;
+        bursts.add({ x: m.was.x + (m.at.x - m.was.x) * k, y: m.was.y + (m.at.y - m.was.y) * k, z: m.was.z + (m.at.z - m.was.z) * k, vx: m.way.x, vy: m.way.y, vz: m.way.z, life: 0.14 + 0.16 * m.pull, code: DASH, color, size: 0.09, glow: true, how: 'stay' }, time);
+      }
+    }
+    for (const f of fight.arrows.fires) {
+      const k = Math.min(1, f.left / 1.2);
+      for (let i = 0; i < 2; i++) {
+        const a = rng.range(0, 6.283);
+        const r = f.reach * Math.sqrt(rng.next());
+        bursts.add({ x: f.x + Math.sin(a) * r, y: f.y + 0.06, z: f.z + Math.cos(a) * r, vy: rng.range(0.7, 1.9) * (0.4 + 0.6 * k), life: rng.range(0.35, 0.75), code: rng.pick(FLAME), color: rng.pick(FIRE), size: rng.range(0.14, 0.26) * (0.5 + 0.5 * k), glow: true, drag: 0.6, spin: rng.range(-0.5, 0.5) }, time);
+      }
+    }
     for (const f of fight.fighters) {
       if (f.away) continue;
       const m = f.mover;
-      const live = f.live && f.pause === 0;
+      const live = f.live && f.pause === 0 && !f.act!.move!.shoot;
       if (live) {
         for (const n of f.act!.move!.blades ?? [0]) {
           const { edge, was } = f.blades[n]!;

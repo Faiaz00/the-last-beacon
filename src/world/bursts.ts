@@ -5,7 +5,7 @@ import { freeLetterMaterials, stripGeometry } from './letters';
 
 const COUNT = 900;
 /** Slots at the end for letters that are placed anew for every picture. */
-const HELD = 64;
+const HELD = 300;
 
 const VERT = /* glsl */ `
 in vec3 position;

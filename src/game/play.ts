@@ -19,7 +19,7 @@ import { Effects } from './effects';
 import type { Journey } from './journey';
 import { Settings } from './settings';
 import { Roam } from './roam';
-import { BOW } from '../content/bow';
+import { BOW, QUIVER } from '../content/bow';
 import { FINAL } from '../content/ending';
 import { GAIN, GEAR } from '../content/gear';
 import { VIEW_REACH } from '../content/settings';
@@ -191,7 +191,7 @@ export class Play {
     if (input.presses.take('menu')) this.pause();
     if (bout.phase === 'firstCut' && bout.rival) pilot.target = bout.rival.figure as Actor;
     if (wheel.open !== (input.held('wheel') && !me.dead)) {
-      if (!wheel.open) wheel.begin();
+      if (!wheel.open) wheel.begin(me.pack!);
       else {
         const c = wheel.end();
         if (c && 'arms' in c) {
@@ -271,7 +271,7 @@ export class Play {
     this.nested = false;
     this.still = true;
     this.input.page = true;
-    this.book.begin(tab, this.roam?.place.id ?? null);
+    this.book.begin(tab, this.roam?.place.id ?? null, this.fight.player.pack!.found.has('bow'));
     this.hud.quiet = true;
   }
 
@@ -301,7 +301,7 @@ export class Play {
     if (this.occupied) return menu.refuse('not at this moment');
     menu.open = false;
     this.nested = true;
-    book.begin(c.tab, this.roam?.place.id ?? null);
+    book.begin(c.tab, this.roam?.place.id ?? null, this.fight.player.pack!.found.has('bow'));
   }
 
   /** The hands while the world stands still for a page. */
@@ -379,6 +379,12 @@ export class Play {
         book.answer(`${it.name}, ${pack.items[o.item]} in the bag now`, true);
         break;
       }
+      case 'arrows':
+        if (later()) return;
+        if (pack.arrows >= QUIVER.most) return book.answer('the quiver is full', false);
+        if (!pack.bundle()) return book.answer(`${QUIVER.cost - pack.coins} coins short`, false);
+        book.answer(`${pack.arrows} arrows in the quiver now`, true);
+        break;
       case 'ping': {
         const here = o.to === roam!.place.id;
         journey!.ping = here || journey!.ping === o.to ? null : o.to;
@@ -455,6 +461,7 @@ export class Play {
     this.hud.draw(dt, this.rig.camera, this.target);
     if (this.wheel.open) this.wheel.draw(text, dt, this.fight.player.arms, this.fight.player.pack!);
     this.effects.dizzy();
+    this.effects.flying();
   }
 
   /** The fire has caught. What it was for is told in a few lines, and then he may go on walking. */

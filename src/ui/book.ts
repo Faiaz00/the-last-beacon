@@ -1,5 +1,6 @@
 import type { Fighter } from '../combat/fighter';
 import { GLYPHS } from '../content/emblems';
+import { QUIVER } from '../content/bow';
 import { GEAR, TOP, type GearName } from '../content/gear';
 import { CHARMS, ITEMS, KEY_NAMES, KEYS, type ItemName } from '../content/items';
 import type { PlaceId } from '../content/places';
@@ -16,17 +17,19 @@ const TABS: readonly Tab[] = ['bag', 'upgrades', 'map'];
 
 /** Something he decided on a page. */
 export type Order =
-  | { do: 'hold'; arms: Arms } | { do: 'eat'; item: ItemName } | { do: 'improve'; gear: GearName } | { do: 'buy'; item: ItemName }
+  | { do: 'hold'; arms: Arms } | { do: 'eat'; item: ItemName } | { do: 'improve'; gear: GearName } | { do: 'buy'; item: ItemName } | { do: 'arrows' }
   | { do: 'go'; to: PlaceId } | { do: 'ping'; to: PlaceId } | { do: 'close' };
 
-type Card = { gear: GearName } | { item: ItemName };
+type Card = { gear: GearName } | { item: ItemName } | { arrows: true };
 /** Two rows of four, the same in the bag and among the upgrades. */
 const CARDS: readonly Card[] = [
   { gear: 'sword' }, { gear: 'daggers' }, { gear: 'nunchucks' }, { gear: 'armour' },
   { item: 'riceBall' }, { item: 'gourd' }, { item: 'salve' }, { gear: 'guard' },
 ];
-const ACROSS = 4;
-const CARD = { left: 14, top: 22, w: 70, h: 31, dx: 74, dy: 34 } as const;
+/** With the bow there is one more in each row, and all of them stand closer. */
+const MORE: readonly Card[] = [...CARDS.slice(0, 3), { gear: 'bow' }, ...CARDS.slice(3, 7), { arrows: true }, CARDS[7]!];
+const CARD = { left: 14, top: 22, w: 70, h: 31, dx: 74, dy: 34 };
+const LESS = { ...CARD, w: 57, dx: 59.5 };
 const isArms = (g: GearName): g is Arms => g in WEAPONS;
 
 /** Everything there is to look up while the world stands still: what he carries, what can be made better, the island. */
@@ -40,13 +43,25 @@ export class Book {
   /** Places can only be shown where there is an island around him. */
   mapped = true;
   private at = 0;
+  private bow = false;
+  private get set(): readonly Card[] {
+    return this.bow ? MORE : CARDS;
+  }
+  private get across(): number {
+    return this.set.length / 2;
+  }
+  private get card(): typeof CARD {
+    return this.bow ? LESS : CARD;
+  }
   private time = 0;
   private flash = 0;
   private zones: { col: number; row: number; w: number; h: number; hover?: () => void; click?: () => Order | null }[] = [];
   private pointer = { col: -1, row: -1, shown: false };
 
-  begin(tab: Tab, here: PlaceId | null): void {
+  begin(tab: Tab, here: PlaceId | null, bow = false): void {
     this.open = true;
+    if (bow !== this.bow) this.at = 0;
+    this.bow = bow;
     this.mapped = here !== null;
     this.pointer.shown = false;
     if (here) this.scroll.picked = here;
@@ -78,9 +93,10 @@ export class Book {
       if (this.scroll.move(dx, dy)) this.events.emit('pick', null);
       return;
     }
-    const col = ((this.at % ACROSS) + dx + ACROSS) % ACROSS;
-    const row = (Math.floor(this.at / ACROSS) + dy + 2) % 2;
-    this.choose(row * ACROSS + col);
+    const n = this.across;
+    const col = ((this.at % n) + dx + n) % n;
+    const row = (Math.floor(this.at / n) + dy + 2) % 2;
+    this.choose(row * n + col);
   }
   private choose(i: number): void {
     if (i === this.at) return;
@@ -140,7 +156,12 @@ export class Book {
 
   private act(me: Fighter): Order | null {
     if (this.tab === 'map') return { do: 'go', to: this.scroll.picked };
-    const c = CARDS[this.at]!;
+    const c = this.set[this.at]!;
+    if ('arrows' in c) {
+      if (this.tab === 'upgrades') return { do: 'arrows' };
+      this.answer('they are for the bow. those that lie about can be used again', false);
+      return null;
+    }
     if (this.tab === 'upgrades') return 'gear' in c ? { do: 'improve', gear: c.gear } : { do: 'buy', item: c.item };
     if ('item' in c) return { do: 'eat', item: c.item };
     if (isArms(c.gear)) return { do: 'hold', arms: c.gear };
@@ -195,40 +216,43 @@ export class Book {
     const charms = own.length > 2 ? `${CHARMS[last!].name}: ${CHARMS[last!].note}` : own.map((c) => `${CHARMS[c].name}: ${CHARMS[c].note}`).join(', ');
     if (!shop && own.length > 2) text.write(14, 18, own.slice(0, -1).reverse().map((c) => CHARMS[c].name.toLowerCase()).join(', ').slice(0, Math.floor((text.cols - 28) / 2)), 'paper', 2, 0.97);
     text.write(14, 15, shop ? 'coins come from everyone he beats, and from every group that is gone' : charms || 'no charm yet. they lie about the island, and in its better chests', charms && !shop ? 'gold' : 'dim', 2, 0.97);
-    CARDS.forEach((c, i) => {
-      const x = CARD.left + (i % ACROSS) * CARD.dx;
-      const y = CARD.top + Math.floor(i / ACROSS) * CARD.dy;
+    const { card, across } = this;
+    this.set.forEach((c, i) => {
+      const x = Math.round(card.left + (i % across) * card.dx);
+      const y = card.top + Math.floor(i / across) * card.dy;
       const on = i === this.at;
       const gear = 'gear' in c ? c.gear : null;
-      const cost = 'gear' in c ? pack.price(c.gear) : ITEMS[c.item].cost;
-      const full = 'item' in c && pack.items[c.item] >= ITEMS[c.item].most;
+      const quiver = 'arrows' in c;
+      const cost = 'gear' in c ? pack.price(c.gear) : quiver ? QUIVER.cost : ITEMS[c.item].cost;
+      const [many, most] = quiver ? [pack.arrows, QUIVER.most] : 'item' in c ? [pack.items[c.item], ITEMS[c.item].most] : [0, 0];
+      const full = !gear && many >= most;
       const can = cost !== null && !full && pack.coins >= cost;
-      const has = 'gear' in c || pack.items[c.item] > 0;
+      const has = !!gear || many > 0;
       this.frame(text, x, y, on);
-      const art = GLYPHS['gear' in c ? c.gear : c.item];
+      const art = GLYPHS['gear' in c ? c.gear : quiver ? 'arrows' : c.item];
       const w = Math.max(...art.map((l) => l.length)) * 2;
       const lift = on ? Math.round(0.5 + 0.5 * Math.sin(t * 3)) : 0;
       const ink: Color = on ? 'gold' : has || shop ? 'paper' : 'dim';
-      art.forEach((l, k) => text.write(Math.round(x + CARD.w / 2 - w / 2), y + 5 - lift + k * 2, l, ink, 2, 0.97));
-      const mid = (row: number, s: string, color: Color): void => text.write(Math.round(x + CARD.w / 2 - s.length), y + row, s, color, 2, 0.97);
-      mid(19, 'gear' in c ? GEAR[c.gear].names[pack.gear[c.gear]]! : ITEMS[c.item].name, ink);
-      mid(22, 'gear' in c ? this.pips(pack.gear[c.gear]) : `${pack.items[c.item]} of ${ITEMS[c.item].most}`, 'gear' in c ? 'gold' : 'paper');
-      if (shop) mid(26, cost === null ? 'nothing better exists' : full ? 'his bag is full' : `${cost} coins`, can ? 'gold' : cost === null ? 'dim' : 'red');
+      art.forEach((l, k) => text.write(Math.round(x + card.w / 2 - w / 2), y + 5 - lift + k * 2, l, ink, 2, 0.97));
+      const mid = (row: number, s: string, color: Color): void => text.write(Math.round(x + card.w / 2 - s.length), y + row, s, color, 2, 0.97);
+      mid(19, 'gear' in c ? GEAR[c.gear].names[pack.gear[c.gear]]! : quiver ? 'Arrows' : ITEMS[c.item].name, ink);
+      mid(22, 'gear' in c ? this.pips(pack.gear[c.gear]) : `${many} of ${most}`, 'gear' in c ? 'gold' : 'paper');
+      if (shop) mid(26, cost === null ? 'nothing better exists' : full ? (quiver ? 'the quiver is full' : 'his bag is full') : quiver ? `${QUIVER.bundle} for ${cost} coins` : `${cost} coins`, can ? 'gold' : cost === null ? 'dim' : 'red');
       else if (gear && isArms(gear)) mid(26, gear === held ? 'in his hand' : '', 'gold');
       else if ('item' in c) mid(26, c.item === pack.ready ? 'next for R' : '', 'gold');
-      else mid(26, gear === 'guard' && me.ward.gone ? 'arms tired, back soon' : 'worn', gear === 'guard' && me.ward.gone ? 'red' : 'gold');
+      else if (!quiver) mid(26, gear === 'guard' && me.ward.gone ? 'arms tired, back soon' : 'worn', gear === 'guard' && me.ward.gone ? 'red' : 'gold');
       const go = (): Order | null => {
         this.choose(i);
         return this.act(me);
       };
-      this.zones.push({ col: x, row: y, w: CARD.w, h: CARD.h, hover: () => this.choose(i), click: go });
+      this.zones.push({ col: x, row: y, w: card.w, h: card.h, hover: () => this.choose(i), click: go });
     });
     this.detail(text, me, shop, pad);
   }
 
   /** A line of letters that walks around the card. */
   private frame(text: TextGrid, x: number, y: number, on: boolean): void {
-    const { w, h } = CARD;
+    const { w, h } = this.card;
     const t = this.time * (on ? 9 : 2.5);
     const way = 2 * (w + h);
     const mark = (k: number, cx: number, cy: number): void => {
@@ -248,7 +272,8 @@ export class Book {
 
   private detail(text: TextGrid, me: Fighter, shop: boolean, pad: boolean): void {
     const pack = me.pack!;
-    const c = CARDS[this.at]!;
+    const c = this.set[this.at]!;
+    const { card, across } = this;
     const put = (row: number, s: string, color: Color, size: 2 | 3 = 2): void => text.write(14, row, ` ${s} `, color, size, 0.97);
     let doing: string;
     if ('gear' in c) {
@@ -259,6 +284,10 @@ export class Book {
       put(97, `now: ${g.effect(level)}.  ${about}`, 'paper');
       if (shop) put(100, level < TOP ? `next: ${g.names[level + 1]}, ${g.effect(level + 1)}` : 'this is as good as it gets', level < TOP ? 'blue' : 'dim');
       doing = shop ? 'make it better' : isArms(c.gear) ? 'take it in hand' : '';
+    } else if ('arrows' in c) {
+      put(92, 'Arrows', 'gold', 3);
+      put(97, `he carries ${pack.arrows}, and at most ${QUIVER.most}.  most of them can be picked up again`, 'paper');
+      doing = shop ? `buy ${QUIVER.bundle}` : '';
     } else {
       const it = ITEMS[c.item];
       put(92, it.name, 'gold', 3);
@@ -270,8 +299,8 @@ export class Book {
       // Sparks run off the card that was made better.
       const a = i * 2.4;
       const r = (1 - this.flash) * (16 + (i % 5) * 7);
-      const x = CARD.left + (this.at % ACROSS) * CARD.dx + CARD.w / 2;
-      const y = CARD.top + Math.floor(this.at / ACROSS) * CARD.dy + CARD.h / 2;
+      const x = card.left + (this.at % across) * card.dx + card.w / 2;
+      const y = card.top + Math.floor(this.at / across) * card.dy + card.h / 2;
       text.write(Math.round(x + Math.cos(a) * r * 1.6), Math.round(y + Math.sin(a) * r), '*+\''[i % 3]!, 'gold', 1, 0.9);
     }
     this.foot(text, pad, doing);
