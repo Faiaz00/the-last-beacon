@@ -111,6 +111,12 @@ export class Actor extends Figure {
     this.drawn.push(list.add({ mesh: loose, ...surfaceMaterials(soft), letters: letterMaterial(soft, sources), order: -1 }));
   }
 
+  /** Changes what he wears. The bones and the loose cloth stay. */
+  wear(geometry: THREE.BufferGeometry): void {
+    this.look.geometry.dispose();
+    this.look.geometry = this.drawn[0]!.mesh.geometry = geometry;
+  }
+
   /** Not in the world for now. */
   set hidden(on: boolean) {
     for (const d of this.drawn) d.mesh.userData.hidden = on;

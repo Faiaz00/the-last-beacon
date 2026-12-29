@@ -4,6 +4,7 @@ import { Mat } from '../materials/table';
 import type { Manner } from './animator';
 import { MeshBuilder, type Paint, type Ring, type Skin } from './builder';
 import type { RibbonDef } from './ribbons';
+import { band, bottle, cords, elbows, knees, knot, pouch, shins, studs, thighs, throat, ties, bedroll, buckle, necklace } from './pieces';
 import { beltFrame, Bone, Extra, REST } from './skeleton';
 
 export const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
@@ -305,15 +306,33 @@ export function foot(b: MeshBuilder, s: number, sole: Paint, top: Paint, boot: b
 }
 
 /** Hanging laced plate, slightly curved. */
-export function plate(b: MeshBuilder, top: THREE.Vector3, out: THREE.Vector3, w: number, h: number, flare: number, paint: Paint, skin: Skin, bow = 0.12): void {
+export interface Lace {
+  /** Upright cords that hold the rows together. */
+  cord?: Paint;
+  /** Metal along the lower edge and the top. */
+  edge?: Paint;
+  n?: number;
+}
+export function plate(b: MeshBuilder, top: THREE.Vector3, out: THREE.Vector3, w: number, h: number, flare: number, paint: Paint, skin: Skin, bow = 0.12, lace?: Lace): void {
   const side = V(0, 1, 0).cross(out).normalize();
+  const on = (k: number, v: number, lift: number): THREE.Vector3 => {
+    const x = (k - 0.5) * w * (1 + 0.12 * (1 - v));
+    return top.clone().add(V(0, -(1 - v) * h, 0)).addScaledVector(side, x).addScaledVector(out, flare * (1 - v) + bow * w * (1 - (2 * k - 1) ** 2) + lift);
+  };
   for (const face of [1, -1]) {
-    b.sheet(6, 6, w, h, (u, v) => {
-      const k = face > 0 ? u : 1 - u;
-      const x = (k - 0.5) * w * (1 + 0.12 * (1 - v));
-      const down = (1 - v) * h;
-      return top.clone().add(V(0, -down, 0)).addScaledVector(side, x).addScaledVector(out, flare * (1 - v) + bow * w * (1 - (2 * k - 1) ** 2) + (face > 0 ? 0.007 : 0));
-    }, face > 0 ? paint : { ...paint, color: 0x1c1816, variant: 0, gloss: 0.1 }, () => skin);
+    b.sheet(6, 6, w, h, (u, v) => on(face > 0 ? u : 1 - u, v, face > 0 ? 0.007 : 0), face > 0 ? paint : { ...paint, color: 0x1c1816, variant: 0, gloss: 0.1 }, () => skin);
+  }
+  if (lace?.cord) {
+    const n = lace.n ?? 4;
+    const wide = Math.min(0.022 / w, 0.45 / n);
+    for (let i = 0; i < n; i++) {
+      const k = (i + 0.5) / n - wide / 2;
+      b.sheet(1, 3, wide * w, h * 0.9, (u, v) => on(k + u * wide, 0.05 + v * 0.9, 0.013), lace.cord, () => skin);
+    }
+  }
+  if (lace?.edge) {
+    const tall = 0.026 / h;
+    for (const v0 of [-0.01, 1 - tall * 0.8]) b.sheet(6, 1, w, 0.026, (u, v) => on(u, v0 + v * tall, 0.017), lace.edge, () => skin);
   }
 }
 
@@ -347,12 +366,19 @@ function sideArms(b: MeshBuilder): void {
   }
 }
 
-export function buildToma(): Body {
+/**
+ * `worn` is how far his armour has come, 0 to 4. It came out of the sea with him in pieces, and every step puts something
+ * back: the lost plates, new cords, lacquer and guards, and in the end a tag for each of the men he buried.
+ */
+export function buildToma(worn = 0): Body {
   const b = new MeshBuilder();
   const indigo: Paint = { color: 0x33478c, mat: Mat.cloth, variant: 0 };
   const crest: Paint = { color: 0x2c3e7e, mat: Mat.cloth, variant: 1 };
   const deep: Paint = { color: 0x1f2a55, mat: Mat.cloth };
-  const plateP: Paint = { color: 0x4a4038, mat: Mat.armour, gloss: 0.55, variant: 1 };
+  const plateP: Paint = { color: worn >= 3 ? 0x2a2024 : 0x4a4038, mat: Mat.armour, gloss: worn >= 3 ? 0.5 : worn === 2 ? 0.4 : 0.55, variant: 1 };
+  const brass: Paint = { color: worn >= 4 ? 0xd8a83c : 0xa8874a, mat: Mat.steel, gloss: 0.5 };
+  const cord: Paint = { color: worn >= 2 ? 0xc43222 : 0x7d3a2c, mat: Mat.cloth };
+  const lace: Lace = { cord, n: 4, ...(worn >= 3 ? { edge: brass } : {}) };
   const iron: Paint = { color: 0x55504c, mat: Mat.armour, gloss: 0.5 };
   const straw: Paint = { color: 0xb59a5e, mat: Mat.straw };
   const red: Paint = { color: 0xb8231d, mat: Mat.cloth };
@@ -365,12 +391,17 @@ export function buildToma(): Body {
     b.tube([{ c: V(0.078 * s, 1.5, -0.045), rx: 0.017, rz: 0.012 }, { c: V(0.074 * s, 1.475, 0.045), rx: 0.021, rz: 0.012 }, { c: V(0.012 * s, 1.385, 0.142), rx: 0.022, rz: 0.012 }, { c: V(-0.03 * s, 1.33, 0.15), rx: 0.02, rz: 0.01 }], { color: 0xd8d2c4, mat: Mat.cloth }, { sides: 6, side: V(0, 1, 0) });
   }
   torso(b, [[0.985, 0.172, 0.138], [1.05, 0.171, 0.137], [1.12, 0.178, 0.143], [1.2, 0.193, 0.153], [1.28, 0.207, 0.161], [1.345, 0.206, 0.158], [1.375, 0.196, 0.146]], plateP, 30, 2.7);
+  const chest: [number, number, number][] = [[1.06, 0.171, 0.137], [1.2, 0.193, 0.153], [1.28, 0.207, 0.161], [1.36, 0.202, 0.153]];
+  // Old cords, some of them gone. New ones all the way round.
+  cords(b, chest, worn >= 2 ? [0.06, 0.13, 0.19, 0.31, 0.37, 0.44, 0.56, 0.63, 0.7, 0.8, 0.87, 0.94] : [0.13, 0.31, 0.44, 0.63, 0.87], cord);
+  band(b, 1.045, 0.177, 0.143, 0.03, worn >= 3 ? brass : { color: 0x3a2c24, mat: Mat.wood, gloss: 0.2 });
+  if (worn >= 3) band(b, 1.33, 0.212, 0.166, 0.022, brass);
   b.bind(Bone.chest);
   b.tube([{ c: V(0, 1.37, 0), rx: 0.201, rz: 0.151, dir: V(0, 1, 0), square: 2.7 }, { c: V(0, 1.392, 0), rx: 0.194, rz: 0.144, dir: V(0, 1, 0), square: 2.7 }], { color: 0x6b5a34, mat: Mat.steel, gloss: 0.4 }, { sides: 26 });
   for (const s of [1, -1]) {
     // Shoulder straps. The left one is torn, so it ends in the air.
-    const end = s > 0 ? V(0.128, 1.47, 0.02) : V(-0.128, 1.38, 0.135);
-    b.tube([{ c: V(0.125 * s, 1.37, -0.135), rx: 0.034, rz: 0.012 }, { c: V(0.132 * s, 1.462, -0.05), rx: 0.034, rz: 0.012 }, { c: V(0.13 * s, 1.475, 0.0), rx: 0.034, rz: 0.012 }, { c: end, rx: s > 0 ? 0.022 : 0.032, rz: 0.01 }], iron, { sides: 7, capEnd: true });
+    const end = s > 0 && !worn ? V(0.128, 1.47, 0.02) : V(0.128 * s, 1.38, 0.135);
+    b.tube([{ c: V(0.125 * s, 1.37, -0.135), rx: 0.034, rz: 0.012 }, { c: V(0.132 * s, 1.462, -0.05), rx: 0.034, rz: 0.012 }, { c: V(0.13 * s, 1.475, 0.0), rx: 0.034, rz: 0.012 }, { c: end, rx: s > 0 && !worn ? 0.022 : 0.032, rz: 0.01 }], iron, { sides: 7, capEnd: true });
   }
 
   // Sleeves, forearm armour and hands.
@@ -379,16 +410,36 @@ export function buildToma(): Body {
     const bones: [number, number] = s > 0 ? [Bone.armL, Bone.foreL] : [Bone.armR, Bone.foreR];
     limb(b, pts, bones, [[-0.22, 0.05], [-0.06, 0.082], [0.2, 0.093], [0.5, 0.097], [0.8, 0.093], [1.05, 0.084], [1.3, 0.066], [1.42, 0.05]], s > 0 ? crest : indigo, { sides: 16, shape: (t, a) => 1 + 0.07 * Math.sin(t * TAU * 4 + a * 7) * a, loose: (t) => 0.35 * t });
     limb(b, pts, bones, [[1.16, 0.049, 0.055], [1.4, 0.05, 0.054], [1.75, 0.042, 0.046], [2.0, 0.037, 0.042]], iron, { sides: 12 });
+    // Splints along the forearm, and what ties them on.
+    const fore = bones[1];
+    const e = at(REST.elbow, s);
+    const down = at(REST.wrist, s).sub(e);
+    b.bind(fore);
+    for (const k of [-1, 0, 1]) {
+      const p0 = e.clone().addScaledVector(down, 0.36).add(V(0.034 * s, 0.012, k * 0.027));
+      b.tube([{ c: p0, rx: 0.011, rz: 0.012 }, { c: p0.clone().addScaledVector(down, 0.52).add(V(-0.008 * s, 0, 0)), rx: 0.009, rz: 0.01 }], worn >= 3 ? brass : { color: 0x8a8580, mat: Mat.steel, gloss: 0.5 }, { sides: 5, capStart: true, capEnd: true });
+    }
     fist(b, s, SKIN);
     b.bind(s > 0 ? Bone.handL : Bone.handR);
     const w = at(REST.wrist, s);
     const d = w.clone().sub(at(REST.elbow, s)).normalize();
     plate(b, w.clone().addScaledVector(d, 0.0).add(V(0.028 * s, 0, 0)), V(s, 0, 0), 0.075, 0.07, 0.012, { ...iron, color: 0x4a4541 }, { bones: [s > 0 ? Bone.handL : Bone.handR] });
   }
-  // Only the right shoulder still has its plate.
-  plate(b, V(-0.245, 1.5, 0), V(-1, 0.12, 0), 0.31, 0.34, 0.075, { ...plateP, color: 0x51463c }, { bones: [Bone.armR, Bone.chest], weights: [0.62, 0.38] }, 0.2);
-  b.bind(Bone.chest);
-  b.tube([{ c: V(-0.14, 1.475, 0), rx: 0.012, rz: 0.012 }, { c: V(-0.2, 1.51, 0), rx: 0.012, rz: 0.012 }, { c: V(-0.25, 1.5, 0), rx: 0.01, rz: 0.01 }], red, { sides: 6 });
+  ties(b, 'arm', [[1.38, 0.056], [1.82, 0.047]], cord, 0.07);
+  // Only the right shoulder still has its plate, until somebody makes him another.
+  for (const s of worn ? [-1, 1] : [-1]) {
+    const own: Skin = { bones: [s > 0 ? Bone.armL : Bone.armR, Bone.chest], weights: [0.62, 0.38] };
+    // The new one never quite matches, before the lacquer.
+    plate(b, V(0.245 * s, 1.5, 0), V(s, 0.12, 0), 0.31, 0.34, 0.075, { ...plateP, color: worn >= 3 ? 0x2e2226 : s > 0 ? 0x5e4a36 : 0x51463c }, own, 0.2, { ...lace, n: 5 });
+    b.bind(Bone.chest);
+    b.tube([{ c: V(0.14 * s, 1.475, 0), rx: 0.012, rz: 0.012 }, { c: V(0.2 * s, 1.51, 0), rx: 0.012, rz: 0.012 }, { c: V(0.25 * s, 1.5, 0), rx: 0.01, rz: 0.01 }], red, { sides: 6 });
+    if (worn >= 2) knot(b, V(0.262 * s, 1.47, 0.09), own, cord, 0.036);
+  }
+  if (worn >= 3) {
+    elbows(b, brass);
+    throat(b, plateP, brass);
+  }
+  if (worn >= 2) thighs(b, plateP, lace);
 
   // Wide trousers.
   for (const s of [1, -1]) {
@@ -415,11 +466,23 @@ export function buildToma(): Body {
   b.tube([{ c: V(0, 0.955, 0), rx: 0.185, rz: 0.152, dir: V(0, 1, 0) }, { c: V(0, 1.01, 0), rx: 0.183, rz: 0.15, dir: V(0, 1, 0) }, { c: V(0, 1.035, 0), rx: 0.18, rz: 0.147, dir: V(0, 1, 0) }], deep, { sides: 22 });
   const skirt: [number, boolean][] = [[0.0, true], [0.17, false], [0.33, true], [0.5, true], [0.67, true], [0.83, true]];
   for (const [turn, keep] of skirt) {
-    if (!keep) continue;
+    if (!keep && !worn) continue;
     const a = turn * TAU;
     const out = V(Math.sin(a), 0, Math.cos(a));
     const side = Math.sin(a) > 0.2 ? Bone.thighL : Math.sin(a) < -0.2 ? Bone.thighR : Bone.hips;
-    plate(b, V(out.x * 0.182, 0.985, out.z * 0.152), out, 0.185, 0.3, 0.085, plateP, mix(Bone.hips, side, 0.38), 0.1);
+    plate(b, V(out.x * 0.182, 0.985, out.z * 0.152), out, 0.185, 0.3, 0.085, plateP, mix(Bone.hips, side, 0.38), 0.1, lace);
+  }
+  // What he lives on, at the back where it is not in the way of the blades.
+  pouch(b, 0.42, 0.05, { color: 0x6e4b30, mat: Mat.wood, gloss: 0.12 }, { color: 0x52351f, mat: Mat.wood, gloss: 0.2 }, brass, 0.95);
+  bottle(b, 0.6, { color: 0xb06a34, mat: Mat.wood, gloss: 0.45 }, red, 0.9);
+  knot(b, V(0.0, 1.0, -0.17), { bones: [Bone.hips] }, { ...deep, color: 0x3a4a92 }, 0.055);
+  if (worn >= 4) {
+    // Thirty-one tags, one for every man.
+    b.bind(Bone.hips);
+    for (let i = 0; i < 31; i++) {
+      const a = ((i + 0.5) / 31) * TAU;
+      b.box(V(Math.sin(a) * 0.2, 0.985, Math.cos(a) * 0.17), V(0.0105, 0.024, 0.005), brass, new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), a));
+    }
   }
 
   // Head: hair, loosened topknot, headband, a few days of beard and a cut on the cheek.
@@ -438,6 +501,11 @@ export function buildToma(): Body {
   b.tube([{ c: V(0.006, 1.8, -0.062), rx: 0.021, rz: 0.021 }, { c: V(0.01, 1.815, -0.072), rx: 0.021, rz: 0.021 }], { color: 0xd8d2c4, mat: Mat.cloth }, { sides: 8 });
   b.tube([{ c: V(0, 1.709, -0.008), rx: 0.094, rz: 0.11, dir: V(0, 1, 0.1) }, { c: V(0, 1.725, -0.006), rx: 0.0945, rz: 0.11, dir: V(0, 1, 0.1) }, { c: V(0, 1.741, -0.004), rx: 0.091, rz: 0.106, dir: V(0, 1, 0.1) }], red, { sides: 22 });
   b.blob(V(0, 1.708, -0.122), V(0.024, 0.02, 0.016), red, 7);
+  if (worn >= 3) {
+    // A brow plate on the headband, with rivets.
+    b.tube([1.724, 1.757].map((y) => ({ c: V(0, y, -0.002), rx: 0.0985, rz: 0.115, dir: V(0, 1, 0.1) })), { color: 0x6f7884, mat: Mat.steel, gloss: 0.4 }, { sides: 10, arc: [0.15, 0.35] });
+    studs(b, [Bone.head], [1, -1].map((s) => V(0.052 * s, 1.74, 0.096)), brass, 0.009);
+  }
 
   blade(b, { length: 0.86, width: 0.04, curve: 0.075, grip: 0.27, guard: 0.042, wrap: 0x2a2f45, metal: 0xe4e9f2 });
   sheath(b, 0.9, 0.078, 0.046, { color: 0x241a1a, mat: Mat.armour, gloss: 0.7 }, 0xb08a3c);
@@ -470,6 +538,17 @@ export function buildSwordsman(): Body {
   // Short coat, lamellar vest over it, wide belt.
   torso(b, [[0.98, 0.172, 0.14], [1.1, 0.176, 0.14], [1.25, 0.198, 0.15], [1.38, 0.196, 0.14], [1.445, 0.13, 0.1], [1.48, 0.085, 0.075]], coat, 24);
   torso(b, [[1.06, 0.184, 0.15], [1.18, 0.195, 0.158], [1.3, 0.21, 0.164], [1.36, 0.205, 0.156]], lamellar, 28, 2.6);
+  const red: Paint = { color: 0xa8362a, mat: Mat.cloth };
+  const brass: Paint = { color: 0xb08a4a, mat: Mat.steel, gloss: 0.6 };
+  cords(b, [[1.08, 0.187, 0.152], [1.18, 0.195, 0.158], [1.3, 0.21, 0.164], [1.35, 0.206, 0.158]], [0.05, 0.12, 0.19, 0.31, 0.38, 0.45, 0.58, 0.68, 0.82, 0.92], red);
+  band(b, 1.075, 0.19, 0.156, 0.035, leather);
+  necklace(b, 7, { color: 0xe0d6bc, mat: Mat.steel, gloss: 0.3 }, 0.013, 1.36, true);
+  buckle(b, 1.018, 0.166, 0.036, brass, { color: 0x3a2418, mat: Mat.wood });
+  pouch(b, 0.6, 0.052, leather, { ...leather, color: 0x6e5236 }, brass, 0.93);
+  bedroll(b, { color: 0x8a5a3a, mat: Mat.cloth, variant: 1 }, leather, 1.27, 0.055, 0.17);
+  knees(b, { color: 0x8a8f96, mat: Mat.steel, gloss: 0.6 }, leather, 1.12);
+  shins(b, lamellar, { cord: red, n: 3 }, leather, 1.06);
+  ties(b, 'arm', [[1.7, 0.047], [1.86, 0.045]], red);
   b.bind(Bone.chest);
   b.tube([{ c: V(0, 1.44, -0.01), rx: 0.115, rz: 0.1, dir: V(0, 1, 0) }, { c: V(0, 1.485, -0.012), rx: 0.105, rz: 0.095, dir: V(0, 1, 0) }], trim, { sides: 16, shape: (t) => 1 + 0.05 * Math.sin(t * TAU * 13) });
   b.bind(Bone.hips);
@@ -493,7 +572,7 @@ export function buildSwordsman(): Body {
     limb(b, pts, bones, [[-0.2, 0.055], [0, 0.084], [0.4, 0.08], [0.9, 0.068], [1.3, 0.056], [1.62, 0.05]], coat, { sides: 14, loose: (t) => t * 0.2 });
     limb(b, pts, bones, [[1.5, 0.056], [1.66, 0.056]], trim, { sides: 12 });
     limb(b, pts, bones, [[1.6, 0.043], [2.0, 0.036]], leather, { sides: 10 });
-    plate(b, V(0.225 * s, 1.475, 0), V(s, 0.1, 0), 0.2, 0.19, 0.05, lamellar, { bones: [s > 0 ? Bone.armL : Bone.armR, Bone.chest], weights: [0.65, 0.35] }, 0.2);
+    plate(b, V(0.225 * s, 1.475, 0), V(s, 0.1, 0), 0.2, 0.19, 0.05, lamellar, { bones: [s > 0 ? Bone.armL : Bone.armR, Bone.chest], weights: [0.65, 0.35] }, 0.2, { cord: red, edge: brass, n: 4 });
     fist(b, s, skin);
     const thigh = s > 0 ? Bone.thighL : Bone.thighR;
     const shin = s > 0 ? Bone.shinL : Bone.shinR;

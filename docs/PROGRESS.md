@@ -25,6 +25,7 @@
   - Walkable places, map with marks, bag, upgrades, shop, saved journey (`src/game/`, `src/content/`).
   - Sword block that stays turned to the enemy. Enemies have three attacks: plain, yellow asterisk (parry: harm and 3 s stun), red asterisk (dodge only).
   - Interface of symbols: `src/ui/hud.ts`, `src/ui/symbols.ts`, emblems in `src/content/emblems.ts`. Stun is shown by the body and stars around the head.
+  - Armour piece by piece: shared parts in `src/actors/pieces.ts` (laced plates, knee, shin and elbow guards, buckles, bags, knots, chains), fitted in `bodies.ts` and `cast.ts`. Toma's five armour levels each add parts to him (`buildToma(worn)`, put on by `World.dress`). See them with `?turntable&who=toma,toma,toma,toma,toma&worn=0,1,2,3,4`.
   - Esc: pause, settings, how to play (`src/ui/menu.ts`).
 
 ## Measured on the M4 at 1920 x 1080
@@ -55,10 +56,9 @@ Movement, measured by the tests on the real skeleton, 15 moves, all 14 character
   - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `boss.mjs` fights the three bosses.
 
 ## Next
-1. More detailed armour, piece by piece, for Toma and every fighting enemy in `src/actors/bodies.ts` and `cast.ts`: laced plates, metal edges, knee and shin guards, pouches, cords. Pieces must be large enough to read in the letter grid. Stay inside the budgets of `tests/cast.test.ts`. Idea: each armour upgrade adds visible pieces to Toma.
-2. Bag and upgrades pages in the style of the new interface: chains of level emblems, one detail panel, fewer words. Trim the how-to-play text.
-3. Run `boss.mjs`, `pace.mjs`, `play.mjs`, `island.mjs` and `measure.mjs` against the new attacks and balance the fights.
-4. Add the decisions since M3 to `docs/DECISIONS.md`.
+1. Bag and upgrades pages in the style of the new interface: chains of level emblems, one detail panel, fewer words. Trim the how-to-play text.
+2. Run `boss.mjs`, `pace.mjs`, `play.mjs`, `island.mjs` and `measure.mjs` against the new attacks and balance the fights.
+3. Add the decisions since M3 to `docs/DECISIONS.md`.
 
 ## Known limits
 - Combat sound has not been judged by ear.

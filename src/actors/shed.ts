@@ -44,7 +44,7 @@ export class Shed {
   private readonly p = new THREE.Vector3();
   private readonly q = new THREE.Vector3();
 
-  constructor(private readonly actor: Actor, private readonly body: THREE.BufferGeometry, big: THREE.Texture, list: DrawList) {
+  constructor(private readonly actor: Actor, big: THREE.Texture, list: DrawList) {
     const geo = stripGeometry(1);
     geo.setAttribute('aBorn', this.born);
     geo.setAttribute('aInk', this.ink);
@@ -58,7 +58,7 @@ export class Shed {
     const loss = this.actor.loss.value;
     if (loss <= 0.3) return;
     this.owed += dt * (loss - 0.3) * 75;
-    const { attributes } = this.body;
+    const { attributes } = this.actor.look.geometry;
     while (this.owed > 1) {
       this.owed--;
       // Leaves from a real point on the skin, wherever that is in the current pose.

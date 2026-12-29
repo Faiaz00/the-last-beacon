@@ -310,7 +310,10 @@ export class Play {
         if (later()) return;
         if (!pack.improve(o.gear)) return book.answer(`${cost - pack.coins} coins short`, false);
         me.fit();
-        if (o.gear === 'armour') me.health = Math.min(me.kind.health, me.health + GAIN.health);
+        if (o.gear === 'armour') {
+          me.health = Math.min(me.kind.health, me.health + GAIN.health);
+          this.world.dress(pack.gear.armour);
+        }
         book.answer(`${GEAR[o.gear].names[pack.gear[o.gear]]!}: ${GEAR[o.gear].effect(pack.gear[o.gear])}`, true);
         break;
       }

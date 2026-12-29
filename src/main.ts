@@ -111,7 +111,7 @@ function spin(pipe: Pipeline, noise: Uint8Array, query: URLSearchParams): void {
   const open = (): void => {
     world?.dispose();
     const who = row ?? [EVERYONE[person]!];
-    const def = turntable(who, turn, Number(query.get('close') ?? 1));
+    const def = turntable(who, turn, Number(query.get('close') ?? 1), (query.get('worn') ?? '').split(',').filter(Boolean).map(Number));
     world = new World(def, pipe, noise);
     view = new OrbitCamera(def.camera);
     const list = row ? ACTS : actsFor(who[0]!);

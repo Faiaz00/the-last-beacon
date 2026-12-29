@@ -63,7 +63,7 @@ export interface SceneDef {
   fireflies?: { x: number; z: number; radius: number; count: number }[];
   weather?: WeatherKind;
   /** The first one is the player. Without a pose they stand in their own way. */
-  actors: { who: Who; x: number; z: number; heading: number; pose?: PoseName }[];
+  actors: { who: Who; x: number; z: number; heading: number; pose?: PoseName; worn?: number }[];
   camera: { yaw: number; pitch: number; distance: number; fov: number; side: number; up: number };
   look?: Partial<{ exposure: number; shafts: number; saturation: number; ink: number; paper: number; shadowTint: [number, number, number]; lightTint: [number, number, number]; bloom: number }>;
 }
@@ -80,6 +80,7 @@ export class World {
   readonly actors: Actor[];
   readonly sun: { height: number; azimuth: number };
   time = 0;
+  private worn = 0;
   private readonly grass: Grass;
   private readonly leaves: DriftingLeaves | null;
   private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number] }[];
@@ -130,14 +131,14 @@ export class World {
     this.leaves = def.leaves && trees ? new DriftingLeaves(def.leaves.count, def.leaves.size, trees.sources, this.terrain, this.water, this.wind, rng, big, list) : null;
 
     this.actors = def.actors.map((a, i) => {
-      const actor = new Actor(i + 1, CAST[a.who].build(), pipe, this.solids, (x, z) => this.water?.levelAt(x, z) ?? -1e4, this.wind, list);
+      const actor = new Actor(i + 1, CAST[a.who].build(a.worn), pipe, this.solids, (x, z) => this.water?.levelAt(x, z) ?? -1e4, this.wind, list);
       if (a.pose) actor.begin(a.pose);
       actor.mover.place(a.x, a.z, a.heading);
       return actor;
     });
     if (play) [this.fight, this.bout] = this.enlist(play);
     const first = this.actors[0];
-    this.shed = first ? new Shed(first, first.look.geometry, big, list) : null;
+    this.shed = first ? new Shed(first, big, list) : null;
     G.uActorCount.value = this.actors.length;
     G.uLampCount.value = 0;
     this.fires = (def.fires?.(height) ?? []).map((d) => ({ fire: new Fire(d, rng, big, list), def: d }));
@@ -156,6 +157,13 @@ export class World {
     L.shadowTint.value.set(...(def.look?.shadowTint ?? [0.94, 0.98, 1.08]));
     L.lightTint.value.set(...(def.look?.lightTint ?? [1.03, 1.0, 0.95]));
     this.step(0);
+  }
+
+  /** Puts his armour on him as good as it is by now. */
+  dress(worn: number): void {
+    if (this.def.actors[0]?.who !== 'toma' || worn === this.worn) return;
+    this.worn = worn;
+    this.actors[0]!.wear(CAST.toma.build(worn).geometry);
   }
 
   private enlist(play: PlayOptions): [Fight, Bout] {
@@ -181,6 +189,7 @@ export class World {
     me.pack = play.pack ?? new Pack();
     if (play.arms) me.figure.arm(play.arms);
     me.fit();
+    this.dress(me.pack.gear.armour);
     me.health = me.kind.health;
     const bout = new Bout(fight, camps, solids, { x: start.x, z: start.z, heading: start.heading }, { inTurn: def.fight?.inTurn ?? false, delay: def.fight?.delay ?? 200, cleared: play.cleared ?? [] });
     me.mover.place(start.x, start.z, start.heading);

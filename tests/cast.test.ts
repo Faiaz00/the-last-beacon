@@ -3,6 +3,7 @@ import { Figure } from '../src/actors/actor';
 import { CAST, type Who } from '../src/actors/cast';
 import { Ribbons } from '../src/actors/ribbons';
 import { Bone } from '../src/actors/skeleton';
+import { TOP } from '../src/content/gear';
 import { buildNoise } from '../src/core/noise';
 import { ACTS, actCommand } from '../src/debug/acts';
 import { likeness, silhouette } from '../src/debug/silhouette';
@@ -18,7 +19,16 @@ describe('the cast', () => {
       const n = CAST[who].build().geometry.index!.count / 3;
       if (import.meta.env.VITE_DIAG) console.log(who, n);
       expect(n, who).toBeGreaterThan(3000);
-      expect(n, who).toBeLessThan(people.includes(who) ? 15000 : 13000);
+      expect(n, who).toBeLessThan(people.includes(who) ? 19000 : 17000);
+    }
+    // Every step of his armour adds something to him.
+    let last = 0;
+    for (let worn = 0; worn <= TOP; worn++) {
+      const n = CAST.toma.build(worn).geometry.index!.count / 3;
+      if (import.meta.env.VITE_DIAG) console.log('toma', worn, n);
+      expect(n).toBeGreaterThan(last);
+      expect(n).toBeLessThan(23000);
+      last = n;
     }
   });
 

@@ -45,3 +45,7 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 | # | Issue in the spec | Decision | Status |
 |---|---|---|---|
 | 15 | Section 2 forbids imitating existing samurai games, but several ideas together sit close to *Ghost of Tsushima*: the same island and beach, wind that guides the player, a standoff before fights, guards matched to enemy types, honour against stealth | Keep the history, which belongs to nobody, and all mechanics. Give the close ones their own identity: guidance is embers from the last lit beacon, never wind lines. First cut is built on stillness and thinning sound. The story stays on the abandoned beacon, and the letters falling off Toma carry the honour theme. No shared names, terms, interface, framing or music | approved |
+
+## Since M3
+
+- Triangle budget per person raised to 19,000 (soldiers 17,000, Toma in full armour 23,000) for the armour pieces. Measured cost: at most 0.3 ms per frame, the busiest place takes 4.6 ms of the 5 allowed.
