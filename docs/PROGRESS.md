@@ -49,6 +49,7 @@
   - Shooting stands, rope walks and free bars: `src/content/climbs.ts`, data per place in `CLIMBS`. Towers also in shallows, bamboo and cape.
   - `tests/climbs.test.ts` builds every place whole: room around everybody, every stand climbable, every rope walk crossable.
   - Third playtest: locked arrows go to whatever shows above a screen (`Arrows.reach`), an arrow and another blow never land together (`Fight.clash`), the sign for somebody out of view is a ring that closes like the one over his head, S with Space always leaves the wall, straw can be waded through and catches jumps from a window, the view waits outside while he goes through a window.
+  - The gap that shows an enemy behind a banner (`setVeilToo` in `play.ts`) opens only through thin things, never through walls. Tower lamps are bowls on ropes, and `tests/climbs.test.ts` checks that every fire has something under it.
   - `look.mjs` takes `:bow`, `pace.mjs` takes `BOW=1`, `tester.mjs` has `bow` and `give goldKey`.
 
 ## Measured on the M4 at 1920 x 1080

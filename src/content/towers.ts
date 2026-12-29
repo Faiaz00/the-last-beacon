@@ -439,16 +439,40 @@ export function furnish(b: MeshBuilder, solids: Solids, t: Tower, h: H, rng: Rng
       b.place(null);
       solids.add({ kind: 'box', x: px, z: pz, turn: t.turn, hx: 1, hz: 0.4, y0: py, y1: py + 0.76, thin: true });
     } else if (room === 'drum') warDrum(b, solids, ...at(0, 0.6), t.turn, 0.95);
+    if (t.lamps?.includes(l)) {
+      const [x, z] = lampAt(t, l);
+      hangingLamp(b, x, y, z, t.turn);
+    }
   });
+}
+
+const FLAME = 1.92;
+const lampAt = (t: Tower, l: number): [number, number] => inside(t, -sideOf(l) * 1.2, -t.half + 1.5);
+
+/** An iron bowl of oil on three ropes from the ceiling. */
+function hangingLamp(b: MeshBuilder, x: number, y: number, z: number, turn: number): void {
+  const iron: Paint = { color: 0x4a4038, mat: Mat.steel, gloss: 0.4 };
+  const rope: Paint = { color: 0x8a744c, mat: Mat.straw };
+  const high = STOREY - SLAB * 2;
+  b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
+  b.tube([[-0.16, 0.03], [-0.13, 0.1], [-0.05, 0.17], [0.03, 0.19], [0.045, 0.2]].map(([k, r]) => ({ c: V(0, FLAME + k!, 0), rx: r!, rz: r! })), iron, { sides: 10, capStart: true });
+  b.tube([{ c: V(0, FLAME - 0.01, 0), rx: 0.17, rz: 0.17 }, { c: V(0, FLAME, 0), rx: 0.17, rz: 0.17 }], { color: 0xffa040, mat: Mat.fire }, { sides: 10, capEnd: true });
+  const knot = FLAME + 0.78;
+  for (let i = 0; i < 3; i++) {
+    const a = (i * Math.PI * 2) / 3;
+    b.tube([{ c: V(Math.sin(a) * 0.19, FLAME + 0.03, Math.cos(a) * 0.19), rx: 0.014, rz: 0.014 }, { c: V(0, knot, 0), rx: 0.014, rz: 0.014 }], rope, { sides: 4 });
+  }
+  b.tube([{ c: V(0, knot - 0.03, 0), rx: 0.035, rz: 0.035 }, { c: V(0, knot + 0.04, 0), rx: 0.02, rz: 0.02 }, { c: V(0, high, 0), rx: 0.02, rz: 0.02 }], rope, { sides: 5, capStart: true });
+  b.box(V(0, high, 0), V(0.16, 0.05, 0.07), { color: 0x4a3626, mat: Mat.wood });
+  b.place(null);
 }
 
 /** Small lamps on the floors where somebody sits up. */
 export function lamps(t: Tower, h: H): ReturnType<NonNullable<SceneDef['fires']>> {
   return (t.lamps ?? []).map((l) => {
-    const s = -sideOf(l);
-    const [x, z] = inside(t, s * 1.2, -t.half + 1.5);
+    const [x, z] = lampAt(t, l);
     return {
-      x, y: h(t.x, t.z) + floorOf(l) + (l === t.rooms.length - 1 ? 1.95 : 1.9), z, radius: 0.09, height: 0.24, letter: 0.07, flames: 26, smoke: 4, embers: 4,
+      x, y: h(t.x, t.z) + floorOf(l) + FLAME, z, radius: 0.09, height: 0.24, letter: 0.07, flames: 26, smoke: 4, embers: 4,
       light: { power: 5.2, reach: 8.5, falloff: 0.35, color: [1, 0.62, 0.3], lift: 0.4 },
     };
   });

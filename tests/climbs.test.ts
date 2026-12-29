@@ -12,8 +12,9 @@ const press = (c: Partial<Command>, ...actions: Action[]): Command => {
   return { ...REST_COMMAND, ...c, take: (a) => left.delete(a) };
 };
 /** Everything solid in a place, as in the game. */
-const cache = new Map<PlaceId, { s: Solids; h: (x: number, z: number) => number }>();
-const whole = (id: PlaceId): { s: Solids; h: (x: number, z: number) => number } => {
+interface Whole { s: Solids; h: (x: number, z: number) => number; mesh: number[]; fires: ReturnType<NonNullable<ReturnType<typeof stage>['fires']>> }
+const cache = new Map<PlaceId, Whole>();
+const whole = (id: PlaceId): Whole => {
   let w = cache.get(id);
   if (!w) {
     const def = stage(PLACES[id]);
@@ -22,14 +23,22 @@ const whole = (id: PlaceId): { s: Solids; h: (x: number, z: number) => number } 
     const b = new MeshBuilder();
     def.props?.(b, h, new Rng(def.seed), s);
     def.things?.(b, h, new Rng(def.seed), s);
-    cache.set(id, (w = { s, h }));
+    cache.set(id, (w = { s, h, mesh: b['pos'], fires: def.fires?.(h) ?? [] }));
   }
   return w;
 };
 
 describe.each(PLACE_IDS)('%s', (id) => {
   const place = PLACES[id];
-  const { s, h } = whole(id);
+  const { s, h, mesh, fires } = whole(id);
+  it('has something under every fire', () => {
+    const bad = fires.filter((f) => {
+      if (f.work !== undefined || f.y - h(f.x, f.z) < 0.35) return false;
+      for (let i = 0; i < mesh.length; i += 3) if (Math.abs(mesh[i + 1]! - f.y + 0.1) < 0.35 && Math.hypot(mesh[i]! - f.x, mesh[i + 2]! - f.z) < f.radius + 0.25) return false;
+      return true;
+    });
+    expect(bad.map((f) => `${f.x.toFixed(1)}, ${f.z.toFixed(1)}, ${(f.y - h(f.x, f.z)).toFixed(1)} above the ground`)).toEqual([]);
+  });
   it('has room around everybody and everything', () => {
     const bad: string[] = [];
     const see = (what: string, x: number, z: number, up = 0): void => {
