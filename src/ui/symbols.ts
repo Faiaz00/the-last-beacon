@@ -56,34 +56,34 @@ export class Symbols {
     }
   }
 
-  /** A key on the keyboard. `down` presses it. */
-  key(cx: number, cy: number, name: string, ink: Ink = 'gold', down = false): void {
+  /** A key on the keyboard. `down` presses it. `k` is its size. */
+  key(cx: number, cy: number, name: string, ink: Ink = 'gold', down = false, k: 1 | 2 = 1): void {
     const w = name.length * 2 + 4;
-    const x = Math.round(cx - w / 2);
-    const y = Math.round(cy - 2) + (down ? 1 : 0);
-    this.text.write(x, y, `.${'-'.repeat(w - 2)}.`, ink, 1, 0.92);
-    for (const r of [1, 2]) this.text.write(x, y + r, `|${' '.repeat(w - 2)}|`, ink, 1, 0.92);
-    this.text.write(x + 2, y + 1, name, ink, 2, 0.92);
-    this.text.write(x, y + 3, `'${(down ? '-' : '=').repeat(w - 2)}'`, ink, 1, 0.92);
+    const x = Math.round(cx - (w * k) / 2);
+    const y = Math.round(cy - 2 * k) + (down ? 1 : 0);
+    const { text } = this;
+    text.write(x, y, `.${'-'.repeat(w - 2)}.`, ink, k, 0.92);
+    for (const r of [1, 2]) text.write(x, y + r * k, `|${' '.repeat(w - 2)}|`, ink, k, 0.92);
+    text.write(x + 2 * k, y + k, name, ink, k === 2 ? 3 : 2, 0.92);
+    text.write(x, y + 3 * k, `'${(down ? '-' : '=').repeat(w - 2)}'`, ink, k, 0.92);
   }
 
   /** A mouse with one button lit. */
-  mouse(cx: number, cy: number, button: 'left' | 'right' | null, ink: Ink = 'gold', down = false): void {
-    const x = Math.round(cx - 5);
-    const y = Math.round(cy - 4);
-    const fill = (b: 'left' | 'right'): string => (button === b ? (down ? '####' : '%%%%') : '    ');
+  mouse(cx: number, cy: number, button: 'left' | 'right' | null, ink: Ink = 'gold', down = false, k: 1 | 2 = 1): void {
+    const x = Math.round(cx - 5 * k);
+    const y = Math.round(cy - 4 * k);
+    const { text } = this;
     const shape = [' .---.---. ', '/    |    \\', '|    |    |', '|----+----|', '|         |', '|         |', '|         |', " \\_______/ "];
-    shape.forEach((l, i) => this.text.write(x, y + i, i > 0 && i < 7 ? l.replace(/ /g, '\u0020') : l, 'paper', 1, 0.92));
-    for (const r of [1, 2]) {
-      if (button) this.text.write(x + (button === 'left' ? 1 : 6), y + r + (down && r === 1 ? 0 : 0), fill(button), ink, 1, 0.92);
-    }
-    if (down && button) this.text.write(x + (button === 'left' ? 0 : 6), y - 1, "' ' '", ink, 1, 0.5);
+    shape.forEach((l, i) => text.write(x, y + i * k, l, 'paper', k, 0.92));
+    if (!button) return;
+    for (const r of [1, 2]) text.write(x + (button === 'left' ? 1 : 6) * k, y + r * k, (down ? '#' : '%').repeat(4), ink, k, 0.92);
+    if (down) text.write(x + (button === 'left' ? 0 : 6) * k, y - k, "' ' '", ink, k, 0.5);
   }
 
   /** What somebody has to press: a mouse button or a key. */
-  press(cx: number, cy: number, what: string, down: boolean, ink: Ink = 'gold'): void {
-    if (what === 'left' || what === 'right') this.mouse(cx, cy, what, ink, down);
-    else this.key(cx, cy, what, ink, down);
+  press(cx: number, cy: number, what: string, down: boolean, ink: Ink = 'gold', k: 1 | 2 = 1): void {
+    if (what === 'left' || what === 'right') this.mouse(cx, cy, what, ink, down, k);
+    else this.key(cx, cy, what, ink, down, k);
   }
 }
 

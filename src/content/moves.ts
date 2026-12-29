@@ -114,7 +114,7 @@ export const MOVES: Record<string, Move> = {
   sabreSlash: cut(27, 5, 24, 21, 20, { warn: 15, step: 1.0, ideal: 1.2 }),
   sabreReturn: cut(20, 5, 28, 23, 22, { warn: 14, step: 0.9, ideal: 1.2 }),
   sabreChop: cut(44, 5, 38, 42, 46, { warn: 34, tell: 'red', heavy: true, push: 1.1, step: 1.3, ideal: 1.15 }),
-  sabreLeap: cut(38, 6, 34, 26, 28, { warn: 26, tell: 'gold', step: 2.7, ideal: 1.15, push: 0.8 }),
+  sabreLeap: cut(38, 6, 34, 26, 28, { warn: 26, tell: 'gold', step: 3.4, ideal: 1.15, push: 0.8 }),
   // Spearman.
   spearThrust: cut(29, 4, 26, 22, 20, { warn: 15, step: 0.9, ideal: 2.1, push: 0.5 }),
   spearSecond: cut(19, 4, 32, 20, 20, { warn: 13, step: 0.8, ideal: 2.1, push: 0.5 }),
@@ -150,6 +150,8 @@ export const total = (m: Move): number => m.windup + m.active + m.recovery;
 export const COMBAT = {
   health: 100, posture: 100, resolve: 5,
   parry: { window: 9, perfect: 4, posture: 15,
+    /** A yellow blow is announced: whoever answers the mark itself is in time. */
+    marked: 18,
     /** What an attacker's own blow does to him when it is turned at the right moment. */
     harm: 12, perfectHarm: 26,
     perfectPosture: 35, resolve: 1, counterFrames: 34, recoil: 24, perfectRecoil: 42,
@@ -198,7 +200,7 @@ export const FIRST_CUT = {
   /** Frames to take the stance, then how long nothing happens. */
   settle: 84, wait: [80, 260], next: [34, 80],
   /** Frames to answer once he truly moves: first, second and third man. */
-  window: [19, 16, 14],
+  window: [24, 20, 17],
   fakeChance: 0.5, fakeFrames: 26,
   most: 3, failHealth: 30,
 } as const;

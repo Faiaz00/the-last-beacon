@@ -204,7 +204,18 @@ export function trainingPost(b: MeshBuilder, solids: Solids, x: number, y: numbe
 }
 
 /** Open drum tower: tall enough to be seen from everywhere nearby. */
-export function drumTower(b: MeshBuilder, solids: Solids, x: number, y: number, z: number): void {
+/** A lookout on four legs with a drum under its roof. Bars between two of the legs lead up to it: `side` is the one they are on, along z. */
+export function drumTower(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, side: 1 | -1 = 1): void {
+  const leg = (h: number): number => 1.75 - 0.049 * h;
+  for (const h of [2.15, 3.3, 4.45]) {
+    const out = leg(h) + 0.2;
+    b.tube([-1, 1].map((k) => ({ c: V(x + k * (leg(h) + 0.25), y + h, z + side * out), rx: 0.065, rz: 0.06 })), { color: 0xc08a48, mat: Mat.wood }, { sides: 7, side: V(0, 1, 0), capStart: true, capEnd: true });
+    for (const k of [-1, 1]) b.tube([{ c: V(x + k * leg(h), y + h - 0.13, z + side * (out - 0.06)), rx: 0.2, rz: 0.14 }, { c: V(x + k * leg(h), y + h + 0.13, z + side * (out - 0.06)), rx: 0.19, rz: 0.13 }], { color: 0xb49a68, mat: Mat.cloth }, { sides: 7 });
+    solids.holds.push({ x, y: y + h + 0.03, z: z + side * out, nx: 0, nz: side, half: 1.25, wall: 0.3 });
+  }
+  solids.add({ kind: 'box', x, z, turn: 0, hx: 1.7, hz: 1.7, y0: y + 5.3, y1: y + 5.52, ledge: true });
+  solids.add({ kind: 'box', x, z, turn: 0, hx: 0.7, hz: 0.5, y0: y + 6.05, y1: y + 7.4 });
+  solids.holds.push({ x, y: y + 5.5, z: z + side * 1.74, nx: 0, nz: side, half: 1.35, wall: 0.05, over: 'stand' });
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       b.tube([{ c: V(x + sx * 1.75, y - 0.2, z + sz * 1.75), rx: 0.17, rz: 0.17 }, { c: V(x + sx * 1.35, y + 8.2, z + sz * 1.35), rx: 0.14, rz: 0.14 }], DARK_WOOD, { sides: 8 });
@@ -219,7 +230,7 @@ export function drumTower(b: MeshBuilder, solids: Solids, x: number, y: number, 
   }
   b.box(V(x, y + 5.45, z), V(1.7, 0.07, 1.7), WOOD);
   for (const s of [-1, 1]) {
-    b.box(V(x, y + 6.25, z + s * 1.6), V(1.65, 0.05, 0.05), DARK_WOOD);
+    if (s !== side) b.box(V(x, y + 6.25, z + s * 1.6), V(1.65, 0.05, 0.05), DARK_WOOD);
     b.box(V(x + s * 1.6, y + 6.25, z), V(0.05, 0.05, 1.65), DARK_WOOD);
   }
   // The drum, hung between the posts.

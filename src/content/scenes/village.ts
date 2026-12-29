@@ -56,7 +56,7 @@ export function village(): SceneDef {
       crate(b, solids, 12.1, h(12.1, -5.6), -5.6, 0.2, 0.5, 0.95);
       crate(b, solids, 11.7, h(11.7, -7.2), -7.2, -0.1, 0.55, 1.75);
       crate(b, solids, 6.7, h(6.7, 6.6), 6.6, 0.4, 0.42, 0.75);
-      for (const [x, z, t, l] of [[-9.4, -12.4, 0.35, 4.6], [-1.2, -13.6, -0.2, 4.2], [5.4, -12.6, 0.12, 4.8], [22.5, -14.4, -0.5, 4.4]] as const) boat(b, solids, x, h(x, z) + 0.02, z, t, l, x > 0 ? 0.14 : -0.12);
+      for (const [x, z, t, l] of [[-9.4, -12.4, 0.35, 4.6], [-1.2, -13.6, -0.2, 4.2], [5.4, -12.6, 0.12, 4.8], [27.6, -9.6, -0.5, 4.4]] as const) boat(b, solids, x, h(x, z) + 0.02, z, t, l, x > 0 ? 0.14 : -0.12);
       rack(b, solids, -8.6, h(-8.6, -5.4), -5.4, 0.12, 3.4, rng);
       rack(b, solids, 2.6, h(2.6, -6.6), -6.6, -0.1, 3.8, rng);
       fence(b, -28, 5.4, -23.4, 5.9, h, rng, solids);
@@ -71,7 +71,7 @@ export function village(): SceneDef {
       for (const s of [1, -1]) b.sheet(4, 3, 2.3, 0.75, (u, v) => V(-4.2 + s * (u - 0.5) * 2.3, h(-4.2, 2.9) + 2.05 + v * 0.42, 2.9 + s * 0.68 * (1 - v)), { color: 0x8d7a55, mat: Mat.roof });
       solids.add({ kind: 'round', x: -4.2, z: 2.9, r: 0.95, y0: h(-4.2, 2.9), y1: h(-4.2, 2.9) + 0.75, thin: true });
       for (const [x, z] of BANNERS) bannerPole(b, solids, x, h(x, z), z);
-      for (const [x, z, r] of [[-27, -9, 1.5], [-22.5, -12, 0.9], [27, -15, 1.7], [9.6, -15.5, 0.6], [-16, -14.8, 0.7], [17.6, 11.8, 0.7]] as const) rock(b, x, h(x, z) + r * 0.2, z, r, rng, 0x565c62, 0.4, solids);
+      for (const [x, z, r] of [[-27, -9, 1.5], [-22.5, -12, 0.9], [28.4, -15.6, 1.7], [9.6, -15.5, 0.6], [-16, -14.8, 0.7], [17.6, 11.8, 0.7]] as const) rock(b, x, h(x, z) + r * 0.2, z, r, rng, 0x565c62, 0.4, solids);
     },
     cloth: (b, h) => {
       for (const [x, z, color, mark] of BANNERS) bannerCloth(b, x, h(x, z), z, color, mark);

@@ -1,3 +1,4 @@
+import { RARITIES } from '../src/content/chests';
 import { describe, expect, it } from 'vitest';
 import { CAST } from '../src/actors/cast';
 import { KINDS } from '../src/content/fighters';
@@ -75,7 +76,7 @@ describe('the island', () => {
       expect(near(e.x, e.z), `path to ${e.to}`).toBeLessThan(1.2);
       expect(Math.hypot(e.x - place.bounds.x, e.z - place.bounds.z), `path to ${e.to} is inside`).toBeLessThan(place.bounds.r);
     }
-    for (const c of place.camps) for (const w of c.who) expect(near(w.x, w.z), `${c.title} ${w.enemy}`).toBeLessThan(1.2);
+    for (const c of place.camps) for (const w of c.who) if (w.up === undefined) expect(near(w.x, w.z), `${c.title} ${w.enemy}`).toBeLessThan(1.2);
     for (const p of place.people) expect(near(p.x, p.z), p.name).toBeLessThan(1.2);
     for (const w of place.works ?? []) expect(near(w.x, w.z), `${w.text} at ${w.x}, ${w.z}`).toBeLessThan(w.reach - 0.8);
     for (const f of place.finds) if (f.up === undefined) {
@@ -84,10 +85,31 @@ describe('the island', () => {
     }
   });
 
+  it.each(PLACE_IDS)('%s: its chests stand where hands can reach them', (id) => {
+    const place = PLACES[id];
+    const { near, free } = walk(id);
+    for (const c of place.chests ?? []) {
+      const at = `${c.rarity} at ${c.x}, ${c.z}`;
+      expect(Math.hypot(c.x - place.bounds.x, c.z - place.bounds.z), at).toBeLessThan(place.bounds.r - 1);
+      if (c.up !== undefined) continue;
+      expect(near(c.x, c.z), at).toBeLessThan(1.4);
+      expect(free(c.x, c.z), `room around ${at}`).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it('hides as many keys as there are locks, and nothing twice', () => {
+    const chests = PLACE_IDS.flatMap((id) => PLACES[id].chests ?? []);
+    const keys = [...PLACE_IDS.flatMap((id) => PLACES[id].camps.flatMap((c) => c.key ?? [])), ...PLACE_IDS.flatMap((id) => PLACES[id].finds.map((f) => f.what))];
+    for (const key of ['bronzeKey', 'goldKey'] as const) expect(keys.filter((k) => k === key).length, key).toBeGreaterThanOrEqual(chests.filter((c) => RARITIES[c.rarity].key === key).length);
+    const prizes = chests.flatMap((c) => (c.prize ? JSON.stringify(c.prize) : []));
+    expect(new Set(prizes).size).toBe(prizes.length);
+    for (const c of chests) expect(!!c.prize).toBe(!!RARITIES[c.rarity].key);
+  });
+
   it('has a fighter for every enemy, nobody twice, and room when he comes in', () => {
     for (const id of PLACE_IDS) {
       const place = PLACES[id];
-      const used = place.camps.flatMap((c) => c.who.map((w) => w.enemy)).sort();
+      const used = place.camps.flatMap((c) => c.who.map((w) => w.enemy)).sort((a, b) => a - b);
       expect([...new Set(used)], id).toEqual(place.enemies.map((_, i) => i));
       for (const w of place.enemies) expect(w in KINDS, w).toBe(true);
       for (const p of place.people) expect(p.who in CAST && p.talk.some((t) => !t.when)).toBe(true);

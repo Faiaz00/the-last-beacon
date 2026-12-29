@@ -1,16 +1,28 @@
 import * as THREE from 'three';
 import { MeshBuilder, type Paint } from '../actors/builder';
 import { V } from '../actors/bodies';
-import type { CharmName, ItemName } from '../content/items';
+import type { CharmName, ItemName, KeyName } from '../content/items';
 import { TAU } from '../core/math';
 import { Mat } from '../materials/table';
 import { surfaceMaterials } from '../materials/surface';
 import type { DrawList } from '../render/drawlist';
 
-export type Thing = ItemName | CharmName;
+export type Thing = ItemName | CharmName | KeyName;
 
 /** What the things look like when they lie on the ground. All of them fit in a hand. */
-const SHAPES: Record<Thing, (b: MeshBuilder) => void> = {
+const keyShape = (color: number, gloss: number) => (b: MeshBuilder): void => {
+  const metal: Paint = { color, mat: Mat.steel, gloss };
+  b.tube(Array.from({ length: 15 }, (_, i) => {
+    const a = (i / 14) * TAU;
+    return { c: V(Math.cos(a) * 0.075, 0.33 + Math.sin(a) * 0.075, 0), rx: 0.02, rz: 0.02, dir: V(-Math.sin(a), Math.cos(a), 0) };
+  }), metal, { sides: 7, side: V(0, 0, 1) });
+  b.tube([{ c: V(0, 0.26, 0), rx: 0.022, rz: 0.022 }, { c: V(0, -0.02, 0), rx: 0.02, rz: 0.02 }], metal, { sides: 7, capEnd: true });
+  for (const [y, w] of [[0.02, 0.05], [0.09, 0.036]] as const) b.box(V(w + 0.01, y, 0), V(w, 0.018, 0.014), metal);
+  b.tube([{ c: V(0, 0.42, 0), rx: 0.012, rz: 0.012 }, { c: V(0.03, 0.5, 0), rx: 0.016, rz: 0.016 }, { c: V(0.01, 0.58, 0), rx: 0.006, rz: 0.006 }], { color: 0xb8231d, mat: Mat.cloth }, { sides: 6 });
+};
+const SHAPES: Partial<Record<Thing, (b: MeshBuilder) => void>> = {
+  bronzeKey: keyShape(0xc07a3c, 0.8),
+  goldKey: keyShape(0xffc23c, 1.25),
   riceBall: (b) => {
     const rice: Paint = { color: 0xf2ecdc, mat: Mat.snow };
     const leaf: Paint = { color: 0x3a5a34, mat: Mat.cloth };
@@ -49,7 +61,8 @@ const shape = (what: Thing): THREE.BufferGeometry => {
   let g = cache.get(what);
   if (!g) {
     const b = new MeshBuilder();
-    SHAPES[what](b);
+    // What only chests hold never lies on the ground.
+    SHAPES[what]?.(b);
     cache.set(what, (g = b.build()));
   }
   return g;

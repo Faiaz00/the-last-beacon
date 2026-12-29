@@ -57,6 +57,7 @@ export const G = {
   uActorCount: { value: 0 },
   /** What the camera must always see, and how wide a gap to open in front of it. */
   uVeil: { value: new THREE.Vector4() },
+  uVeilToo: { value: new THREE.Vector4() },
   /** Screen pixels per geometry pixel. */
   uGeoScale: { value: 1.5 },
 };
@@ -72,7 +73,7 @@ uniform vec3 uWind;
 uniform vec3 uCamPos, uCamRight, uCamUp;
 uniform mat4 uViewProj, uInvViewProj;
 uniform vec2 uNearFar, uScreen;
-uniform vec4 uVeil;
+uniform vec4 uVeil, uVeilToo;
 uniform float uGeoScale;
 uniform float uPixelsPerMetre;
 uniform vec3 uSunDir, uSunColor, uSkyTop, uSkyLow, uSunGlow, uCloudColor, uCloudShade;
@@ -92,16 +93,20 @@ uniform int uActorCount;
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-/* 1 where something stands between the camera and the player. */
-float veil(vec3 p) {
-  if (uVeil.w <= 0.0) return 0.0;
-  vec3 ray = uVeil.xyz - uCamPos;
+float gap(vec3 p, vec4 to) {
+  vec3 ray = to.xyz - uCamPos;
   float len = length(ray);
   ray /= len;
   float a = dot(p - uCamPos, ray);
   if (a > len - 0.75) return 0.0;
-  float r = uVeil.w * (0.4 + 0.6 * clamp(a / len, 0.0, 1.0));
+  float r = to.w * (0.4 + 0.6 * clamp(a / len, 0.0, 1.0));
   return 1.0 - smoothstep(r * 0.65, r * 1.15, length(p - uCamPos - ray * a));
+}
+/* 1 where something stands between the camera and the player, or the man he fights. */
+float veil(vec3 p) {
+  if (uVeil.w <= 0.0) return 0.0;
+  float v = gap(p, uVeil);
+  return uVeilToo.w > 0.0 ? max(v, gap(p, uVeilToo)) : v;
 }
 vec2 hash22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 

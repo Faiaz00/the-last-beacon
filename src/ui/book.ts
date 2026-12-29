@@ -1,7 +1,7 @@
 import type { Fighter } from '../combat/fighter';
 import { GLYPHS } from '../content/emblems';
 import { GEAR, TOP, type GearName } from '../content/gear';
-import { CHARMS, ITEMS, type ItemName } from '../content/items';
+import { CHARMS, ITEMS, KEY_NAMES, KEYS, type ItemName } from '../content/items';
 import type { PlaceId } from '../content/places';
 import { WEAPONS, type Arms } from '../content/weapons';
 import { Events } from '../core/events';
@@ -175,6 +175,8 @@ export class Book {
     }
     const coins = `${me.pack!.coins} coins`;
     text.write(text.cols - 14 - coins.length * 3, 2, coins, 'gold', 3, 0.97);
+    const keys = KEY_NAMES.filter((k) => me.pack!.keys[k]).map((k) => `${me.pack!.keys[k]} ${KEYS[k].name.toLowerCase()}${me.pack!.keys[k] > 1 ? 's' : ''}`).join('   ');
+    if (keys && this.tab !== 'map') text.write(text.cols - 14 - keys.length * 2, 7, keys, 'yellow', 2, 0.97);
   }
 
   private pips(level: number): string {
@@ -187,8 +189,12 @@ export class Book {
     const { time: t } = this;
     const held = me.wants ?? me.arms;
     text.write(14, 11, shop ? 'what coins can do. enemies further along the paths are harder: go there prepared' : `health ${Math.ceil(me.health)} of ${me.kind.health}   block ${Math.round(me.ward.most)}   breath ${Math.round(me.mover.stamina ?? 0)}   resolve ${me.resolve}`, 'paper', 2, 0.97);
-    const charms = [...pack.charms].map((c) => `${CHARMS[c].name}: ${CHARMS[c].note}`).join(', ');
-    text.write(14, 15, shop ? 'coins come from everyone he beats, and from every group that is gone' : charms || 'no charm yet. one is lying somewhere on the island', charms && !shop ? 'gold' : 'dim', 2, 0.97);
+    const own = [...pack.charms];
+    // With a few of them only the names fit, and the newest says what it does.
+    const last = own[own.length - 1];
+    const charms = own.length > 2 ? `${CHARMS[last!].name}: ${CHARMS[last!].note}` : own.map((c) => `${CHARMS[c].name}: ${CHARMS[c].note}`).join(', ');
+    if (!shop && own.length > 2) text.write(14, 18, own.slice(0, -1).reverse().map((c) => CHARMS[c].name.toLowerCase()).join(', ').slice(0, Math.floor((text.cols - 28) / 2)), 'paper', 2, 0.97);
+    text.write(14, 15, shop ? 'coins come from everyone he beats, and from every group that is gone' : charms || 'no charm yet. they lie about the island, and in its better chests', charms && !shop ? 'gold' : 'dim', 2, 0.97);
     CARDS.forEach((c, i) => {
       const x = CARD.left + (i % ACROSS) * CARD.dx;
       const y = CARD.top + Math.floor(i / ACROSS) * CARD.dy;

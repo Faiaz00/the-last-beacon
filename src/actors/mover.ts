@@ -1,7 +1,7 @@
 import type { Action } from '../content/controls';
 import { GUARDS, MOVE, STAMINA, type Guard } from '../content/movement';
 import { clamp, smooth, TAU } from '../core/math';
-import type { Ledge, Solids } from '../world/solids';
+import { spotAt, type Hold, type Ledge, type Solids, type Spot, type Way } from '../world/solids';
 
 /** What a body is asked to do this step. Directions are in the world. */
 export interface Command {
@@ -11,13 +11,15 @@ export interface Command {
   block: boolean;
   /** Point to keep facing while locked on. */
   face: { x: number; z: number } | null;
+  /** The same push as his hands see it when he hangs on a wall: right and up. */
+  stick?: { x: number; y: number };
   take(a: Action): boolean;
   /** The heavy attack is being held to charge, or the light attack for a first cut. */
   held?(a: Action): boolean;
 }
 export const REST_COMMAND: Command = { x: 0, z: 0, run: false, block: false, face: null, take: () => false };
 
-export type Mode = 'ground' | 'air' | 'dodge' | 'roll' | 'climb' | 'land' | 'act';
+export type Mode = 'ground' | 'air' | 'dodge' | 'roll' | 'climb' | 'land' | 'act' | 'hang';
 export type HandAct = 'none' | 'draw' | 'sheathe' | 'guard';
 
 export interface Climb extends Ledge {
@@ -25,6 +27,21 @@ export interface Climb extends Ledge {
   fromY: number;
   fromZ: number;
   rise: number;
+}
+/** Hanging by the hands, and on the way from one hold to the next. */
+export interface Grip extends Spot {
+  /** Where the hands were, and where the body was. Null once he has arrived. */
+  from: { x: number; y: number; z: number; nx: number; nz: number; bx: number; by: number; bz: number } | null;
+  t: number;
+  frames: number;
+  /** He lets go with everything for a moment. */
+  leap: boolean;
+  /** Metres moved along holds, for the hands and feet. */
+  path: number;
+  /** -1 to 1, along the hold. */
+  going: number;
+  /** Frames since he got there. Under a window he waits a moment and listens. */
+  still: number;
 }
 
 /** Turns an angle into -pi to pi. */
@@ -55,6 +72,14 @@ export class Mover {
   depth = 0;
   onBeam = false;
   climb: Climb | null = null;
+  grip: Grip | null = null;
+  /** Metres he fell, for the step in which he lands on something hard. */
+  fell = 0;
+  /** Comes down crouched, because he went in through a window. */
+  private tuck = false;
+  /** What he let go of last, and how long his hands stay open. */
+  private loose: Hold | null = null;
+  private open = 0;
   facing = false;
   /** World direction of the current dodge or roll. */
   dirX = 0;
@@ -62,6 +87,8 @@ export class Mover {
   /** Breath. Null for people who never tire. */
   stamina: number | null = null;
   winded = false;
+  /** Knows how to use rods, sills and edges. */
+  climbs = true;
   private sinceEffort = 9;
   /** While something else steers him, such as an attack: speed, and where to turn. */
   readonly drive = { x: 0, z: 0, face: null as number | null, turn: 0, ghost: false };
@@ -122,6 +149,9 @@ export class Mover {
     this.airTop = Math.max(MOVE.run, Math.hypot(x, z));
   }
 
+  /** Share of the breath that running and jumping cost him. */
+  ease = 1;
+
   /** Pays for an effort. False when he is out of breath. */
   spend(cost: number): boolean {
     if (this.stamina === null) return true;
@@ -135,7 +165,7 @@ export class Mover {
   private breathe(dt: number): void {
     if (this.stamina === null) return;
     this.sinceEffort += dt;
-    if (this.running && this.speed > MOVE.walk + 0.4) this.spend(STAMINA.run * dt);
+    if (this.running && this.speed > MOVE.walk + 0.4) this.spend(STAMINA.run * this.ease * dt);
     if (this.sinceEffort > STAMINA.after) this.stamina = Math.min(STAMINA.most, this.stamina + (this.speed > 0.4 ? STAMINA.moving : STAMINA.resting) * dt);
     if (this.winded && this.stamina >= STAMINA.ready) this.winded = false;
   }
@@ -144,14 +174,16 @@ export class Mover {
     this.mode = mode;
     this.frame = 0;
     this.frames = frames;
+    if (mode !== 'hang') this.grip = null;
   }
 
   step(dt: number, c: Command): void {
-    this.impact = 0;
+    this.impact = this.fell = 0;
     this.frame++;
+    if (this.open > 0) this.open--;
     this.sinceDodge++;
     this.facing = !!c.face;
-    if (this.mode !== 'climb' && this.mode !== 'act') this.hands(c);
+    if (this.mode !== 'climb' && this.mode !== 'act' && this.mode !== 'hang') this.hands(c);
     this.breathe(dt);
     switch (this.mode) {
       case 'ground': this.walk(dt, c); break;
@@ -159,6 +191,7 @@ export class Mover {
       case 'dodge':
       case 'roll': this.dash(dt, c); break;
       case 'climb': this.scale(); break;
+      case 'hang': this.hang(dt, c); break;
       case 'act':
         this.vx = this.drive.x + this.coast.x;
         this.vz = this.drive.z + this.coast.z;
@@ -185,6 +218,21 @@ export class Mover {
     this.hand = 'draw';
     this.handFrame = 0;
     this.handFrames = frames;
+  }
+
+  /** Goes down on one knee for a moment, to reach something low. */
+  bend(frames: number): void {
+    if (this.mode !== 'ground') return;
+    this.vx = this.vz = 0;
+    this.enter('land', frames);
+  }
+
+  /** Puts it away, for company. */
+  putAway(): void {
+    if (!this.drawn || this.hand === 'sheathe') return;
+    this.hand = 'sheathe';
+    this.handFrame = 0;
+    this.handFrames = MOVE.sheathe;
   }
 
   /** The guard he is on his way to, past the middle one. */
@@ -249,9 +297,13 @@ export class Mover {
     this.running = c.run && push > 0.4 && !this.onBeam && this.depth < 0.6 && !this.winded;
     if (this.running) this.crouched = false;
 
-    if (c.take('interact') && this.startClimb(MOVE.climb.reach)) return;
-    if (c.take('jump') && this.spend(STAMINA.jump)) {
+    if (c.take('interact') && (this.startClimb(MOVE.climb.reach) || this.grab())) return;
+    // Running at something low, he goes over it without being asked.
+    if (this.running && this.speed > MOVE.freerun.speed && this.clearRun() && this.startClimb(MOVE.freerun.reach, MOVE.climb.lowest, MOVE.climb.vault)) return;
+    if (c.take('jump') && this.spend(STAMINA.jump * this.ease)) {
+      if (push > 0.3 && this.grab()) return;
       this.vy = MOVE.jump;
+      if (this.climbs && push > 0.3) [this.vx, this.vz] = this.toward(this.vx, this.vy, this.vz);
       this.leave();
       return this.fly(dt, c);
     }
@@ -358,13 +410,14 @@ export class Mover {
   private fly(dt: number, c: Command): void {
     this.sinceGround++;
     this.topY = Math.max(this.topY, this.y);
-    if (this.vy <= 0 && this.sinceGround <= MOVE.coyoteFrames && c.take('jump') && this.spend(STAMINA.jump)) this.vy = MOVE.jump;
+    if (this.vy <= 0 && this.sinceGround <= MOVE.coyoteFrames && c.take('jump') && this.spend(STAMINA.jump * this.ease)) this.vy = MOVE.jump;
     const push = Math.hypot(c.x, c.z);
     this.vx += c.x * MOVE.airControl * dt;
     this.vz += c.z * MOVE.airControl * dt;
     const top = this.airTop;
     if (this.speed > top) this.slow(dt, (this.speed - top) / dt);
     if (push > 0.3 && this.startClimb(0.55, 0.15)) return;
+    if (this.climbs && this.catch(c, push)) return;
     this.vy -= MOVE.gravity * dt;
     const fall = this.y + this.vy * dt;
     this.travel(dt);
@@ -374,11 +427,18 @@ export class Mover {
       this.y = f.y;
       this.impact = -this.vy;
       this.vy = 0;
-      const drop = this.topY - this.y;
+      const soft = (f.solid?.kind === 'box' && f.solid.soft) || this.waterLevel(this.x, this.z) - this.y > 0.6;
+      const drop = soft ? 0 : this.topY - this.y;
+      this.fell = drop;
+      const tuck = this.tuck;
+      this.tuck = false;
       if (drop > MOVE.hardFall) {
         if (this.speed > 2.5) this.startDash('roll', c, 0, true);
         else this.enter('land', MOVE.landFrames);
-      } else this.enter('ground', 0);
+      } else {
+        this.enter('ground', 0);
+        this.crouched = tuck;
+      }
     }
   }
 
@@ -429,8 +489,191 @@ export class Mover {
     this.enter('ground', 0);
   }
 
-  private startClimb(reach: number, lowest: number = MOVE.climb.lowest): boolean {
-    const e = this.solids.ledge(this, Math.sin(this.heading), Math.cos(this.heading), reach, lowest, MOVE.climb.highest);
+  /** Something low in front, with ground behind it that is not far below. */
+  private clearRun(): boolean {
+    const [dx, dz] = [Math.sin(this.heading), Math.cos(this.heading)];
+    const e = this.solids.ledge(this, dx, dz, MOVE.freerun.reach, MOVE.climb.lowest, MOVE.climb.vault);
+    if (!e) return false;
+    return !e.hop || this.solids.floor(e.x - e.nx * 1.1, e.z - e.nz * 1.1, e.top, 0).y > this.y - 1.2;
+  }
+
+  /** The hold right in front of him, if there is one he can reach from here. */
+  get within(): Spot | null {
+    const { low, high, far } = MOVE.hang;
+    return this.mode === 'ground' ? this.solids.catch(this, Math.sin(this.heading), Math.cos(this.heading), far, low, high) : null;
+  }
+  private grab(): boolean {
+    const to = this.within;
+    if (to) this.seize(to, false);
+    return !!to;
+  }
+
+  /** In the air his hands close on what they pass. */
+  private catch(c: Command, push: number): boolean {
+    const { below, air, airFar } = MOVE.hang;
+    const v = this.speed;
+    // He takes hold of what he moves or pushes toward, never of what is behind him.
+    const [dx, dz] = push > 0.3 ? [c.x / push, c.z / push] : v > 1 ? [this.vx / v, this.vz / v] : [Math.sin(this.heading), Math.cos(this.heading)];
+    if (this.vy > 3.4) return false;
+    const to = this.solids.catch(this, dx, dz, airFar, below - air, below + air, this.open > 0 ? this.loose : null);
+    if (to) this.seize(to, false);
+    return !!to;
+  }
+
+  /** Both hands go to a hold, from wherever they are. */
+  private seize(to: Spot, leap: boolean): void {
+    const g = this.grip;
+    const at = spotAt(to);
+    const { hold: h } = to;
+    // From the ground the hands start in front of the chest.
+    const old = g ? spotAt(g) : { x: this.x + (at.x - this.x) * 0.5, y: Math.min(at.y, this.y + 1.5), z: this.z + (at.z - this.z) * 0.5 };
+    const gap = Math.hypot(at.x - old.x, at.y - old.y, at.z - old.z);
+    const { grabFrames, reachFrames, perMetre } = MOVE.hang;
+    const grip: Grip = {
+      ...to, t: 0, leap, path: (g?.path ?? 0) + (g ? gap : 0), going: 0, still: 0,
+      frames: Math.round(g ? reachFrames + gap * perMetre : this.mode === 'air' ? 7 : grabFrames),
+      from: { ...old, nx: g?.hold.nx ?? h.nx, nz: g?.hold.nz ?? h.nz, bx: this.x, by: this.y, bz: this.z },
+    };
+    this.vx = this.vy = this.vz = 0;
+    this.crouched = this.running = this.drawn = false;
+    this.hand = 'none';
+    this.enter('hang', 0);
+    this.grip = grip;
+  }
+
+  /** Opens his hands. */
+  private drop(x = 0, up = 0, z = 0): void {
+    [x, z] = this.toward(x, up, z);
+    this.loose = this.grip?.hold ?? null;
+    this.open = 26;
+    this.vx = x;
+    this.vz = z;
+    this.vy = up;
+    this.leave();
+    this.airTop = Math.max(MOVE.run, Math.hypot(x, z));
+  }
+
+  /** High up, he jumps so that he comes down on straw, if there is some on that side. */
+  private toward(x: number, up: number, z: number): [number, number] {
+    const v = Math.hypot(x, z);
+    for (const s of this.solids.soft) {
+      const down = this.y - s.y1;
+      if (down < 3) continue;
+      const [dx, dz] = [s.x - this.x, s.z - this.z];
+      const d = Math.hypot(dx, dz);
+      const t = (up + Math.sqrt(up * up + 2 * MOVE.gravity * down)) / MOVE.gravity;
+      if (d / t > MOVE.softSpeed || (v > 0.5 && (dx * x + dz * z) / (d * v || 1) < 0.35)) continue;
+      return [dx / t, dz / t];
+    }
+    return [x, z];
+  }
+
+  private hang(dt: number, c: Command): void {
+    const g = this.grip!;
+    const { hold: h } = g;
+    const M = MOVE.hang;
+    const at = spotAt(g);
+    const [bx, by, bz] = [at.x + h.nx * M.out, at.y - M.below, at.z + h.nz * M.out];
+    const face = Math.atan2(-h.nx, -h.nz);
+    if (g.from) {
+      g.t = Math.min(1, g.t + 1 / g.frames);
+      const f = g.from;
+      const k = smooth(0.1, 0.95, g.t);
+      const rise = smooth(0.12, 0.85, g.t);
+      const away = Math.sin(Math.PI * k) * (g.leap ? 0.22 : 0.06);
+      this.x = f.bx + (bx - f.bx) * k + (f.nx + h.nx) * 0.5 * away;
+      this.z = f.bz + (bz - f.bz) * k + (f.nz + h.nz) * 0.5 * away;
+      this.y = f.by + (by - f.by) * rise + Math.sin(Math.PI * k) * (g.leap ? 0.16 : 0);
+      this.heading = wrap(this.heading + wrap(face - this.heading) * 0.24);
+      if (g.t >= 1) g.from = null;
+      return;
+    }
+    this.heading = wrap(this.heading + wrap(face - this.heading) * 0.24);
+    const push = c.stick ?? { x: c.x * h.nz - c.z * h.nx, y: -(c.x * h.nx + c.z * h.nz) };
+    const [up, side] = [Math.abs(push.y) >= Math.abs(push.x) ? push.y : 0, Math.abs(push.x) > Math.abs(push.y) ? push.x : 0];
+    this.x = bx;
+    this.y = by;
+    this.z = bz;
+    if (c.take('dodge') || c.take('crouch')) return this.drop();
+    if (c.take('interact') && this.pullUp(g)) return;
+    if (c.take('jump')) return this.spring(g, up, side);
+    g.still++;
+    const may = this.frame > 5 && g.still > (h.over === 'window' ? MOVE.hang.listen : 0);
+    g.going += ((Math.abs(side) > 0.3 ? Math.sign(side) : 0) - g.going) * 0.25;
+    if (up > 0.5 && may) {
+      const next = this.solids.onward(g, 'up', M.reach);
+      // Past a window he climbs on, unless he is told to go in. Onto a roof he goes at once.
+      if (h.over === 'stand' && this.pullUp(g)) return;
+      if (next) return this.seize(next, false);
+      if (this.pullUp(g)) return;
+    } else if (up < -0.5 && may) {
+      const next = this.solids.onward(g, 'down', M.reach);
+      if (next) return this.seize(next, false);
+      // Close above the ground he simply steps off.
+      if (this.y - this.solids.floor(this.x, this.z, this.y, 0.1).y < 0.9) return this.drop();
+    } else if (Math.abs(side) > 0.3) {
+      const room = Math.max(0, h.half - 0.2);
+      const s = clamp(g.s + side * M.shimmy * dt, -room, room);
+      g.path += Math.abs(s - g.s);
+      if (s === g.s) {
+        const next = this.solids.onward(g, side > 0 ? 'right' : 'left', 0.95);
+        if (next) return this.seize(next, false);
+        g.going *= 0.5;
+      }
+      g.s = s;
+    }
+  }
+
+  /** In through the window he hangs under, quicker than usual. */
+  slip(): void {
+    if (this.grip && this.pullUp(this.grip)) this.frames = Math.round(this.frames * 0.72);
+  }
+  /** Opens his hands to fall on somebody. */
+  letGo(): void {
+    const h = this.grip?.hold;
+    if (h) this.drop(h.nx * 1.5, 0.5, h.nz * 1.5);
+  }
+
+  /** Over the edge he hangs on, or in through the window. */
+  private pullUp(g: Grip): boolean {
+    const { hold: h } = g;
+    const at = spotAt(g);
+    if (h.over) {
+      const wall = h.wall ?? 0;
+      this.climb = { x: at.x - h.nx * wall, z: at.z - h.nz * wall, top: h.y, nx: h.nx, nz: h.nz, ...(h.over === 'window' ? { hop: true } : {}), fromX: this.x, fromY: this.y, fromZ: this.z, rise: h.y - this.y };
+      this.tuck = h.over === 'window';
+      const { climbFrames, vault, perMetre } = MOVE.climb;
+      this.enter('climb', Math.round(climbFrames - 6 + (this.climb.rise - vault) * perMetre));
+      return true;
+    }
+    return this.startClimb(MOVE.hang.out + (h.wall ?? 0) + 0.45, 0.9, MOVE.climb.highest + 0.35);
+  }
+
+  /** Throws himself off the hold: up, sideways, or away from the wall. */
+  private spring(g: Grip, up: number, side: number): void {
+    const { hold: h } = g;
+    const M = MOVE.hang;
+    const way: Way | null = up > 0.35 ? 'up' : side > 0.35 ? 'right' : side < -0.35 ? 'left' : null;
+    if (way) {
+      const next = this.solids.onward(g, way, M.leap);
+      if (next && this.spend(STAMINA.jump * this.ease)) return this.seize(next, true);
+      if (way !== 'up') {
+        // Nothing there to hold on to. He jumps all the same.
+        const k = way === 'right' ? 1 : -1;
+        return this.drop((h.nz * M.side.along) * k + h.nx * 0.7, M.side.up, (-h.nx * M.side.along) * k + h.nz * 0.7);
+      }
+    }
+    if (h.wall === null) {
+      const k = up < -0.35 ? 1 : -1;
+      return this.drop(h.nx * k * M.swing.out, M.swing.up, h.nz * k * M.swing.out);
+    }
+    if (way === 'up' || (up > -0.35 && h.over)) return void this.pullUp(g);
+    this.heading = Math.atan2(h.nx, h.nz);
+    this.drop(h.nx * M.back.out, M.back.up, h.nz * M.back.out);
+  }
+
+  private startClimb(reach: number, lowest: number = MOVE.climb.lowest, highest: number = MOVE.climb.highest): boolean {
+    const e = this.solids.ledge(this, Math.sin(this.heading), Math.cos(this.heading), reach, lowest, highest);
     if (!e) return false;
     const rise = e.top - this.y;
     this.climb = { ...e, fromX: this.x, fromY: this.y, fromZ: this.z, rise };

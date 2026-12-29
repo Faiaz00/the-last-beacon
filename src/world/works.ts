@@ -80,7 +80,7 @@ export class Works {
     this.done[i] = true;
     this.since[i] = 0;
     const door = this.doors[i];
-    if (door) this.solids.list.splice(this.solids.list.indexOf(door), 1);
+    if (door) this.solids.remove(door);
   }
 
   step(dt: number): void {

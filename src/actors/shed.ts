@@ -81,4 +81,9 @@ export class Shed {
 /** Opens a gap in anything between the camera and this point. */
 export function setVeil(x: number, y: number, z: number, radius: number): void {
   G.uVeil.value.set(x, y, z, radius);
+  if (!radius) G.uVeilToo.value.set(0, 0, 0, 0);
+}
+/** The same for the man he fights. */
+export function setVeilToo(x: number, y: number, z: number, radius: number): void {
+  G.uVeilToo.value.set(x, y, z, radius);
 }

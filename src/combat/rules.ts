@@ -28,7 +28,7 @@ export function judge(tell: Tell, s: Stance): Outcome {
   if (s.helpless || tell === 'red') return 'hit';
   // A parry is a matter of time and nothing else.
   if (s.parryAge < COMBAT.parry.perfect) return 'perfect';
-  if (s.parryAge < COMBAT.parry.window) return 'parry';
+  if (s.parryAge < (tell === 'gold' ? COMBAT.parry.marked : COMBAT.parry.window)) return 'parry';
   return s.blocking && Math.abs(s.off) <= COMBAT.block.angle ? 'block' : 'hit';
 }
 

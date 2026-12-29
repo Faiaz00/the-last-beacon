@@ -6,13 +6,14 @@ import { REST_COMMAND, wrap, type Command } from '../actors/mover';
 import type { Action } from '../content/controls';
 import type { Kind } from '../content/fighters';
 import { GAIN, GUARD, WARDS, type GearName } from '../content/gear';
-import { CHARMS, ITEMS, type ItemName } from '../content/items';
+import { CHARMS, ITEMS, type CharmName, type ItemName } from '../content/items';
 import { ARMS, WEAPONS, type Arms, type Edge } from '../content/weapons';
 import { MOVE, STAMINA } from '../content/movement';
 import { COMBAT, MOVES, total, type Move } from '../content/moves';
 import { clamp, smooth } from '../core/math';
 import type { Fight } from './fight';
 import type { Pack } from './pack';
+import { spotAt } from '../world/solids';
 import { recover, type Stance } from './rules';
 
 export interface Act {
@@ -45,6 +46,8 @@ export interface Act {
   target: Fighter | null;
   /** Struck at someone who cannot defend himself. */
   crit: boolean;
+  /** Out of the dark, through a window or from above: nobody but a master lives through it. */
+  fatal: boolean;
 }
 /** A blade in the world, now and one step ago: near end, far end. */
 export interface Trail {
@@ -54,9 +57,14 @@ export interface Trail {
 const trail = (): Trail => ({ edge: [new THREE.Vector3(), new THREE.Vector3()], was: [new THREE.Vector3(), new THREE.Vector3()] });
 
 const NEVER = 999;
+/** Taking somebody by surprise. Through a window: how deep in the room and how far aside. From above: how far below him and beside him. */
+const AMBUSH = { deep: 2.9, wide: 1.7, over: 1.1, high: 14, far: 5.5, speed: 8, reach: 1.9 } as const;
 let ids = 0;
 
 /** One person who can fight: a body, what it can take, and what it is doing. */
+/** Finds that make one of his weapons better. */
+const EDGES = ['tideEdge', 'twinFang', 'stormKnot'] as const;
+
 export class Fighter {
   health: number;
   posture: number;
@@ -97,6 +105,8 @@ export class Fighter {
   wants: Arms | null = null;
   /** Not taking part: waiting out of sight. */
   away = false;
+  /** Somebody he is on his way to, in through a window or down through the air. */
+  private prey: { who: Fighter; how: 'window' | 'above'; left: number } | null = null;
   /** Cannot be moved out of its stance, for first cuts. */
   bound = false;
   private combo = 0;
@@ -117,6 +127,7 @@ export class Fighter {
       get run() { return !me.act && me.input.run; },
       get block() { return me.covering; },
       get face() { return me.input.face; },
+      get stick() { return me.input.stick; },
       take: (a) => {
         if (me.pass.delete(a)) return true;
         if (me.act || me.bound || a === 'light' || a === 'heavy' || a === 'block' || a === 'heal' || a.startsWith('skill') || a === 'weapon1' || a === 'weapon2' || a === 'weapon3' || a === 'nextWeapon' || a === 'lastWeapon') return false;
@@ -124,7 +135,10 @@ export class Fighter {
       },
     };
     figure.command = this.command;
-    if (team === 1) figure.mover.drawn = true;
+    if (team === 1) {
+      figure.mover.drawn = true;
+      figure.mover.climbs = false;
+    }
     else figure.mover.stamina = STAMINA.most;
   }
 
@@ -184,6 +198,8 @@ export class Fighter {
   private level(g: GearName): number {
     return this.pack?.gear[g] ?? 0;
   }
+  /** How much of his steps others hear. */
+  hush = 1;
   /** Share of harm that gets through what he wears. */
   get worn(): number {
     return 1 - GAIN.armour * this.level('armour');
@@ -191,9 +207,13 @@ export class Fighter {
   /** Puts on what the bag says he owns. */
   fit(): void {
     if (!this.mine) return;
-    this.kind = { ...this.kind, health: COMBAT.health + GAIN.health * this.level('armour') };
-    this.power = 1 + GAIN.weapon * this.level(this.arms);
-    const { most } = WARDS[this.level('guard')]!;
+    const has = (c: CharmName): boolean => !!this.pack?.charms.has(c);
+    this.kind = { ...this.kind, health: COMBAT.health + GAIN.health * this.level('armour') + (has('watchSash') ? CHARMS.watchSash.health : 0) };
+    const sharp = EDGES.find((c) => CHARMS[c].arms === this.arms && has(c));
+    this.power = (1 + GAIN.weapon * this.level(this.arms)) * (sharp ? CHARMS[sharp].harm : 1);
+    this.mover.ease = has('gullFeather') ? CHARMS.gullFeather.breath : 1;
+    this.hush = has('catPaw') ? CHARMS.catPaw.hush : 1;
+    const most = Math.round(WARDS[this.level('guard')]!.most * (has('gateIron') ? CHARMS.gateIron.block : 1));
     const s = this.ward;
     if (most !== s.most) Object.assign(s, { now: s.gone ? 0 : most, most });
   }
@@ -229,8 +249,10 @@ export class Fighter {
     return this.mend.left;
   }
 
+  /** Metres between them. Somebody on another floor is far away, however close he stands on the plan. */
   reach(o: Fighter): number {
-    return Math.hypot(o.x - this.x, o.z - this.z);
+    const up = Math.abs(o.mover.y - this.mover.y);
+    return Math.hypot(o.x - this.x, o.z - this.z) + Math.max(0, up - 1.6) * 3;
   }
   bearing(o: Fighter): number {
     return Math.atan2(o.x - this.x, o.z - this.z);
@@ -243,7 +265,7 @@ export class Fighter {
     return {
       dodge: m.mode === 'dodge' || m.mode === 'roll' ? m.frame : 0, rolling: m.mode === 'roll', safe: m.safe,
       parryAge: this.parryAge, blocking: this.covering && this.input.block && !this.ward.gone, off: wrap(this.bearing(from) - m.heading),
-      helpless: this.bound || !this.aware || (!!a && !a.guarded) || !m.drawn || m.mode === 'air' || m.mode === 'climb', untouchable: this.dead || this.away || pair,
+      helpless: this.bound || !this.aware || (!!a && !a.guarded) || !m.drawn || m.mode === 'air' || m.mode === 'climb' || m.mode === 'hang', untouchable: this.dead || this.away || pair,
     };
   }
 
@@ -251,7 +273,7 @@ export class Fighter {
 
   private begin(kind: Act['kind'], name: string, frames: number, o: Partial<Act> = {}, blend = 0): Act {
     const act: Act = {
-      kind, name, frames, frame: 0, move: null, struck: new Set(), landed: false, bounced: false, x: 0, z: 0, push: 0, side: 1, travel: 0, aim: this.mover.heading, charge: 0, wait: 0, guarded: false, combo: 0, target: null, crit: false, ...o,
+      kind, name, frames, frame: 0, move: null, struck: new Set(), landed: false, bounced: false, x: 0, z: 0, push: 0, side: 1, travel: 0, aim: this.mover.heading, charge: 0, wait: 0, guarded: false, combo: 0, target: null, crit: false, fatal: false, ...o,
     };
     this.act = act;
     this.parryAge = act.guarded ? this.parryAge : NEVER;
@@ -279,14 +301,14 @@ export class Fighter {
     this.mover.release();
   }
 
-  attack(name: string, o: { wait?: number; combo?: number; crit?: boolean } = {}): void {
+  attack(name: string, o: { wait?: number; combo?: number; crit?: boolean; fatal?: boolean } = {}): void {
     const move = MOVES[name];
     if (!move) throw new Error(`Unknown move ${name}`);
     this.counter = this.side = 0;
     this.mover.crouched = false;
     if (move.out !== 'sheath') this.mover.hand = 'none';
     const target = this.pick(move);
-    const act = this.begin('attack', name, total(move), { move, wait: o.wait ?? 0, combo: o.combo ?? 0, target, crit: o.crit ?? false });
+    const act = this.begin('attack', name, total(move), { move, wait: o.wait ?? 0, combo: o.combo ?? 0, target, crit: o.crit ?? false, fatal: o.fatal ?? false });
     if (target) act.aim = this.bearing(target);
     else if (Math.hypot(this.input.x, this.input.z) > 0.3) act.aim = Math.atan2(this.input.x, this.input.z);
     this.fight.events.emit('begin', { who: this, move: name });
@@ -333,7 +355,8 @@ export class Fighter {
     this.fight.events.emit('begin', { who: this, move: 'finisher' });
   }
 
-  revive(x: number, z: number, heading: number): void {
+  /** `y`: the floor he stands on is the highest one below this. */
+  revive(x: number, z: number, heading: number, y?: number): void {
     this.end();
     this.dead = this.away = this.bound = false;
     this.health = this.kind.health;
@@ -345,11 +368,12 @@ export class Fighter {
     this.figure.down = false;
     this.stage = 0;
     this.mend.left = 0;
+    this.prey = null;
     Object.assign(this.ward, { now: this.ward.most, gone: 0, since: NEVER });
     this.wants = null;
     if (this.mover.stamina !== null) this.mover.stamina = STAMINA.most;
     this.mover.winded = false;
-    this.mover.place(x, z, heading);
+    this.mover.place(x, z, heading, y);
   }
 
   // --- Every step ---
@@ -386,6 +410,14 @@ export class Fighter {
     this.figure.whip = !a?.move ? 0 : a.frame > a.move.windup - 5 && a.frame <= a.move.windup + a.move.active + 2 || this.beat > 0 ? 1 : 0.25;
     this.figure.step(dt, time);
     this.trace();
+    const { fell } = this.mover;
+    // Falling on somebody is softer than falling on stone.
+    if (this.mine && fell > MOVE.hurtFall && !this.pack?.charms.has('catPaw') && !this.dead && !this.act?.fatal) {
+      const harm = Math.min(this.health - 1, (fell - MOVE.hurtFall) * MOVE.hurtPerMetre);
+      this.health -= harm;
+      this.sinceHurt = 0;
+      this.fight.events.emit('fell', { who: this, health: harm });
+    }
   }
 
   /** Follows the blade through the world. */
@@ -435,9 +467,97 @@ export class Fighter {
     return true;
   }
 
+  /** The one he could take by surprise from here: hanging under a window, or above somebody. */
+  get quarry(): { who: Fighter; how: 'window' | 'above' } | null {
+    const m = this.mover;
+    if (this.act || this.prey) return null;
+    const g = m.mode === 'hang' && !m.grip?.from ? m.grip : null;
+    if (g?.hold.over === 'window') {
+      const { hold: h } = g;
+      const at = spotAt(g);
+      for (const o of this.fight.foes(this)) {
+        const [dx, dz] = [o.x - at.x, o.z - at.z];
+        const deep = -(dx * h.nx + dz * h.nz);
+        if (!o.aware && deep > 0 && deep < AMBUSH.deep && Math.abs(dx * h.nz - dz * h.nx) < AMBUSH.wide && Math.abs(h.y - 0.95 - o.mover.y) < 0.9) return { who: o, how: 'window' };
+      }
+      return null;
+    }
+    if (m.mode !== 'air' && m.mode !== 'ground' && !g) return null;
+    let best: Fighter | null = null;
+    let low: number = AMBUSH.far;
+    for (const o of this.fight.foes(this)) {
+      const down = m.y - o.mover.y;
+      const d = Math.hypot(o.x - this.x, o.z - this.z);
+      if (o.aware || down < AMBUSH.over || down > AMBUSH.high || d > low || d > 0.9 + down * 0.8) continue;
+      if (!this.fight.place.open(m, o.mover)) continue;
+      [low, best] = [d, o];
+    }
+    return best && { who: best, how: 'above' };
+  }
+
+  /** In the middle of it. Nobody looks up before it is too late. */
+  get pouncing(): boolean {
+    return !!this.prey || !!this.act?.fatal;
+  }
+
+  /** Carries out what `quarry` offered. */
+  private pounce(): void {
+    const p = this.prey!;
+    const m = this.mover;
+    const o = p.who;
+    if (o.dead || o.away || p.left-- <= 0 || (this.act && !this.act.fatal)) {
+      this.prey = null;
+      return;
+    }
+    if (p.how === 'window') {
+      if (m.mode !== 'ground' || this.act) return;
+      this.prey = null;
+      m.drawn = true;
+      this.target = o;
+      this.attack(WEAPONS[this.arms].silent, { fatal: true });
+      return;
+    }
+    if (m.mode !== 'air') {
+      this.prey = null;
+      return;
+    }
+    // He steers his fall, and strikes just before he is there.
+    const down = m.y - o.mover.y;
+    const g = MOVE.gravity;
+    const t = Math.max(0.05, (m.vy + Math.sqrt(Math.max(0, m.vy * m.vy + 2 * g * down))) / g);
+    const [dx, dz] = [o.x - this.x, o.z - this.z];
+    const d = Math.hypot(dx, dz) || 1e-3;
+    const v = Math.min(AMBUSH.speed, Math.max(0, d - 0.75) / t);
+    m.vx = (dx / d) * v;
+    m.vz = (dz / d) * v;
+    m.heading = wrap(m.heading + wrap(this.bearing(o) - m.heading) * 0.3);
+    if (this.act) return;
+    const move = MOVES[WEAPONS[this.arms].jumping]!;
+    if (t * 60 > move.windup + 2) return;
+    m.drawn = true;
+    this.target = o;
+    this.attack(WEAPONS[this.arms].jumping, { fatal: true });
+    const a = this.act as Act | null;
+    if (a?.move) {
+      a.move = { ...a.move, radius: AMBUSH.reach };
+      // However short the fall, the blade is there when he is.
+      a.frame = Math.max(0, Math.round(move.windup - t * 60));
+    }
+  }
+
   /** What he may do now, given what he is in the middle of. */
   private listen(): void {
     if (this.dead || this.bound) return;
+    if (this.prey) this.pounce();
+    if (this.mine && !this.act && !this.prey && this.input.take !== REST_COMMAND.take) {
+      const q = this.mover.mode === 'hang' || this.mover.mode === 'air' ? this.quarry : null;
+      if (q && this.input.take('light')) {
+        this.prey = { ...q, left: 150 };
+        if (q.how === 'window') this.mover.slip();
+        else if (this.mover.mode === 'hang') this.mover.letGo();
+        return;
+      }
+    }
     const a = this.act;
     const m = this.mover;
     if (!this.mine) {
@@ -493,7 +613,7 @@ export class Fighter {
       if (this.resolve >= COMBAT.heal.resolve && this.health < this.kind.health) return this.suffer('heal', COMBAT.heal.frames, 0, 0, 0);
     }
     // Hands are free in every gait, on the run, crouched and in the middle of a dash.
-    if ((chain || !a) && m.mode !== 'climb' && m.hand !== 'sheathe') {
+    if ((chain || !a) && m.mode !== 'climb' && m.mode !== 'hang' && m.hand !== 'sheathe') {
       for (const [i, key] of (['weapon1', 'weapon2', 'weapon3'] as const).entries()) if (input.take(key)) this.wants = ARMS[i]!;
       // The mouse wheel goes round through all he carries.
       const by = input.take('nextWeapon') ? 1 : input.take('lastWeapon') ? -1 : 0;
@@ -518,7 +638,7 @@ export class Fighter {
       }
     }
     if (m.mode === 'air' && !a && m.drawn && input.take('light')) return this.attack(w.jumping);
-    if ((chain || (this.side > 0 && m.mode === 'dodge' && m.frame > 6)) && (grounded || this.side > 0) && m.mode !== 'climb' && input.take('light')) this.light(a);
+    if ((chain || (this.side > 0 && m.mode === 'dodge' && m.frame > 6)) && (grounded || this.side > 0) && m.mode !== 'climb' && m.mode !== 'hang' && input.take('light')) this.light(a);
   }
 
   private light(a: Act | null): void {

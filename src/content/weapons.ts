@@ -13,6 +13,8 @@ export interface Edge {
 export interface Weapon {
   name: string;
   note: string;
+  /** Not his until he finds it. */
+  hidden?: boolean;
   /** Hits in a full combo. */
   combo: number;
   light(guard: Guard, n: number): string;

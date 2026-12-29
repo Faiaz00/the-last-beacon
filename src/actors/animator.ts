@@ -3,7 +3,7 @@ import { MOVE } from '../content/movement';
 import type { Arms } from '../content/weapons';
 import { clamp, damp, lerp, smooth } from '../core/math';
 import { Footwork, type Step, type Walker } from './footwork';
-import { wrap, type Mover } from './mover';
+import { wrap, type Grip, type Mover } from './mover';
 import { carry, GUARD_POSE, mixDir, mixKey, sheathed, stance, toPose, V, type Key, type Life, type PoseName } from './poses';
 import { REST, SHIN, THIGH, type Pose } from './skeleton';
 
@@ -172,7 +172,7 @@ export class Animator {
       this.actFrom = this.actLast;
       if (this.actFrom) this.actFrom = { ...this.actFrom, spin: wrap(this.actFrom.spin) };
       this.actFade = 0;
-      this.actFrames = part ? part.blend : { ground: 10, air: 9, dodge: 4, roll: 4, climb: 5, land: 4, act: 6 }[m.mode];
+      this.actFrames = part ? part.blend : { ground: 10, air: 9, dodge: 4, roll: 4, climb: 5, land: 4, act: 6, hang: 6 }[m.mode];
     }
     this.part = partId;
     this.actFade = Math.min(1, this.actFade + (dt * 60) / this.actFrames);
@@ -188,7 +188,7 @@ export class Animator {
     this.wasAir = m.mode === 'air';
     // A slope is followed exactly. Only sudden steps, such as stairs, are smoothed.
     const sudden = rise - this.climbRate;
-    if (m.mode !== 'climb' && m.mode !== 'air' && Math.abs(sudden) > 0.03 && Math.abs(sudden) < 0.6) {
+    if (m.mode !== 'climb' && m.mode !== 'air' && m.mode !== 'hang' && Math.abs(sudden) > 0.03 && Math.abs(sudden) < 0.6) {
       this.lagY -= sudden;
       this.climbRate = lerp(this.climbRate, rise, 0.12);
     } else this.climbRate = lerp(this.climbRate, rise, 0.4);
@@ -233,7 +233,7 @@ export class Animator {
       target2.pitch = feet.sole(f);
     }
     if (act.feet === 0) this.reach(pose, m);
-    else if (this.sunk > 0.002 && m.mode !== 'climb') {
+    else if (this.sunk > 0.002 && m.mode !== 'climb' && m.mode !== 'hang') {
       // Hips that were lowered to reach the ground rise over a few frames, not at once.
       this.sunk *= 0.8;
       this.lower(pose, this.sunk);
@@ -417,7 +417,91 @@ export class Animator {
       return { key: k, feet: 0 };
     }
     if (m.mode === 'climb' && m.climb) return this.climbing(m, home(base), t);
+    if (m.mode === 'hang' && m.grip) return this.hanging(m, m.grip, home(base), o);
     return { key: base, feet: 0 };
+  }
+
+  /** Where each hand holds on, in metres along the hold, left first. They let go one after the other. */
+  private readonly palms = [{ s: 0, lift: 0 }, { s: 0, lift: 0 }];
+
+  private hanging(m: Mover, g: Grip, k: Key, o: Life): { key: Key; feet: number } {
+    const { hold: h } = g;
+    const s = Math.sin(m.heading);
+    const c = Math.cos(m.heading);
+    const toBody = (x: number, y: number, z: number): THREE.Vector3 => {
+      const dx = (x - m.x) / this.manner.scale;
+      const dz = (z - m.z) / this.manner.scale;
+      return V(dx * c - dz * s, (y - m.y) / this.manner.scale, dx * s + dz * c);
+    };
+    const bar = h.wall === null;
+    const moving = !!g.from;
+    const t = moving ? g.t : 1;
+    const breath = Math.sin(o.t * 1.7);
+    for (const [i, side, name] of [[0, 1, 'handL'], [1, -1, 'handR']] as const) {
+      const palm = this.palms[i]!;
+      const want = g.s - side * 0.21;
+      if (moving || Math.abs(want - palm.s) > 0.8) {
+        palm.s = want;
+        palm.lift = 0;
+      } else {
+        // A hand that is left behind goes to its next place, the other one holds.
+        const other = this.palms[1 - i]!;
+        if (palm.lift === 0 && other.lift === 0 && Math.abs(want - palm.s) > 0.13) palm.lift = 0.01;
+        if (palm.lift > 0) {
+          palm.lift = Math.min(1, palm.lift + 1 / 11);
+          palm.s = lerp(palm.s, want + g.going * 0.12, palm.lift * 0.6);
+          if (palm.lift >= 1) palm.lift = 0;
+        }
+      }
+      const at = toBody(h.x + h.nz * palm.s, h.y + 0.03 + 0.09 * Math.sin(Math.PI * palm.lift), h.z - h.nx * palm.s);
+      at.z += 0.015 - 0.07 * Math.sin(Math.PI * palm.lift);
+      if (g.from) {
+        // The hand nearer to where he is going leads.
+        const first = g.leap ? true : (side < 0) === (g.path % 2 < 1);
+        const go = g.leap ? smooth(0.2, 0.75, t) : first ? smooth(0, 0.5, t) : smooth(0.4, 0.92, t);
+        const f = g.from;
+        const was = toBody(f.x - side * 0.21 * f.nz, f.y + 0.03, f.z + side * 0.21 * f.nx);
+        at.lerpVectors(was, at, go);
+        at.z -= Math.sin(Math.PI * go) * (g.leap ? 0.2 : 0.12);
+        at.y += Math.sin(Math.PI * go) * 0.06;
+      }
+      k[name] = { p: at, grip: V(-side, 0.08, bar ? 0.05 : 0.25), pole: V(side * 0.75, -0.8, -0.35) };
+    }
+    const sway = Math.sin(o.t * 2.1);
+    const pull = moving ? Math.sin(Math.PI * t) : 0;
+    const run = Math.sin(g.path * 7.5);
+    k.blade = null;
+    if (bar) {
+      // Nothing under his feet: he swings.
+      const swing = Math.sin(m.frame * 0.085) * (0.12 + 0.3 * Math.exp(-m.frame / 90));
+      k.hips = V(0.01 * sway, 0.93 + 0.05 * pull, -0.12 - 0.34 * swing);
+      k.turn = V(-0.75 * swing, 0, 0.03 * sway);
+      k.spine = V(-0.1 - 0.12 * swing, 0, 0);
+      k.chest = V(-0.12, 0, 0);
+      k.head = V(0.05, 0, 0);
+      for (const [side, f] of [[1, k.footL], [-1, k.footR]] as const) {
+        f.p.set(side * 0.1, 0.13 + (side > 0 ? 0.08 : 0) + 0.12 * Math.abs(swing), -0.2 - 1.15 * swing - (side > 0 ? 0.1 : 0));
+        f.pitch = 0.75 + 0.5 * swing;
+        f.yaw = side * 0.08;
+      }
+      return { key: k, feet: 0.4 };
+    }
+    const wall = (MOVE.hang.out + h.wall!) / this.manner.scale - 0.13;
+    k.hips = V(0.012 * sway + 0.03 * run * Math.abs(g.going), 0.86 + 0.006 * breath + 0.06 * pull, lerp(0.02, -0.02, pull));
+    k.turn = V(-0.06, 0.05 * sway - 0.22 * g.going, 0.05 * run * Math.abs(g.going));
+    k.spine = V(-0.04, -0.06 * g.going, 0);
+    k.chest = V(-0.06 - 0.012 * breath, 0.05 * g.going, 0);
+    k.head = V(-0.34 + 0.25 * Math.abs(g.going), -0.75 * g.going + 0.22 * Math.sin(o.t * 0.5), 0);
+    for (const [side, f] of [[1, k.footL], [-1, k.footR]] as const) {
+      const beat = Math.max(0, side * run) * (Math.abs(g.going) + pull);
+      const high = side > 0 ? 0.5 : 0.3;
+      // In a leap both legs push off and trail, then find the wall again.
+      const trail = g.leap && moving ? Math.sin(Math.PI * smooth(0.05, 0.9, t)) : 0;
+      f.p.set(side * (0.15 + 0.03 * beat), high + 0.1 * beat - 0.3 * trail, wall - 0.05 * beat - 0.34 * trail);
+      f.pitch = -0.72 + 0.9 * trail;
+      f.yaw = side * 0.22;
+    }
+    return { key: k, feet: 0.45 };
   }
 
   private climbing(m: Mover, k: Key, t: number): { key: Key; feet: number } {
@@ -480,7 +564,7 @@ export class Animator {
     });
     this.sunk = drop;
     // On uneven ground the hips also sink toward the lower foot.
-    if (drop <= 0 || m.mode === 'climb') return;
+    if (drop <= 0 || m.mode === 'climb' || m.mode === 'hang') return;
     drop = Math.min(drop, 0.5);
     this.lower(pose, drop);
   }

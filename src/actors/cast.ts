@@ -109,9 +109,9 @@ function buildKiku(): Body {
   hairCap(b, 0x241a15, 1, 0.25);
   for (const s of [1, -1]) b.tube([{ c: V(0.07 * s, 1.67, 0.03), rx: 0.022, rz: 0.018 }, { c: V(0.088 * s, 1.6, 0.03), rx: 0.017, rz: 0.014 }, { c: V(0.085 * s, 1.53, 0.035), rx: 0.004, rz: 0.004 }], fur(0x241a15), { sides: 6 });
   const straw: Paint = { color: 0xa88a48, mat: Mat.straw };
-  const rim = (y: number, r: number): Ring => ring(y, r, r, -0.02, { dir: V(0, 1, 0.12) });
+  const rim = (y: number, r: number): Ring => ring(y, r, r, -0.03, { dir: V(0, 1, -0.34) });
   b.tube([rim(1.655, 0.335), rim(1.7, 0.24), rim(1.757, 0.14), rim(1.8, 0.075), rim(1.825, 0.012)], straw, { sides: 28, shape: (t) => 1 + 0.018 * Math.sin(t * TAU * 11) });
-  b.tube([rim(1.825, 0.012), rim(1.792, 0.075), rim(1.749, 0.14), rim(1.692, 0.24), rim(1.65, 0.335)], { ...straw, color: 0x6e5830 }, { sides: 28 });
+  b.tube([rim(1.82, 0.012), rim(1.787, 0.075), rim(1.744, 0.14), rim(1.687, 0.24), rim(1.645, 0.335)], { ...straw, color: 0x6e5830 }, { sides: 28, inside: true });
   b.tube([rim(1.65, 0.333), rim(1.662, 0.34)], { ...straw, color: 0x8a6c34 }, { sides: 28 });
   b.place(null);
   return quiet(b, [

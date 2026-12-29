@@ -18,6 +18,11 @@ export class CameraRig {
   yaw = 0;
   pitch: number = VIEWS.explore.pitch;
   follow = true;
+  /** He hangs on a wall: the view comes round behind him by itself. */
+  wall = false;
+  /** So near that he would only be in the way. */
+  close = false;
+  private over = 0;
   /** Seconds since the player last steered. */
   private idle = 0;
   private readonly spot = new THREE.Vector3();
@@ -117,6 +122,9 @@ export class CameraRig {
       this.yaw = wrap(this.yaw + wrap(aim - this.yaw) * (1 - Math.exp(-6.5 * dt)));
       this.pitch = damp(this.pitch, want.pitch + this.nudge.y, 5, dt);
       extra = clamp((gap - 2.6) * 0.32, 0, 2.6);
+    } else if (this.follow && this.wall && this.idle > 0.5) {
+      const off = wrap(s.heading - this.yaw);
+      this.yaw = wrap(this.yaw + off * (1 - Math.exp(-2.2 * dt)));
     } else if (this.follow && this.idle > VIEW.driftAfter && s.speed > 0.8) {
       const off = wrap(s.heading - this.yaw);
       // Running toward the camera is a choice, so it is left alone.
@@ -141,16 +149,32 @@ export class CameraRig {
     }
     this.want.copy(look).addScaledVector(dir, -(now.distance + extra) * this.reach);
     const free = this.solids.clear(head.x, head.y, head.z, this.want.x, this.want.y, this.want.z, VIEW.radius);
+    if (free < 0.45 && !target && !this.wall && this.follow && this.idle > 0.35) {
+      // With his back to a wall the view slides round to where there is room.
+      const room = (by: number): number => {
+        const [sx, sz] = [Math.sin(this.yaw + by) * Math.cos(this.pitch), Math.cos(this.yaw + by) * Math.cos(this.pitch)];
+        const d = now.distance * this.reach;
+        return this.solids.clear(head.x, head.y, head.z, head.x - sx * d, head.y - dir.y * d, head.z - sz * d, VIEW.radius);
+      };
+      const [l, r] = [room(0.7), room(-0.7)];
+      if (Math.max(l, r) > free + 0.08) this.yaw = wrap(this.yaw + (l > r ? 1 : -1) * 1.5 * dt);
+    }
     // In at once, out slowly.
     this.open = free < this.open ? damp(this.open, free, 32, dt) : damp(this.open, free, 3.2, dt);
     const k = Math.min(this.open, lerp(free, 1, 0.04));
     camera.position.lerpVectors(head, this.want, Math.max(0.06, k));
+    // Hardly any room behind him: up over his head, looking down past him.
+    const room = k * head.distanceTo(this.want);
+    const lift = this.wall ? 0 : 1 - smooth(0.7, 1.7, room);
+    this.over = damp(this.over, lift, 9, dt);
+    camera.position.y += this.over * 0.42;
+    this.close = room < 0.62;
     this.settle(dt);
     camera.position.add(this.jolt);
     const floor = this.solids.ground.height(camera.position.x, camera.position.z) + 0.22;
     if (camera.position.y < floor) camera.position.y = floor;
     // Pulled in close it looks over his shoulder instead of into his back.
-    this.want.copy(camera.position).add(dir);
+    this.want.copy(camera.position).add(dir).setY(this.want.y - this.over * 0.22);
     camera.lookAt(this.want);
     camera.fov = now.fov + (1 - k) * 6 + this.zoom;
     camera.updateProjectionMatrix();

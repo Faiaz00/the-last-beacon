@@ -118,6 +118,14 @@ export const land = (hard: number): Voice => (k, out, t) => {
   k.tone('sine', t, 120, 0.22, k.env(t, 0.003, 0.35 + 0.6 * hard, 0.16, out), 42, 0.12);
   k.hiss('lowpass', t, 700, 0.8, 0.16, k.env(t, 0.004, 0.25 + 0.35 * hard, 0.1, out));
 };
+/** Two hands close on wood, and it takes his weight. */
+export const grab: Voice = (k, out, t) => {
+  for (const at of [t, t + 0.07 * vary(k, 0.3)]) {
+    k.tone('triangle', at, 210 * vary(k, 0.25), 0.07, k.env(at, 0.002, 0.3, 0.05, out), 120, 0.06);
+    k.hiss('bandpass', at, 900, 1.2, 0.05, k.env(at, 0.002, 0.22, 0.04, out));
+  }
+  k.tone('sawtooth', t + 0.09, 95 * vary(k, 0.3), 0.16, k.env(t + 0.09, 0.03, 0.035, 0.12, out), 130, 0.14);
+};
 export const fall: Voice = (k, out, t) => {
   land(0.8)(k, out, t);
   land(0.4)(k, out, t + 0.13);
@@ -168,6 +176,19 @@ export const heal: Voice = (k, out, t) => {
     k.play(k.string(f, 0.7), t + i * 0.09, 0.3, out);
     k.tone('sine', t + i * 0.09, f * 2, 0.9, k.env(t + i * 0.09, 0.02, 0.07, 0.8, out));
   }
+};
+/** A lid: the lock, the hinge, and a run of strings that climbs higher the rarer it is. -1 is a lock that holds. */
+export const lid = (rank: number): Voice => (k, out, t) => {
+  for (const at of [0, 0.07, 0.15]) {
+    k.hiss('bandpass', t + at, 1300 * vary(k, 0.2), 2.4, 0.05, k.env(t + at, 0.001, 0.6, 0.04, out));
+    k.metal(t + at, 520 * vary(k), 0.1, 0.09, out, 0.8, 4);
+  }
+  if (rank < 0) return;
+  k.tone('sawtooth', t + 0.32, 96, 0.4, k.env(t + 0.32, 0.05, 0.12, 0.3, out), 190, 0.36);
+  k.tone('sine', t + 0.62, 130, 0.25, k.env(t + 0.62, 0.002, 0.6, 0.18, out), 62, 0.15);
+  const scale = [293.7, 349.2, 392, 440, 523.3, 587.3, 698.5, 784, 880, 1046.5];
+  for (let i = 0; i < 3 + rank * 2; i++) k.play(k.string(scale[i]!, 0.5 + rank * 0.25), t + 0.44 + i * 0.085, 0.3, out);
+  if (rank === 3) k.metal(t + 1.25, 523.3, 0.22, 2, out, 0.9, 8);
 };
 export const take: Voice = (k, out, t) => {
   k.play(k.string(587.3, 0.4), t, 0.34, out);

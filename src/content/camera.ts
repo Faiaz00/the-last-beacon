@@ -1,4 +1,4 @@
-export type ViewMode = 'explore' | 'run' | 'stealth' | 'duel' | 'group' | 'aim' | 'firstCut' | 'finish' | 'talk' | 'beacon' | 'title';
+export type ViewMode = 'explore' | 'run' | 'climb' | 'stealth' | 'duel' | 'group' | 'aim' | 'firstCut' | 'finish' | 'talk' | 'beacon' | 'title';
 
 export interface ViewSetting {
   distance: number;
@@ -18,6 +18,7 @@ export interface ViewSetting {
 export const VIEWS: Record<ViewMode, ViewSetting> = {
   explore: { distance: 3.6, fov: 61, up: 1.42, side: 0.5, pitch: 0.16 },
   run: { distance: 4.4, fov: 67, up: 1.4, side: 0.4, pitch: 0.15 },
+  climb: { distance: 4.3, fov: 64, up: 1.35, side: 0.35, pitch: 0.02 },
   stealth: { distance: 2.4, fov: 60, up: 0.98, side: 0.55, pitch: 0.1 },
   duel: { distance: 3.8, fov: 48, up: 1.2, side: 0.45, pitch: 0.16, swing: 0.56 },
   group: { distance: 5, fov: 55, up: 1.3, side: 0.35, pitch: 0.25, swing: 0.38 },
@@ -26,7 +27,7 @@ export const VIEWS: Record<ViewMode, ViewSetting> = {
   finish: { distance: 3.3, fov: 47, up: 1.05, side: 0.1, pitch: 0.12, swing: 0.95 },
   beacon: { distance: 7.5, fov: 64, up: 2.6, side: 0.4, pitch: -0.02 },
   title: { distance: 5.6, fov: 58, up: 1.7, side: -2.1, pitch: 0.1 },
-  talk: { distance: 2.1, fov: 38, up: 1.36, side: 0.12, pitch: 0.04, swing: 0.62, lean: 0.8 },
+  talk: { distance: 2.1, fov: 38, up: 1.22, side: 0.12, pitch: -0.05, swing: 0.62, lean: 0.8 },
 };
 
 export const VIEW = {

@@ -1,3 +1,4 @@
+import type { KeyName } from '../content/items';
 import { COMBAT, FIRST_CUT } from '../content/moves';
 import { Events } from '../core/events';
 import type { Solids } from '../world/solids';
@@ -11,6 +12,8 @@ export interface Post {
   enemy: number;
   x: number;
   z: number;
+  /** How high above the ground, for men on upper floors. */
+  up?: number;
   heading?: number;
   /** The round he walks. */
   walk?: readonly (readonly [number, number])[];
@@ -26,8 +29,12 @@ export interface Camp {
   boss?: boolean;
   /** Not here until somebody calls them. */
   waits?: boolean;
+  /** Holds a floor of a tower. Nobody has to go in there for the place to be free. */
+  tower?: boolean;
   /** The camp that comes a moment after this one has fallen. */
   then?: number;
+  /** The last of them carries a key. */
+  key?: KeyName;
   /** Said when they notice him, and when the last of them falls. */
   line?: string;
   farewell?: string;
@@ -98,7 +105,7 @@ export class Bout {
     // Steel on steel carries a long way, a knife in the dark does not.
     fight.events.on('blow', (b) => {
       const far = b.unseen ? 3.2 : 11;
-      for (const f of fight.fighters) if (f.team === 1 && !f.dead && !f.away && !f.aware && f !== b.to && f.reach(b.to) < far) fight.wake(f);
+      for (const f of fight.fighters) if (f.team === 1 && !f.dead && !f.away && !f.aware && f !== b.to && Math.abs(f.mover.y - b.to.mover.y) < 1.7 && f.reach(b.to) < far) fight.wake(f);
     });
     while (this.cleared.has(this.round)) this.round++;
     if (!this.inTurn) this.settle();
@@ -119,6 +126,10 @@ export class Bout {
     return this.left.find((f) => f.kind.phases) ?? null;
   }
 
+  private floor(w: Post): number | undefined {
+    return w.up === undefined || !this.solids ? undefined : this.solids.ground.height(w.x, w.z) + w.up + 0.3;
+  }
+
   /** Everyone who is still alive goes back to where he belongs. */
   private settle(only?: number): void {
     this.camps.forEach((c, i) => {
@@ -130,12 +141,12 @@ export class Bout {
           continue;
         }
         const heading = w.heading ?? 0;
-        f.revive(w.x, w.z, heading);
+        f.revive(w.x, w.z, heading, this.floor(w));
         f.aware = false;
         f.notice = 0;
         f.mover.drawn = !!f.kind.phases ? false : f.figure.manner.walk === 'keep' && f.figure.manner.idle !== 'stand';
         const b = this.brains[w.enemy]!;
-        b.post = { x: w.x, z: w.z, heading, walk: w.walk ?? [] };
+        b.post = { x: w.x, y: f.mover.y, z: w.z, heading, walk: w.walk ?? [] };
         b.watchful = !!c.boss;
         b.calm = false;
       }
@@ -201,7 +212,7 @@ export class Bout {
     for (const b of this.brains) b.calm = true;
     for (const w of c.who) {
       const f = this.fight.fighters[w.enemy + 1]!;
-      f.revive(w.x, w.z, Math.atan2(this.player.x - w.x, this.player.z - w.z));
+      f.revive(w.x, w.z, Math.atan2(this.player.x - w.x, this.player.z - w.z), this.floor(w));
       f.aware = true;
       f.notice = 1;
       f.mover.drawn = true;
@@ -276,8 +287,10 @@ export class Bout {
       }
       case 'fight':
         if (!this.left.length) {
-          // The last cut is finished first.
-          if (player.act?.name !== 'finisher') this.win();
+          // The last cut is finished first. If they only lost sight of him, nothing is won.
+          if (player.act?.name === 'finisher') break;
+          if (this.camps.some((_, i) => !this.cleared.has(i) && !this.dormant.has(i) && !this.members(i).length)) this.win();
+          else this.go('calm');
         }
         else this.alone(Math.min(...this.left.map((f) => player.reach(f))));
         break;

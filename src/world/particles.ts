@@ -123,7 +123,16 @@ export class Fire {
   }
 }
 
-const RAIN = /* glsl */ `${HEAD}
+/** Nothing falls inside a tower: middle, half its width, and how high its roof is. */
+const DRY = /* glsl */ `
+uniform vec4 uRoof;
+uniform vec2 uRoofTurn;
+bool dry(vec3 p) {
+  vec2 d = p.xz - uRoof.xy;
+  vec2 q = abs(vec2(d.x * uRoofTurn.x - d.y * uRoofTurn.y, d.x * uRoofTurn.y + d.y * uRoofTurn.x));
+  return max(q.x, q.y) < uRoof.z && p.y < uRoof.w;
+}`;
+const RAIN = /* glsl */ `${HEAD}${DRY}
 uniform vec4 uFall;
 void letter() {
   vec3 box = vec3(26.0, 13.0, 26.0);
@@ -133,7 +142,7 @@ void letter() {
   vec3 p = aSeed.xyz * box + v * uTime;
   vec3 o = uCamPos - box * 0.5 + uCamRight * 0.0;
   p = o + mod(p - o, box);
-  if (aSeed.w > uFall.x) { hide(); return; }
+  if (aSeed.w > uFall.x || dry(p)) { hide(); return; }
   vec3 up = normalize(-v);
   vec3 side = normalize(cross(up, uCamPos - p));
   p += side * position.x * 0.035 + up * position.y * 0.5;
@@ -151,7 +160,7 @@ void letter() {
   vInk = vec4(light * 1.7, smoothstep(1.0, 2.5, d) * smoothstep(14.0, 8.0, d) * 0.62);
 }`;
 
-const SNOW = /* glsl */ `${HEAD}
+const SNOW = /* glsl */ `${HEAD}${DRY}
 uniform vec4 uFall;
 void letter() {
   vec3 box = vec3(24.0, 11.0, 24.0);
@@ -161,14 +170,14 @@ void letter() {
   p.xz += vec2(sin(uTime * 0.9 + aSeed.x * 30.0), cos(uTime * 0.8 + aSeed.z * 30.0)) * 0.5;
   vec3 o = uCamPos - box * 0.5;
   p = o + mod(p - o, box);
-  if (aSeed.w > uFall.x) { hide(); return; }
+  if (aSeed.w > uFall.x || dry(p)) { hide(); return; }
   float d = distance(p, uCamPos);
   place(p, 0.05 + 0.05 * aSeed.y, uTime * (aSeed.x - 0.5) * 2.0);
   vCode = uCodes[int(aSeed.y * 7.99)];
   vInk = vec4((uAmbient * 1.6 + uSunColor * 0.45 * sunShadowFast(p)), smoothstep(0.8, 2.0, d) * smoothstep(12.0, 8.0, d));
 }`;
 
-const SPLASH = /* glsl */ `${HEAD}${GLSL_TERRAIN}
+const SPLASH = /* glsl */ `${HEAD}${GLSL_TERRAIN}${DRY}
 uniform vec4 uFall;
 uniform float uWaterLevel;
 void letter() {
@@ -178,8 +187,8 @@ void letter() {
   vec2 r = hash22(vec2(loopId * 0.37, aSeed.z * 211.0));
   vec3 fwd = cross(uCamUp, uCamRight);
   vec2 xz = uCamPos.xz + normalize(fwd.xz + 1e-4) * 6.0 + (r - 0.5) * 18.0;
-  if (aSeed.w > uFall.x) { hide(); return; }
   vec3 p = vec3(xz.x, max(groundHeight(xz), uWaterLevel), xz.y);
+  if (aSeed.w > uFall.x || dry(p)) { hide(); return; }
   p.y += 0.05 + 0.10 * sin(t * 3.14);
   place(p, 0.05 + 0.08 * t, 0.0);
   vCode = uCodes[int(t * 7.99)];
@@ -194,11 +203,13 @@ export class Weather {
   private target: WeatherKind = 'clear';
   private readonly meshes: { mesh: THREE.Mesh; amount: { value: THREE.Vector4 } }[] = [];
 
-  constructor(rng: Rng, terrain: Terrain, waterLevel: number, big: THREE.Texture, list: DrawList) {
+  constructor(rng: Rng, terrain: Terrain, waterLevel: number, big: THREE.Texture, list: DrawList, roof: { x: number; z: number; half: number; top: number; turn: number } | null = null) {
+    const uRoof = { value: roof ? new THREE.Vector4(roof.x, roof.z, roof.half, roof.top) : new THREE.Vector4() };
+    const uRoofTurn = { value: new THREE.Vector2(Math.cos(roof?.turn ?? 0), Math.sin(roof?.turn ?? 0)) };
     const add = (vertex: string, count: number, letters: string, amount: { value: THREE.Vector4 }): void => {
       const mesh = new THREE.Mesh(seeded(count, rng));
       mesh.frustumCulled = false;
-      list.add({ mesh, letters: freeLetterMaterials(vertex, { ...terrain.uniforms, uWaterLevel: { value: waterLevel }, uFall: amount, uCodes: { value: codes(letters) } }, big, { depthWrite: false }).letters, order: 9 });
+      list.add({ mesh, letters: freeLetterMaterials(vertex, { ...terrain.uniforms, uWaterLevel: { value: waterLevel }, uFall: amount, uRoof, uRoofTurn, uCodes: { value: codes(letters) } }, big, { depthWrite: false }).letters, order: 9 });
       this.meshes.push({ mesh, amount });
     };
     add(RAIN, 2600, "||!|'|!|", this.rain);

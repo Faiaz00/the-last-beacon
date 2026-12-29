@@ -29,6 +29,8 @@ export interface Ring {
 }
 
 export interface TubeOptions {
+  /** Faces inward, for the inside of a hat or a bowl. */
+  inside?: boolean;
   sides?: number;
   capStart?: boolean;
   capEnd?: boolean;
@@ -128,9 +130,9 @@ export class MeshBuilder {
     }
     // Which way is outward decides winding once for the whole tube.
     const along = rings[n - 1]!.c.clone().sub(rings[0]!.c);
-    const flip = new THREE.Vector3()
+    const flip = (new THREE.Vector3()
       .crossVectors(pts[0]![1]!.clone().sub(pts[0]![0]!), along.lengthSq() > 1e-9 ? along : new THREE.Vector3(0, 1, 0))
-      .dot(pts[0]![0]!.clone().sub(rings[0]!.c)) < 0;
+      .dot(pts[0]![0]!.clone().sub(rings[0]!.c)) < 0) !== !!o.inside;
     const ids: number[][] = [];
     let v = 0;
     for (let i = 0; i < n; i++) {

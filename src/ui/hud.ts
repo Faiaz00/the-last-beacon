@@ -27,7 +27,7 @@ const GOALS = { x: 6, y: 5, row: 3 } as const;
 const LEARNT = 3;
 
 export interface Aims { title: string; lines: readonly { text: string; done: boolean; now: boolean; extra: boolean }[]; lead: { x: number; z: number; d: number } | null }
-type Mark = { tell: Tell; left: number; act: Fighter['act']; since: number };
+type Mark = { cut?: boolean; tell: Tell; left: number; act: Fighter['act']; since: number };
 
 /** What is to be known at a glance while fighting: shapes in the corners, light on them, and nothing in the middle. */
 export class Hud {
@@ -54,7 +54,8 @@ export class Hud {
   /** Names of paths, and the way to the mark on his map. */
   signs: () => Iterable<{ at: THREE.Vector3; text: string; d: number; goal?: boolean }> = () => [];
   /** What to do next. */
-  goal: () => Aims | null = () => null;
+  /** What there is to do. Undefined while the list is put away, null when all of it is done. */
+  goal: () => Aims | null | undefined = () => null;
   /** The chapter on screen, how long it has been there, and when each line was ticked. */
   private aims: { title: string; age: number; ticked: Map<string, number>; last: Aims } | null = null;
   /** Shows which key does what, as a small picture of the key. */
@@ -168,6 +169,7 @@ export class Hud {
   /** The list at the top left. A finished line is ticked before it goes, and a new chapter is written in letter by letter. */
   private steps(dt: number, camera: THREE.PerspectiveCamera): void {
     const now = this.goal();
+    if (now === undefined) return;
     if (!this.aims) {
       if (!now) return;
       this.aims = { title: now.title, age: 0, ticked: new Map(now.lines.filter((l) => l.done).map((l) => [l.text.split('  ')[0]!, 9])), last: now };
@@ -243,7 +245,7 @@ export class Hud {
       const go = p.to ? smooth(0.55, 1.1, p.age) : 0;
       const end = text.cols - (p.to === 'purse' ? PURSE.right : FOOD.right);
       const x = text.cols / 2 + (end - text.cols / 2) * go + (p.no ? Math.round(Math.sin(p.age * 38) * 3 * (1 - smooth(0.2, 0.6, p.age))) : 0);
-      const y = 72 - 5 * smooth(0, 0.18, p.age) + (FOOD.y - 67) * go * go;
+      const y = 47 - 5 * smooth(0, 0.18, p.age) + (FOOD.y - 42) * go * go;
       if (p.age > 1.2 && Math.sin(p.age * 40) > 0) continue;
       const big = 6 + 2 * (1 - smooth(0, 0.16, p.age)) - 1.5 * go;
       sym.disc(x, y, big + 2.2, 0.7);
@@ -269,7 +271,16 @@ export class Hud {
     }
     const cut = this.bout.phase === 'firstCut' ? this.bout.cut : null;
     // Hold it. When to let go, only the other man can tell him.
-    if (cut && !cut.done) sym.press(text.cols / 2, 86, pad ? 'X' : 'left', cut.holding || down, cut.holding ? 'paper' : 'gold');
+    if (cut && !cut.done) {
+      const off = cut.phase === 'strike';
+      const x = text.cols / 2;
+      sym.press(x, 86, pad ? 'X' : 'left', !off && (cut.holding || down), off ? 'yellow' : cut.holding ? 'paper' : 'gold', 2);
+      // Arrows push the button down until he holds it, and fly off it when he should let go.
+      if (!cut.holding || off) for (let i = 0; i < 3; i++) {
+        const k = (time * (off ? 5 : 1.8) + i / 3) % 1;
+        text.write(x - 1, Math.round(off ? 75 - k * 8 : 66 + k * 8), off ? '^' : 'v', off ? 'yellow' : 'gold', 2, 0.6);
+      }
+    }
     if (this.bout.phase === 'lost' && this.bout.frame > 70) {
       this.centre(48, ' The beacon stays dark ', 'red', 3);
       if (this.bout.frame > 120) {
@@ -504,18 +515,23 @@ export class Hud {
     const depth = -this.q.copy(p.set(f.x, f.mover.y + 2, f.z)).applyMatrix4(camera.matrixWorldInverse).z;
     p.project(camera);
     p.set((cx / text.cols) * 2 - 1, 1 - (cy / text.rows) * 2, p.z).unproject(camera);
-    this.flare(p, told.tell, 0.2 * big * depth * Math.tan((camera.fov * Math.PI) / 360));
+    // It hangs right in front of the eye, so no banner or branch can cover it.
+    const close = Math.min(1, 0.8 / depth);
+    p.sub(camera.position).multiplyScalar(close).add(camera.position);
+    this.flare(p, told.tell, 0.2 * big * depth * close * Math.tan((camera.fov * Math.PI) / 360));
+    // The ring closes on the mark. It turns white while a parry counts.
     const r = 5.6 * big + left * 9;
-    for (let i = 0; i < 16; i++) {
-      const a = ((i + 0.5) / 16) * Math.PI * 2 + age * 1.5;
-      text.write(Math.round(cx + Math.sin(a) * r * WIDE), Math.round(cy - Math.cos(a) * r), '+', color, 1, 0.55);
-    }
+    // It opened a first cut, where letting go is the answer.
+    const cutting = (told.cut ??= this.bout.phase === 'firstCut');
+    const ripe = cutting || (gold && !!move && f.act === told.act && move.windup - told.act!.frame <= COMBAT.parry.marked);
+    for (const o of [0, 0.8, 1.6]) this.sym.arc(cx, cy, r + o, 0, 1, ripe ? '#' : '*', ripe ? 'paper' : color, 0.7);
     // Until he has done it a few times, the button is shown, and it goes down when it should.
-    if (d < 11 && this.hints && this.learnt[gold ? 'parry' : 'dodge'] < LEARNT) {
+    if (cutting) this.sym.press(Math.round(cx + 30), Math.round(cy), this.input.device === 'pad' ? 'X' : 'left', false, color, 2);
+    else if (d < 11 && this.hints && this.learnt[gold ? 'parry' : 'dodge'] < LEARNT) {
       const pad = this.input.device === 'pad';
-      this.sym.press(Math.round(cx + 22), Math.round(cy), gold ? (pad ? 'LB' : 'right') : pad ? 'LT' : 'Q', left < 0.22, color);
+      this.sym.press(Math.round(cx + 30), Math.round(cy), gold ? (pad ? 'LB' : 'right') : pad ? 'LT' : 'Q', gold ? ripe : left < 0.22, color, 2);
     }
-    if (d < 11 && this.words) text.write(Math.round(cx - 7), Math.round(cy) - 11, gold ? ' parry ' : ' dodge ', color, 2, 0.6);
+    if (d < 11 && this.words) text.write(Math.round(cx - 7), Math.round(cy) - 11, cutting ? ' let go ' : gold ? ' parry ' : ' dodge ', color, 2, 0.6);
   }
 
   /** Somebody he cannot see is about to strike: the mark waits at the side he comes from. */

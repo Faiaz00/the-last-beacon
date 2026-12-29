@@ -9,6 +9,7 @@ export class Pilot implements Command {
   run = false;
   block = false;
   face: { x: number; z: number } | null = null;
+  readonly stick = { x: 0, y: 0 };
   target: Actor | null = null;
   /** Whoever he should hold his block against right now. */
   threat: () => Actor | null = () => null;
@@ -41,6 +42,9 @@ export class Pilot implements Command {
     const c = Math.cos(yaw);
     this.x = s * input.move.y - c * input.move.x;
     this.z = c * input.move.y + s * input.move.x;
+    // On a wall, up is up. Left and right stay what they are on the screen, even when he is seen from the front.
+    this.stick.x = input.move.x * (Math.cos(yaw - this.me.heading) < -0.2 ? -1 : 1);
+    this.stick.y = input.move.y;
     this.block = input.held('block');
     // Nobody runs behind a raised blade.
     this.run = input.held('run') && !this.block;

@@ -37,6 +37,12 @@
   - Toma wears a lacquered half mask. Eleven islanders in `src/actors/folk.ts`.
   - Three large places in `src/content/scenes/`: `harbour` (free the rower, burn three ships), `temple` (ring the bell, hold three waves), `falls` (three cages). Work to do in a place is `works` in `places.ts`, its moving parts are `src/world/works.ts`. A camp with `waits` stays away until work calls it, `then` names the wave after it.
 
+- **Towers, climbing and chests:**
+  - Towers with stairs, furniture and guards per floor: `src/content/towers.ts`, placed by `towers` in `places.ts` (village, river, harbour, temple, falls). The lookout drum towers can be climbed too.
+  - Climbing: hang, shimmy, leap, climb in at a window, strike from the sill or from above. Holds live in `src/world/solids.ts`, the moves in `src/actors/mover.ts`.
+  - Chests and keys: `src/content/chests.ts` (rarities, loot), `src/world/chests.ts` (meshes, lids), `chests` per place in `places.ts`, `key` on a camp. Nine charms come only from chests.
+  - `tools/spot.mjs` takes a picture from any spot in a place.
+
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
 |---|---|---|---|---|
@@ -67,6 +73,7 @@ Places with everybody awake and fighting, `pace.mjs`, ms per picture: yard 3.1, 
   - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `journey.mjs works` does every large objective. `boss.mjs` fights the three bosses. `pace.mjs` times every place with everybody awake.
 
 ## Next
+0. In work, in this order: the bow (a hidden weapon out of the gold chest in the harbour tower), tougher enemies who shoot from a distance, more bridges, buildings and climbing spots. The playtester goes in after each.
 1. Bag and upgrades pages in the style of the new interface: chains of level emblems, one detail panel, fewer words. Trim the how-to-play text.
 2. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
 3. Then M4 of the spec, as far as the island does not cover it already.

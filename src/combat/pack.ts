@@ -1,6 +1,6 @@
-import { CHARMS, ITEM_NAMES, ITEMS, START_BAG, type CharmName, type ItemName } from '../content/items';
+import { CHARMS, KEY_NAMES, ITEM_NAMES, ITEMS, START_BAG, type CharmName, type ItemName, type KeyName } from '../content/items';
 import { GEAR, GEAR_NAMES, TOP, type GearName } from '../content/gear';
-import { ARMS, type Arms } from '../content/weapons';
+import { ARMS, WEAPONS, type Arms } from '../content/weapons';
 
 export interface PackData {
   items: Partial<Record<ItemName, number>>;
@@ -8,6 +8,9 @@ export interface PackData {
   item: ItemName;
   arms: Arms;
   coins?: number;
+  keys?: Partial<Record<KeyName, number>>;
+  /** Weapons out of chests. */
+  found?: Arms[];
   /** Saves from before the block belonged to the sword call it a shield. */
   gear?: Partial<Record<GearName | 'shield', number>>;
 }
@@ -17,8 +20,14 @@ export class Pack {
   readonly items: Record<ItemName, number>;
   readonly charms = new Set<CharmName>();
   item: ItemName = 'riceBall';
-  readonly arms: readonly Arms[] = ARMS;
+  /** Weapons that were not his from the start. */
+  readonly found = new Set<Arms>();
+  /** What he can reach for. */
+  get arms(): readonly Arms[] {
+    return ARMS.filter((a) => !WEAPONS[a].hidden || this.found.has(a));
+  }
   coins = 0;
+  readonly keys: Record<KeyName, number> = { bronzeKey: 0, goldKey: 0 };
   /** How far each thing has been made better, 0 to 4. */
   readonly gear: Record<GearName, number> = { sword: 0, daggers: 0, nunchucks: 0, armour: 0, guard: 0 };
 
@@ -26,10 +35,12 @@ export class Pack {
     const start = data?.items ?? START_BAG;
     this.items = { riceBall: 0, gourd: 0, salve: 0 };
     for (const n of ITEM_NAMES) this.items[n] = Math.max(0, Math.min(ITEMS[n].most, Math.floor(Number(start[n]) || 0)));
-    for (const c of data?.charms ?? []) if (c in CHARMS) this.charms.add(c);
+    for (const c of data?.charms ?? []) if (Object.hasOwn(CHARMS, c)) this.charms.add(c);
     if (data?.item && data.item in ITEMS) this.item = data.item;
     const whole = (v: unknown, most: number): number => Math.max(0, Math.min(most, Math.floor(Number(v) || 0)));
     this.coins = whole(data?.coins, 99999);
+    for (const a of data?.found ?? []) if (Object.hasOwn(WEAPONS, a)) this.found.add(a);
+    for (const k of KEY_NAMES) this.keys[k] = whole(data?.keys?.[k], 99);
     for (const g of GEAR_NAMES) this.gear[g] = whole(data?.gear?.[g] ?? (g === 'guard' ? data?.gear?.shield : 0), TOP);
   }
 
@@ -76,6 +87,6 @@ export class Pack {
   }
 
   data(arms: Arms): PackData {
-    return { items: { ...this.items }, charms: [...this.charms], item: this.item, arms, coins: this.coins, gear: { ...this.gear } };
+    return { items: { ...this.items }, charms: [...this.charms], item: this.item, arms, coins: this.coins, keys: { ...this.keys }, found: [...this.found], gear: { ...this.gear } };
   }
 }

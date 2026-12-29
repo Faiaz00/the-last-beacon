@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Actor } from '../actors/actor';
 import { Pilot } from '../actors/pilot';
-import { setVeil } from '../actors/shed';
+import { setVeil, setVeilToo } from '../actors/shed';
 import { CameraRig } from '../camera/rig';
 import type { Bout } from '../combat/bout';
 import type { Fight } from '../combat/fight';
@@ -93,7 +93,7 @@ export class Play {
       if (place.fire && !journey.lit) this.night = 1.55;
       const roam = (this.roam = new Roam(place, world, this.fight, this.bout, journey, this.hud, this.effects.bursts));
       this.hud.signs = () => roam.signs();
-      this.hud.goal = () => (this.settings.now.goals && !roam.talking && roam.goal ? { ...roam.goal, lead: roam.lead } : null);
+      this.hud.goal = () => (!this.settings.now.goals || roam.talking ? undefined : roam.goal ? { ...roam.goal, lead: roam.lead } : null);
       roam.events.on('leave', ({ exit }) => this.go(exit.to, place.id));
       roam.events.on('lit', () => {
         this.since = 0;
@@ -167,6 +167,8 @@ export class Play {
     input.poll(dt);
     const me = fight.player;
     pilot.step(this.rig.yaw);
+    // Whoever speaks with somebody stays where he is.
+    if (this.roam?.talking) pilot.x = pilot.z = 0;
     pilot.carryOn(this.rig.yaw);
     if (bout.phase === 'lost') {
       pilot.target = null;
@@ -206,11 +208,13 @@ export class Play {
     if (this.roam?.talking && other) return { key: pad ? 'B' : 'E', ...other };
     if (me.dead || me.act || bout.phase === 'firstCut') return null;
     if (bout.mayCall) return { key: pad ? 'B' : 'E', text: 'call him out', sign: 'duel' };
+    if (me.quarry && (me.mover.mode === 'hang' || me.mover.mode === 'air')) return { key: pad ? 'X' : 'left', text: 'strike from the shadow', sign: 'shadow' };
     const quiet = fight.foes(me).find((o) => !o.aware && me.reach(o) < 2.6 && Math.abs(Math.sin((me.bearing(o) - me.mover.heading) / 2)) < 0.68);
     if (quiet) return { key: pad ? 'X' : 'left', text: 'strike from the shadow', sign: 'shadow' };
     const weak = fight.foes(me).find((o) => o.broken && me.reach(o) < 2.6 && o.act?.name !== 'spent');
     if (weak) return { key: pad ? 'X' : 'left', text: weak.finishable ? 'end it' : 'strike', sign: weak.finishable ? 'end' : 'strike' };
     if (other) return { key: pad ? 'B' : 'E', ...other };
+    if (me.mover.within || (me.mover.mode === 'hang' && me.mover.grip?.hold.over && !me.mover.grip.from)) return { key: pad ? 'B' : 'E', text: 'climb', sign: 'climb' };
     return null;
   }
 
@@ -395,12 +399,19 @@ export class Play {
     const act = fight.player.act;
     const near = fight.hunters().filter((f) => fight.player.reach(f) < 9).length;
     if (this.resting) rig.yaw += dt * 0.05;
-    rig.mode = this.resting ? 'title' : this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
+    rig.wall = m.mode === 'hang';
+    rig.mode = this.resting ? 'title' : this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.mode === 'hang' ? 'climb' : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
     const other = this.roam?.partner ?? pilot.target ?? (act?.name === 'finisher' ? (act.target!.figure as Actor) : null);
     const target = other ? other.seen(alpha, this.aim) : null;
     rig.update(dt, { at: this.at, heading: m.heading, speed: m.speed }, target);
+    // With a wall right behind him the view is inside his collar: better without him.
+    if (this.world.player.hidden !== rig.close) this.world.player.hidden = rig.close;
     const d = rig.camera.position.distanceTo(this.at);
     setVeil(this.at.x, this.at.y + (m.crouched ? 0.75 : 1.15), this.at.z, clamp(d * 0.2, 0.3, 0.75));
+    // Whoever fights him must not vanish behind a banner either.
+    const foe = (bout.phase === 'firstCut' ? bout.rival : null) ?? fight.hunters().filter((f) => fight.player.reach(f) < 9).sort((a, b) => fight.player.reach(a) - fight.player.reach(b))[0];
+    if (foe) setVeilToo(foe.x, foe.mover.y + 1.2, foe.z, clamp(d * 0.2, 0.3, 0.7));
+    else setVeilToo(0, 0, 0, 0);
     // The picture itself reacts: a hit drains it, falling darkens it.
     const L = this.pipe.look;
     const lost = bout.phase === 'lost' ? smooth(20, 110, bout.frame) : 0;

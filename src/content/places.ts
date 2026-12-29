@@ -2,7 +2,8 @@ import type { Who } from '../actors/cast';
 import type { PoseName } from '../actors/poses';
 import type { Camp } from '../combat/bout';
 import type { SceneDef } from '../world/scene';
-import type { CharmName, ItemName } from './items';
+import type { ChestDef } from './chests';
+import type { CharmName, ItemName, KeyName } from './items';
 import { DRESSING } from './dressing';
 import { Rng } from '../core/rng';
 import { signpost } from './kit';
@@ -14,7 +15,26 @@ import { harbour, OIL, ROWER } from './scenes/harbour';
 import { BELL_AT, temple } from './scenes/temple';
 import { village } from './scenes/village';
 import { beaconHill, moonwater, ridge, riverBend } from './shots';
+import { floorOf, furnish, inside, lamps, level, tower, trodden, type Tower } from './towers';
 import { drillYard } from './yard';
+
+/** Where a man stands on a floor of a tower: x and z in its own directions, z toward the door. */
+const on = (t: Tower, l: number, x: number, z: number, heading = 0): { x: number; z: number; up: number; heading: number } => {
+  const [px, pz] = inside(t, x, z);
+  return { x: px, z: pz, up: floorOf(l), heading: heading + t.turn };
+};
+/** Beside the stairs on the highest floor, looking into the room. */
+const top = (t: Tower, x: number, z: number): { x: number; z: number; up: number; turn: number } => {
+  const { heading, ...at } = on(t, t.rooms.length - 1, x, z, Math.PI);
+  return { ...at, turn: heading };
+};
+const TOWERS = {
+  village: { x: 20, z: -17, turn: -1.36, half: 4, rooms: ['store', 'sleep', 'drum'], walls: 0xb8ac94, timber: 0x4a3626, roof: 0x5a5448, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
+  river: { x: 17, z: 15.5, turn: -1.9, half: 4, rooms: ['store', 'guards', 'bare'], walls: 0x9c8c6c, timber: 0x5a3826, roof: 0x6a4a38, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
+  harbour: { x: 27, z: -2, turn: -2.05, half: 4.2, rooms: ['arms', 'guards', 'sleep', 'drum'], walls: 0xa8a49a, timber: 0x33291f, roof: 0x3f4a55, windows: [1, 2], rods: true, lamps: [0, 1, 2, 3], straw: true },
+  temple: { x: 14.5, z: 19.5, turn: -2.7, half: 4.2, rooms: ['shrine', 'sleep', 'guards', 'shrine'], walls: 0xd8d0c0, timber: 0x7a2c22, roof: 0x3c4c52, windows: [1, 2], rods: true, lamps: [0, 2, 3], straw: true },
+  falls: { x: 15.5, z: 17.5, turn: -2.8, half: 4, rooms: ['guards', 'store', 'bare'], walls: 0xb0a890, timber: 0x3f3226, roof: 0x4a5a48, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
+} satisfies Record<string, Tower>;
 
 export type PlaceId = 'yard' | 'village' | 'river' | 'ridge' | 'shallows' | 'bamboo' | 'cape' | 'beacon' | 'harbour' | 'temple' | 'falls';
 
@@ -27,7 +47,7 @@ export interface Exit {
   heading: number;
 }
 export interface Find {
-  what: ItemName | CharmName;
+  what: ItemName | CharmName | KeyName;
   x: number;
   z: number;
   /** Lies on something: search downward from this height above the ground. */
@@ -92,6 +112,9 @@ export interface Place {
   exits: readonly Exit[];
   finds: readonly Find[];
   people: readonly Person[];
+  /** Tall buildings with floors, stairs and a way up the back. */
+  towers?: readonly Tower[];
+  chests?: readonly ChestDef[];
   /** He cannot go further than this from its middle. */
   bounds: { x: number; z: number; r: number };
   /** Metres still water rises with each phase of a boss. */
@@ -110,7 +133,7 @@ export const PLACES: Record<PlaceId, Place> = {
     id: 'yard', danger: 1, name: 'The drill yard', note: 'where he learned to stand still', map: [146, 76], scene: drillYard,
     enemies: ['swordsman', 'spearman', 'swordsman'], camps: drillYard().fight!.camps, inTurn: true,
     exits: [{ to: 'river', x: 5.4, z: 27.5, heading: Math.PI }, { to: 'village', x: -25, z: -1.4, heading: E }],
-    finds: [{ what: 'riceBall', x: 9.6, z: -8.2, up: 6 }, { what: 'gourd', x: 7, z: -24.3, up: 2.4 }, { what: 'salve', x: -5.5, z: -23.4, up: 2.4 }],
+    finds: [{ what: 'riceBall', x: 9.6, z: -8.2, up: 6 }, { what: 'bronzeKey', x: 10.6, z: -5, up: 6 }, { what: 'gourd', x: 7, z: -24.3, up: 2.4 }, { what: 'salve', x: -5.5, z: -23.4, up: 2.4 }],
     people: [
       {
         who: 'tatsu', name: 'Tatsu', x: 7.4, z: 9.4, heading: -2.4, gift: 'riceBall', after: true,
@@ -121,15 +144,19 @@ export const PLACES: Record<PlaceId, Place> = {
         ],
       },
     ],
+    chests: [{ x: -17, z: -1, turn: 1.4, rarity: 'common' }, { x: 8, z: -27.6, up: 7.6, turn: 0, rarity: 'fine' }, { x: -22, z: 23, turn: 2.4, rarity: 'common' }],
     bounds: { x: 0, z: -3, r: 38 },
   },
   river: {
     id: 'river', danger: 2, name: 'River bend', note: 'the maples do not know there is a war', map: [204, 72], scene: riverBend,
-    enemies: ['spearman', 'swordsman', 'veteran', 'swordsman', 'spearman'],
+    enemies: ['spearman', 'swordsman', 'veteran', 'swordsman', 'spearman', 'swordsman', 'spearman', 'swordsman', 'veteran'],
     camps: [
       { title: 'The water carriers', who: [{ enemy: 0, x: -6.2, z: 1.2, heading: -2.4 }, { enemy: 1, x: -8.4, z: -1.2, heading: 1.2, walk: [[-8.4, -1.2], [-11.5, 3.5]] }], line: 'Drop the buckets. Drop them!', farewell: 'They were only thirsty.' },
       { title: 'The far bank', who: [{ enemy: 2, x: 12, z: -11.5, heading: 2.6 }, { enemy: 3, x: 15.6, z: -9.2, heading: -1.9 }], line: 'One man. Good. I was falling asleep.', farewell: 'A steel face, and somebody\'s son behind it.', fakes: 1 },
       { title: 'The path guard', who: [{ enemy: 4, x: -16.5, z: -7.5, heading: 0.9, walk: [[-16.5, -7.5], [-13.4, -8.6]] }], line: 'Nobody goes to the grove. Captain\'s order.', farewell: 'Whose captain?' },
+      { title: 'The rice store', tower: true, who: [{ enemy: 5, ...on(TOWERS.river, 0, 0.6, 0.4, 0.2) }], line: 'Taxes. We are collecting taxes.', farewell: 'Paid.' },
+      { title: 'The dice players', key: 'bronzeKey', tower: true, who: [{ enemy: 6, ...on(TOWERS.river, 1, -0.5, -1.9, 0) }, { enemy: 7, ...on(TOWERS.river, 1, 1.5, 1.7, 0.5) }], line: 'Leave the dice. Leave them as they lie!', farewell: 'A four and a one. He would have lost.' },
+      { title: 'The river watch', tower: true, who: [{ enemy: 8, ...on(TOWERS.river, 2, -1.2, 0.6, 0.4) }], line: 'I saw you from the bend. I wanted to see whether you would dare.', farewell: 'He had the best view on the river.' },
     ],
     exits: [{ to: 'yard', x: -2, z: 21, heading: Math.PI }, { to: 'falls', x: -25.5, z: 6, heading: E }, { to: 'bamboo', x: -19.5, z: -19.5, heading: E * 0.7 }, { to: 'ridge', x: 24.5, z: -19, heading: -E * 0.75 }],
     finds: [{ what: 'riceBall', x: 8.4, z: 11.2 }, { what: 'riceBall', x: -11.6, z: -12.6 }, { what: 'gourd', x: 17, z: -13.4 }],
@@ -142,6 +169,8 @@ export const PLACES: Record<PlaceId, Place> = {
         ],
       },
     ],
+    towers: [TOWERS.river],
+    chests: [{ x: 0, z: 15, turn: 3, rarity: 'common' }, { x: 20, z: -32, turn: -0.6, rarity: 'fine' }, { ...top(TOWERS.river, 1.9, 3.1), rarity: 'rare', prize: { charm: 'catPaw' } }],
     bounds: { x: 0, z: -6, r: 36 },
   },
   ridge: {
@@ -150,7 +179,7 @@ export const PLACES: Record<PlaceId, Place> = {
     camps: [
       { title: 'Two on the crest', who: [{ enemy: 0, x: crest(-14), z: -14, heading: 0.4, walk: [[crest(-14), -14], [crest(-5) + 3, -5]] }, { enemy: 1, x: crest(-19) - 2.4, z: -19, heading: 2.2 }], line: 'The grass moved. That was not the wind.', farewell: 'It was not the wind.' },
       { title: 'The lookout', who: [{ enemy: 2, x: crest(-33) + 1.2, z: -33, heading: Math.PI, walk: [[crest(-33) + 1.2, -33], [crest(-40), -40]] }, { enemy: 3, x: crest(-37) - 2.2, z: -37, heading: 0.2 }], line: 'Below you, everything burns. Look at it.', farewell: 'I looked.' },
-      { title: 'The iron face', who: [{ enemy: 4, x: crest(-50.5), z: -50.5, heading: 0 }], line: 'Mm.', farewell: 'He never said his name. I would have asked.' },
+      { title: 'The iron face', key: 'bronzeKey', who: [{ enemy: 4, x: crest(-50.5), z: -50.5, heading: 0 }], line: 'Mm.', farewell: 'He never said his name. I would have asked.' },
     ],
     exits: [{ to: 'river', x: crest(24) + 0.4, z: 24, heading: Math.PI }, { to: 'shallows', x: crest(-26) - 25, z: -26, heading: E }, { to: 'temple', x: crest(-50) - 21, z: -50, heading: E }, { to: 'cape', x: crest(-66), z: -66, heading: 0 }],
     finds: [{ what: 'mending', x: crest(-42) + 5.5, z: -43 }, { what: 'riceBall', x: crest(-8) + 5, z: -9 }, { what: 'salve', x: crest(-56) - 3, z: -57 }],
@@ -164,15 +193,19 @@ export const PLACES: Record<PlaceId, Place> = {
         ],
       },
     ],
+    chests: [{ x: 3.8, z: 19, turn: 2.6, rarity: 'common' }, { x: 7.8, z: 7, turn: -1.4, rarity: 'fine' }, { x: -13.2, z: -44, turn: 1.4, rarity: 'rare', prize: { charm: 'stormKnot' } }],
     bounds: { x: crest(-22), z: -22, r: 50 },
   },
   village: {
     id: 'village', danger: 2, name: 'The fishing village', note: 'rain, smoke, and nobody at the nets', map: [92, 84], scene: village,
-    enemies: ['swordsman', 'spearman', 'brute', 'swordsman', 'veteran', 'spearman'],
+    enemies: ['swordsman', 'spearman', 'brute', 'swordsman', 'veteran', 'spearman', 'swordsman', 'spearman', 'swordsman', 'veteran'],
     camps: [
-      { title: 'The gate', who: [{ enemy: 0, x: 14.8, z: 3.6, heading: -1.9 }, { enemy: 1, x: 16.2, z: -0.4, heading: 1.3 }], line: 'Closed. Come back when the war is over.', farewell: 'Open.' },
+      { title: 'The gate', who: [{ enemy: 0, x: 13, z: 3.5, heading: -1.9 }, { enemy: 1, x: 14.2, z: -0.6, heading: 2.9 }], line: 'Closed. Come back when the war is over.', farewell: 'Open.' },
       { title: 'The square', who: [{ enemy: 2, x: 1.4, z: 1.6, heading: 1.5 }, { enemy: 3, x: 5.6, z: 3.2, heading: -2, walk: [[5.6, 3.2], [-0.5, 5]] }], line: 'Break him. Mind the pots.', farewell: 'You can come out now.' },
       { title: 'The boats', who: [{ enemy: 4, x: -12.4, z: -10.2, heading: 0.6, walk: [[-12.4, -10.2], [-6.2, -10.4]] }, { enemy: 5, x: -15.6, z: -2.2, heading: 0.8 }], line: 'He wants the boats. Burn them if I fall.', farewell: 'Four boats. All of them float.', fakes: 1 },
+      { title: 'The net loft', tower: true, who: [{ enemy: 6, ...on(TOWERS.village, 0, 0.6, 0.2, 0.3) }], line: 'The nets are ours now. So is the roof.', farewell: 'They kept the nets dry, at least.' },
+      { title: 'The sleepers', key: 'bronzeKey', tower: true, who: [{ enemy: 7, ...on(TOWERS.village, 1, -0.5, -1.9, 0.1) }, { enemy: 8, ...on(TOWERS.village, 1, 1.2, 1.6, 0.5) }], line: 'Up! He is on the stairs!', farewell: 'They can sleep now.' },
+      { title: 'The drummer', key: 'goldKey', tower: true, who: [{ enemy: 9, ...on(TOWERS.village, 2, 0.2, -0.9, 0) }], line: 'One stroke on this and the whole bay hears it.', farewell: 'He never lifted the stick.' },
     ],
     exits: [{ to: 'yard', x: 33.4, z: 1.6, heading: -E }, { to: 'shallows', x: -32, z: 1, heading: E }, { to: 'harbour', x: -24, z: 25, heading: Math.PI }],
     finds: [{ what: 'salve', x: 15.5, z: -6.2, up: 5.5 }, { what: 'riceBall', x: 6.7, z: 6.6, up: 1.3 }, { what: 'gourd', x: -17.5, z: -5.4 }, { what: 'riceBall', x: -20.4, z: 3.9 }],
@@ -194,12 +227,14 @@ export const PLACES: Record<PlaceId, Place> = {
         ],
       },
     ],
+    towers: [TOWERS.village],
+    chests: [{ x: -21, z: 12, turn: 0.6, rarity: 'common' }, { x: 26, z: 2, turn: -1.8, rarity: 'fine' }, { ...top(TOWERS.village, 1.9, 3.1), rarity: 'rare', prize: { charm: 'wolfTooth' } }],
     bounds: { x: 0, z: 0, r: 37 },
   },
   shallows: {
     id: 'shallows', danger: 3, name: 'Moonlit shallows', note: 'the tide comes in whether he is ready or not', map: [66, 46], scene: moonwater, boss: 'naidan', tide: 0.2,
     enemies: ['naidan'],
-    camps: [{ title: 'Naidan, the Spear on the Shore', boss: true, who: [{ enemy: 0, x: 0, z: -3.5, heading: Math.PI }], line: 'I waited on the beach for you. You were late then, too.', farewell: 'He was right. I was late.' }],
+    camps: [{ title: 'Naidan, the Spear on the Shore', key: 'goldKey', boss: true, who: [{ enemy: 0, x: 0, z: -3.5, heading: Math.PI }], line: 'I waited on the beach for you. You were late then, too.', farewell: 'He was right. I was late.' }],
     exits: [{ to: 'village', x: 28.5, z: -20.5, heading: -E }, { to: 'ridge', x: -29.5, z: -19.5, heading: E }],
     finds: [{ what: 'riceBall', x: 13, z: -18.4 }, { what: 'gourd', x: -14.6, z: -16.6 }],
     people: [
@@ -211,6 +246,7 @@ export const PLACES: Record<PlaceId, Place> = {
         ],
       },
     ],
+    chests: [{ x: -21, z: -22, turn: 0.8, rarity: 'common' }, { x: 11, z: -29, turn: -0.3, rarity: 'fine' }, { x: 25, z: -31, turn: -0.9, rarity: 'rare', prize: { charm: 'holedCoin' } }],
     bounds: { x: 0, z: -9, r: 36 },
   },
   bamboo: {
@@ -218,7 +254,7 @@ export const PLACES: Record<PlaceId, Place> = {
     enemies: ['spearman', 'swordsman', 'masanari'],
     camps: [
       { title: 'The sweepers', who: [{ enemy: 0, x: bend(13.6) - 0.7, z: 13.6, heading: 2.9 }, { enemy: 1, x: bend(10.6) + 0.8, z: 10.6, heading: Math.PI, walk: [[bend(10.6) + 0.8, 10.6], [bend(14) + 0.9, 14]] }], line: 'He said you would come. He said let you tire yourself.', farewell: 'I am not tired.' },
-      { title: 'Kuga Masanari', boss: true, who: [{ enemy: 2, x: 0, z: -6.2, heading: 0 }], line: 'Thirty-one men ate breakfast today. Tell me which one you would like back in the sea.', farewell: 'All thirty-one, Captain. I am taking them all home.' },
+      { title: 'Kuga Masanari', key: 'goldKey', boss: true, who: [{ enemy: 2, x: 0, z: -6.2, heading: 0 }], line: 'Thirty-one men ate breakfast today. Tell me which one you would like back in the sea.', farewell: 'All thirty-one, Captain. I am taking them all home.' },
     ],
     exits: [{ to: 'river', x: bend(28.5), z: 28.5, heading: Math.PI - 0.38 }, { to: 'beacon', x: bend(-27.5), z: -27.5, heading: -0.38 }],
     finds: [{ what: 'riceBall', x: -6.3, z: 6.4 }, { what: 'salve', x: 6.6, z: -6.7 }],
@@ -231,13 +267,14 @@ export const PLACES: Record<PlaceId, Place> = {
         ],
       },
     ],
+    chests: [{ x: 10, z: 9, turn: -2, rarity: 'common' }, { x: 8, z: -24, turn: -0.4, rarity: 'fine' }, { x: -17, z: -17, turn: 0.8, rarity: 'rare', prize: { charm: 'twinFang' } }],
     bounds: { x: 0, z: 0, r: 33 },
   },
   cape: {
     id: 'cape', danger: 5, name: 'The eastern cape', note: 'the grass is on fire and he has not moved', map: [222, 28], scene: cape, boss: 'arslan',
     enemies: ['veteran', 'brute', 'arslan'],
     camps: [
-      { title: 'The honour guard', who: [{ enemy: 0, x: -11, z: 8.6, heading: 1.2 }, { enemy: 1, x: -8.4, z: 6, heading: -1.4 }], line: 'The Noyan is busy. You may die here instead.', farewell: 'He can see me now.' },
+      { title: 'The honour guard', key: 'bronzeKey', who: [{ enemy: 0, x: -11, z: 8.6, heading: 1.2 }, { enemy: 1, x: -8.4, z: 6, heading: -1.4 }], line: 'The Noyan is busy. You may die here instead.', farewell: 'He can see me now.' },
       { title: 'Arslan Noyan', boss: true, who: [{ enemy: 2, x: 4, z: -7.5, heading: -0.6 }], line: 'I left your beacons standing. A man who is running toward something is easy to find.', farewell: 'So is a man who stands still.' },
     ],
     exits: [{ to: 'ridge', x: -29.5, z: 7.2, heading: E }, { to: 'beacon', x: 26.5, z: 9.4, heading: -E }],
@@ -251,6 +288,7 @@ export const PLACES: Record<PlaceId, Place> = {
         ],
       },
     ],
+    chests: [{ x: 8, z: 17, turn: 2.8, rarity: 'common' }, { x: 19, z: -11, turn: -1, rarity: 'fine' }, { x: -21, z: -12, up: 5.6, turn: 0, rarity: 'rare', prize: { charm: 'gateIron' } }],
     bounds: { x: 0, z: -1, r: 33 },
   },
   beacon: {
@@ -259,16 +297,21 @@ export const PLACES: Record<PlaceId, Place> = {
     camps: [{ title: 'The last watch', who: [{ enemy: 0, x: 1.6, z: -1.2, heading: 0.1 }, { enemy: 1, x: -3.2, z: -2.2, heading: -0.6 }, { enemy: 2, x: 4.6, z: 1.4, heading: 0.7, walk: [[4.6, 1.4], [-3.6, 2.6]] }], line: 'It is only wood. Why does everybody want this wood?', farewell: 'It is only wood.', fakes: 1 }],
     exits: [{ to: 'bamboo', x: 0.6, z: 25, heading: Math.PI }, { to: 'cape', x: -24.5, z: 4, heading: E }],
     finds: [{ what: 'riceBall', x: -4.2, z: 0.8 }, { what: 'gourd', x: 5.2, z: -2 }],
-    people: [], bounds: { x: 0, z: 0, r: 30 }, fire: { x: 0, z: -6, reach: 3.4 },
+    people: [], chests: [{ x: -11, z: -8, turn: 0.9, rarity: 'common' }, { x: 0, z: 16, turn: 3.1, rarity: 'relic', prize: { charm: 'watchSash' } }],
+    bounds: { x: 0, z: 0, r: 30 }, fire: { x: 0, z: -6, reach: 3.4 },
   },
   harbour: {
     id: 'harbour', danger: 3, name: 'The black ships', note: 'eleven days, three ships, and nobody asked the trees', map: [34, 76], scene: harbour,
-    enemies: ['swordsman', 'spearman', 'spearman', 'swordsman', 'veteran', 'swordsman', 'brute', 'veteran', 'spearman'],
+    enemies: ['swordsman', 'spearman', 'spearman', 'swordsman', 'veteran', 'swordsman', 'brute', 'veteran', 'spearman', 'spearman', 'swordsman', 'veteran', 'spearman', 'brute'],
     camps: [
       { title: 'The quay guard', who: [{ enemy: 0, x: 3.4, z: 3.6, heading: 2.6 }, { enemy: 1, x: -5.6, z: 1.6, heading: 0.9, walk: [[-5.6, 1.6], [8.4, 0.6]] }], line: 'No boats go out tonight.', farewell: 'Three will. A short way.' },
       { title: 'The first alarm', waits: true, who: [{ enemy: 2, x: -23.6, z: 8.2, heading: 1.6 }, { enemy: 3, x: -22, z: 5.4, heading: 1.4 }], line: 'Fire! Fire on the water!', farewell: 'It is on the water. Let it stay there.' },
       { title: 'The second alarm', waits: true, who: [{ enemy: 4, x: 7.4, z: 15.4, heading: 3 }, { enemy: 5, x: 9.6, z: 16, heading: 3 }], line: 'He is on the planks! Cut him off!', farewell: 'I can swim. They could not.' },
       { title: 'The whole harbour', waits: true, who: [{ enemy: 6, x: -4.6, z: 17.2, heading: 3 }, { enemy: 7, x: -2, z: 18, heading: 3 }, { enemy: 8, x: 0.4, z: 17.2, heading: 3 }], line: 'All of them. Wake all of them!', farewell: 'Now it is quiet enough to hear the oars.', fakes: 1 },
+      { title: 'The armoury', tower: true, who: [{ enemy: 9, ...on(TOWERS.harbour, 0, 0.6, 0.6, 0.2) }], line: 'Those spears are counted!', farewell: 'One short.' },
+      { title: 'The tally room', tower: true, who: [{ enemy: 10, ...on(TOWERS.harbour, 1, -0.5, -2, 0) }, { enemy: 11, ...on(TOWERS.harbour, 1, 1.6, 1.8, 0.5) }], line: 'He is inside. How is he inside?', farewell: 'Through the window, like the rain.' },
+      { title: 'The late watch', key: 'bronzeKey', tower: true, who: [{ enemy: 12, ...on(TOWERS.harbour, 2, 0.5, -2, 0) }], line: 'I only just lay down.', farewell: 'Lie down, then.' },
+      { title: 'The harbour master', tower: true, who: [{ enemy: 13, ...on(TOWERS.harbour, 3, 0.2, -1, 0) }], line: 'Every ship asks me first.', farewell: 'These ones did not ask.' },
     ],
     exits: [{ to: 'village', x: 30.5, z: 8.4, heading: -E }],
     finds: [{ what: 'salve', x: -20.4, z: 10.6 }, { what: 'gourd', x: 17.6, z: 9.4 }, { what: 'riceBall', x: -3.2, z: 10.4 }],
@@ -288,16 +331,22 @@ export const PLACES: Record<PlaceId, Place> = {
       { kind: 'burn', x: OIL[2]!.x, z: OIL[2]!.z, reach: 3, text: 'burn the ship', line: 'Nobody rows this one again.', camp: 3 },
       { kind: 'free', x: ROWER[0], z: ROWER[1], turn: ROWER[2], reach: 2.6, text: 'open the cage' },
     ],
+    towers: [TOWERS.harbour],
+    chests: [{ x: -9, z: -5, turn: 0.2, rarity: 'common' }, { x: 12.4, z: 10.4, up: 5.6, turn: 0, rarity: 'fine' }],
     bounds: { x: 0, z: 3, r: 35 },
   },
   temple: {
     id: 'temple', danger: 4, name: 'The temple in the snow', note: 'the bell has not spoken since the beach', map: [104, 16], scene: temple,
-    enemies: ['veteran', 'spearman', 'swordsman', 'spearman', 'veteran', 'swordsman', 'brute', 'veteran', 'spearman'],
+    enemies: ['veteran', 'spearman', 'swordsman', 'spearman', 'veteran', 'swordsman', 'brute', 'veteran', 'spearman', 'spearman', 'veteran', 'swordsman', 'veteran'],
     camps: [
       { title: 'The stair guard', who: [{ enemy: 0, x: -1.8, z: 9.6, heading: 0.2 }, { enemy: 1, x: 2.2, z: 7, heading: -0.3, walk: [[2.2, 7], [1.4, 12.4]] }], line: 'The monks are praying. Go and pray somewhere else.', farewell: 'I was never good at it.' },
       { title: 'The first wave', waits: true, then: 2, who: [{ enemy: 2, x: -1.6, z: 15.4, heading: Math.PI }, { enemy: 3, x: 1.8, z: 15.2, heading: Math.PI }], line: 'Who touched the bell?', farewell: 'I did.' },
       { title: 'The second wave', waits: true, then: 3, who: [{ enemy: 4, x: -2, z: 14, heading: Math.PI }, { enemy: 5, x: 2.2, z: 14.4, heading: Math.PI }], line: 'Stop that sound!', farewell: 'It stops when it is finished.' },
       { title: 'The third wave', waits: true, who: [{ enemy: 6, x: 0, z: 14.6, heading: Math.PI }, { enemy: 7, x: -2.8, z: 15.6, heading: Math.PI }, { enemy: 8, x: 2.6, z: 15.4, heading: Math.PI }], line: 'Tear it down. Tear all of it down!', farewell: 'The whole island has heard it now.', fakes: 1 },
+      { title: 'The gatekeeper', tower: true, who: [{ enemy: 9, ...on(TOWERS.temple, 0, 0.6, 0.6, 0.2) }], line: 'Shoes off or head off. Choose.', farewell: 'He was wearing his.' },
+      { title: 'The guest cells', tower: true, who: [{ enemy: 10, ...on(TOWERS.temple, 1, -0.5, -2, 0) }], line: 'The monks said nobody comes up here.', farewell: 'The monks were being kind.' },
+      { title: 'The relic guard', tower: true, who: [{ enemy: 11, ...on(TOWERS.temple, 2, 0.5, -2, 0) }], line: 'You smell of snow.', farewell: 'It was open. I came in.' },
+      { title: 'The highest room', tower: true, who: [{ enemy: 12, ...on(TOWERS.temple, 3, 0, 0.6, 0.4) }], line: 'From here you can see every village we burned.', farewell: 'And every one we did not lose.' },
     ],
     exits: [{ to: 'ridge', x: 0.4, z: 31, heading: Math.PI }],
     finds: [{ what: 'salve', x: 8.8, z: -14.4 }, { what: 'gourd', x: -5.4, z: -14.2 }, { what: 'riceBall', x: 11, z: 0.8 }],
@@ -319,15 +368,20 @@ export const PLACES: Record<PlaceId, Place> = {
       },
     ],
     works: [{ kind: 'ring', x: BELL_AT[0], z: BELL_AT[1], turn: BELL_AT[2], reach: 3.4, text: 'strike the bell', line: 'Wake up.', camp: 1 }],
+    towers: [TOWERS.temple],
+    chests: [{ x: -14, z: -20, turn: 0.7, rarity: 'common' }, { x: 18, z: -15, turn: -0.8, rarity: 'fine' }, { ...top(TOWERS.temple, -1.9, 3.3), rarity: 'relic', prize: { charm: 'tideEdge' } }],
     bounds: { x: 0, z: 5, r: 34 },
   },
   falls: {
     id: 'falls', danger: 3, name: 'The white falls', note: 'a good place to shout. nobody would know', map: [182, 101], scene: gorge,
-    enemies: ['spearman', 'swordsman', 'swordsman', 'spearman', 'veteran', 'brute', 'swordsman'],
+    enemies: ['spearman', 'swordsman', 'swordsman', 'spearman', 'veteran', 'brute', 'swordsman', 'swordsman', 'spearman', 'swordsman', 'brute'],
     camps: [
       { title: 'The first cage', who: [{ enemy: 0, x: -7.4, z: 8.8, heading: 0.4 }, { enemy: 1, x: -9.4, z: 3.6, heading: 1, walk: [[-9.4, 3.6], [-6.4, 0.4]] }], line: 'You there! Prisoners go on the left!', farewell: 'Stay where you are, grandmother. I have the pin.' },
       { title: 'The cook fire', who: [{ enemy: 2, x: 9.2, z: -3.4, heading: -1.2 }, { enemy: 3, x: 10.4, z: -9.6, heading: -0.7 }], line: 'Did you hear something? I never hear anything here.', farewell: 'The soup is still warm.' },
-      { title: 'The white water', who: [{ enemy: 4, x: -9.4, z: -15.4, heading: 0.5 }, { enemy: 5, x: -7.6, z: -18.6, heading: 0.2 }, { enemy: 6, x: -11.4, z: -13, heading: 0.9, walk: [[-11.4, -13], [-8.8, -9.4]] }], line: 'The small one bites. We kept her for last.', farewell: 'So do I.', fakes: 1 },
+      { title: 'The white water', key: 'bronzeKey', who: [{ enemy: 4, x: -9.4, z: -15.4, heading: 0.5 }, { enemy: 5, x: -7.6, z: -18.6, heading: 0.2 }, { enemy: 6, x: -11.4, z: -13, heading: 0.9, walk: [[-11.4, -13], [-8.8, -9.4]] }], line: 'The small one bites. We kept her for last.', farewell: 'So do I.', fakes: 1 },
+      { title: 'The mill guard', tower: true, who: [{ enemy: 7, ...on(TOWERS.falls, 0, -1.1, 0.9, 0.2) }], line: 'Speak up! The water!', farewell: 'He never heard the door.' },
+      { title: 'The grain floor', tower: true, who: [{ enemy: 8, ...on(TOWERS.falls, 1, -0.5, -1.9, 0) }, { enemy: 9, ...on(TOWERS.falls, 1, 1.5, 1.7, 0.5) }], line: 'The window! Who left the window?', farewell: 'Somebody always does.' },
+      { title: 'The big one upstairs', tower: true, who: [{ enemy: 10, ...on(TOWERS.falls, 2, 0.2, -0.6, 0) }], line: 'Stairs. They made me climb stairs.', farewell: 'He could have stayed down.' },
     ],
     exits: [{ to: 'river', x: -8.4, z: 28.6, heading: Math.PI }],
     finds: [{ what: 'salve', x: 12.6, z: -13.6 }, { what: 'riceBall', x: 9.8, z: 6.8 }, { what: 'gourd', x: -14.2, z: -14.6 }],
@@ -355,6 +409,8 @@ export const PLACES: Record<PlaceId, Place> = {
       },
     ],
     works: CAGES.map(([x, z, turn], i) => ({ kind: 'free' as const, x, z, turn, reach: 2.6, text: 'open the cage', line: ['Slowly. It is over.', 'Can you stand?', 'You can keep the bird.'][i]! })),
+    towers: [TOWERS.falls],
+    chests: [{ x: -12, z: -23, turn: 0.4, rarity: 'common' }, { x: 12, z: -24, turn: -0.4, rarity: 'fine' }, { ...top(TOWERS.falls, 1.9, 3.1), rarity: 'rare', prize: { charm: 'gullFeather' } }],
     bounds: { x: 0, z: -1, r: 33 },
   },
 };
@@ -382,9 +438,12 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
   const bare = place.scene();
   // Springs belong to the island, not to the first pictures of a place.
   const spring = dress?.spring ? well(dress.spring, bare) : null;
-  const base = spring ? { ...bare, terrain: spring.terrain, water: spring.water } : bare;
+  const wet = spring ? { ...bare, terrain: spring.terrain, water: spring.water } : bare;
+  const towers = place.towers ?? [];
+  const base = towers.length ? { ...wet, terrain: { ...wet.terrain, height: level(towers, wet.terrain.height), splat: trodden(towers, wet.terrain.splat) } } : wet;
   const at = entrance(place, o.from ?? null);
-  const lights = dress?.fires;
+  const lights = dress?.fires || towers.length ? (h: (x: number, z: number) => number) => [...(dress?.fires?.(h) ?? []), ...towers.flatMap((t) => lamps(t, h))] : null;
+  const room = [...(dress?.room ?? []), ...towers.map((t) => [t.x, t.z, t.half * 1.42 + 2] as const)];
   const { trees } = base;
   return {
     ...base,
@@ -392,20 +451,22 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
     ...(place.works ? { works: place.works.map((w, i) => ({ kind: w.kind, x: w.x, z: w.z, turn: w.turn ?? 0, done: !!o.done?.includes(i) })) } : {}),
     ...(base.water && place.tide ? { water: { ...base.water, tide: place.tide } } : {}),
     ...(place.fire ? { igniteAt: o.lit ? 0 : Infinity } : {}),
-    ...(trees && dress?.room ? { trees: { ...trees, spots: (h, rng) => trees.spots(h, rng).filter((t) => !dress.room!.some(([x, z, r]) => Math.hypot(t.x - x, t.z - z) < r)) } } : {}),
+    ...(trees && room.length ? { trees: { ...trees, spots: (h, rng) => trees.spots(h, rng).filter((t) => !room.some(([x, z, r]) => Math.hypot(t.x - x, t.z - z) < r)) } } : {}),
     ...(dress ? { flora: { patches: dress.flora, bounds: place.bounds }, life: dress.life, wheels: dress.wheels, falls: [...(dress.falls ?? []), ...(spring?.falls ?? [])] } : {}),
     ...(lights ? { fires: (h) => [...(base.fires?.(h) ?? []), ...lights(h)] } : {}),
     ...(base.cloth || dress?.cloth ? { cloth: (b, h) => {
       base.cloth?.(b, h);
       dress?.cloth?.(b, h, new Rng(base.seed + 511));
     } } : {}),
-    ...(dress?.props ? { things: (b, h, _, solids) => {
+    ...(dress?.props || towers.length ? { things: (b, h, _, solids) => {
       spring?.props(b, h, new Rng(base.seed + 419), solids);
-      dress.props!(b, h, new Rng(base.seed + 313), solids);
+      dress?.props?.(b, h, new Rng(base.seed + 313), solids);
+      for (const t of towers) furnish(b, solids, t, h, new Rng(base.seed + 911));
     } } : {}),
+    ...(towers.length ? { towers } : {}),
     props: (b, h, rng, solids) => {
       base.props?.(b, h, rng, solids);
-
+      for (const t of towers) tower(b, solids, t, h, new Rng(base.seed + 701));
       for (const e of place.exits) {
         const [x, z] = [e.x + Math.cos(e.heading) * 1.9, e.z - Math.sin(e.heading) * 1.9];
         signpost(b, solids, x, h(x, z), z, e.heading + Math.PI);
@@ -415,7 +476,7 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
       { who: 'toma', ...at },
       ...place.enemies.map((who, i) => {
         const post = place.camps.flatMap((c) => c.who).find((w) => w.enemy === i)!;
-        return { who, x: post.x, z: post.z, heading: post.heading ?? 0 };
+        return { who, x: post.x, z: post.z, heading: post.heading ?? 0, ...(post.up !== undefined ? { up: post.up } : {}) };
       }),
       ...place.people.map((p) => ({ who: p.who, x: p.x, z: p.z, heading: p.heading })),
     ],

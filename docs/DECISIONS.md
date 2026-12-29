@@ -66,3 +66,8 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - Every place has undergrowth, animals and things left lying about, and all but the harbour have a waterfall. The springs of the village, ridge, shallows, cape and beacon are laid over the land only when a place is played, so the approved pictures stay as they are.
 - Big objectives are work with the hands (cages, ships, a bell), and the enemies come because of it, in waves.
 - Lamp shadows leave out the face that looks up and people the light cannot reach. A lamp far from Toma refreshes six times less often. This pays for the fuller places.
+- Towers can be entered, with stairs and enemies on every floor. They are optional: clearing them never blocks the three captains or the beacon, and old saves keep working.
+- Climbing uses set holds (rods, sills, edges) that glint when near, not every wall, so a player can always tell what can be climbed. Falls hurt from a height, straw heaps catch them.
+- The parry window for a yellow blow is wider than for a plain one, because the sign asks the player to react.
+- Chests have four rarities, each with its own light and column of letters. Bronze and gold keys are carried by leaders of groups, and there are always at least as many keys as locks.
+- While somebody speaks, both stand still, the weapon is put away and the objectives are hidden.

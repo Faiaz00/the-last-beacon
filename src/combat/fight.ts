@@ -31,12 +31,15 @@ export interface Blow {
 /** What a fight needs to know about the place it is in. */
 export interface Ground {
   height(x: number, z: number): number;
-  /** Nothing solid between two points at eye height. */
-  open(ax: number, az: number, bx: number, bz: number): boolean;
+  /** Nothing solid between the eyes of one and the chest of the other. Points are where their feet are. */
+  open(a: Point, b: Point): boolean;
   /** Standing in tall grass, 0 to 1. */
   hides(x: number, z: number): number;
+  /** The next point on the way to somebody, through doors and over stairs. */
+  way(a: Point, b: Point): { x: number; z: number } | 'straight' | 'no';
 }
-const PLAIN: Ground = { height: () => 0, open: () => true, hides: () => 0 };
+export interface Point { readonly x: number; readonly y: number; readonly z: number }
+const PLAIN: Ground = { height: () => 0, open: () => true, hides: () => 0, way: () => 'straight' };
 export type FightEvents = {
   begin: { who: Fighter; move: string };
   swing: { who: Fighter; move: string };
@@ -54,6 +57,8 @@ export type FightEvents = {
   heal: { who: Fighter; item: ItemName | null };
   swap: { who: Fighter; arms: Arms };
   phase: { who: Fighter; stage: number; line: string };
+  /** He fell too far. */
+  fell: { who: Fighter; health: number };
   wake: { who: Fighter };
 };
 
@@ -244,13 +249,14 @@ export class Fight {
     const act = f.act!;
     const suited = f.team === 0 && f.arms === 'sword' && suits(f.mover.guard, o.kind.weak);
     const t = toll(outcome, move, suited);
-    const unseen = !o.aware;
+    const unseen = !o.aware || act.fatal;
     const crit = act.crit && o.broken;
     if (unseen || crit) {
       const k = unseen ? COMBAT.unseen.factor : COMBAT.crit;
       t.health *= k;
       t.posture *= k;
     }
+    if (unseen && act.fatal && !o.kind.phases && outcome === 'hit') t.health = Math.max(t.health, 1e4);
     const heavy = !!move.heavy || crit;
     const pause = pauseFor(outcome, heavy);
     const dx = o.x - f.x;
@@ -261,7 +267,7 @@ export class Fight {
     const way = this.wayOf(f);
     const h = o.mover.heading;
     const side = way.x * Math.cos(h) - way.z * Math.sin(h) >= 0 ? 1 : -1;
-    const blow: Blow = { from: f, to: o, outcome, heavy, move: act.name, tell: move.tell, at: this.at.clone(), way, suited, unseen, crit, health: outcome === 'hit' ? t.health : 0 };
+    const blow: Blow = { from: f, to: o, outcome, heavy, move: act.name, tell: move.tell, at: this.at.clone(), way, suited, unseen, crit, health: outcome === 'hit' ? Math.min(t.health, o.health / Math.max(0.1, f.power)) : 0 };
     f.pause = Math.max(f.pause, pause);
     o.pause = Math.max(o.pause, pause);
     o.resolve = Math.min(COMBAT.resolve, o.resolve + t.resolve);

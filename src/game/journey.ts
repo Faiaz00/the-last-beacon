@@ -115,7 +115,7 @@ export class Journey implements Facts {
    */
   patrol(p: PlaceId): number | null {
     if (this.lit || PLACES[p].fire || !this.beaten(p)) return null;
-    const plain = PLACES[p].camps.map((c, i) => (c.boss ? -1 : i)).filter((i) => i >= 0);
+    const plain = PLACES[p].camps.map((c, i) => (c.boss || c.tower ? -1 : i)).filter((i) => i >= 0);
     return plain.length ? plain[this.visits % plain.length]! : null;
   }
 
@@ -149,7 +149,7 @@ export class Journey implements Facts {
 
   /** Nobody is left there. */
   beaten(p: PlaceId): boolean {
-    return (this.cleared.get(p)?.size ?? 0) >= PLACES[p].camps.length;
+    return PLACES[p].camps.every((c, i) => c.tower || this.cleared.get(p)?.has(i));
   }
   bossDown(p: PlaceId): boolean {
     const i = PLACES[p].camps.findIndex((c) => c.boss);
@@ -160,8 +160,8 @@ export class Journey implements Facts {
   }
   /** Boats with somebody to row them: more for every path that is safe and everyone he spoke to. */
   get boats(): number {
-    const all = PLACE_IDS.reduce((n, p) => n + PLACES[p].camps.length, 0);
-    const done = [...this.cleared.values()].reduce((n, c) => n + c.size, 0);
+    const all = PLACE_IDS.reduce((n, p) => n + PLACES[p].camps.filter((c) => !c.tower).length, 0);
+    const done = [...this.cleared].reduce((n, [p, c]) => n + [...c].filter((i) => !PLACES[p].camps[i]!.tower).length, 0);
     const people = PLACE_IDS.flatMap((p) => PLACES[p].people);
     const met = people.filter((p) => this.taken.has(`met:${p.who}`)).length;
     return 12 + Math.round((40 * done) / all + (8 * met) / people.length);

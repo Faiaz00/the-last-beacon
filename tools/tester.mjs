@@ -14,7 +14,7 @@
 //   fight 20 [good|poor|none]   fights whoever is awake for so many seconds; how well he answers the yellow and red signs
 //   shot name            picture, captures/tester/<port>-name.png
 //   film name 6 900      six small pictures over so many ms on one sheet, to judge a movement; keys set with `down` go on
-//   state                everything about where he stands        near       people, finds, exits, enemies, works close by
+//   state                everything about where he stands        near       people, finds, chests, towers, exits, enemies, works close by
 //   put x z [degrees]    sets him down somewhere (not a move a player has)     quiet   nobody hunts him any more
 //   open ?query          loads another page of the game, for example  open new&at=cape
 import { chromium } from '@playwright/test';
@@ -176,7 +176,7 @@ function hands() {
       const p = play(); const m = me().mover; const place = p.roam?.place; if (!place) return {};
       const how = (o) => ({ x: +o.x.toFixed(1), z: +o.z.toFixed(1), m: Math.round(Math.hypot(o.x - m.x, o.z - m.z)) });
       return {
-        bounds: place.bounds, exits: place.exits.map((e) => ({ to: e.to, ...how(e) })), people: place.people.map((q) => ({ name: q.name, ...how(q) })), finds: place.finds.map((f) => ({ what: f.what, up: f.up, ...how(f) })), works: (place.works ?? []).map((w) => ({ text: w.text, ...how(w) })),
+        bounds: place.bounds, chests: play().roam?.chests?.all.map((c) => ({ rarity: c.def.rarity, up: c.def.up, open: c.open, ...how(c) })), towers: place.towers?.map((t) => ({ floors: t.rooms.length, ...how(t) })), exits: place.exits.map((e) => ({ to: e.to, ...how(e) })), people: place.people.map((q) => ({ name: q.name, ...how(q) })), finds: place.finds.map((f) => ({ what: f.what, up: f.up, ...how(f) })), works: (place.works ?? []).map((w) => ({ text: w.text, ...how(w) })),
         enemies: p.fight.fighters.slice(1).filter((f) => !f.dead && !f.away).map((f) => ({ who: name(f), health: Math.round(f.health), aware: f.aware, ...how(f) })), falls: (p.world.def.falls ?? []).map(how),
       };
     },

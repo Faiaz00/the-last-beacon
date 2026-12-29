@@ -16,10 +16,12 @@ export const LESSONS: readonly { title: string; lines: readonly string[] }[] = [
 ];
 
 export const ISLAND: readonly { title: string; lines: readonly string[] }[] = [
-  { title: 'the way', lines: ['eight places, joined by paths. walk to the edge of one to reach the next.', 'M shows all of them. mark one, and a blue light leads there.', 'where he has been before he can go at once, from the map'] },
+  { title: 'the way', lines: ['eleven places, joined by paths. walk to the edge of one to reach the next.', 'M shows all of them. mark one, and a blue light leads there.', 'where he has been before he can go at once, from the map'] },
   { title: 'the goal', lines: ['three captains hold the paths. beat them all,', 'then light the beacon on the hill, so the mainland knows'] },
   { title: 'getting stronger', lines: ['everyone he beats carries coins. I opens the bag, Tab turns to the upgrades:', 'sharper weapons, better armour, a hand guard that holds longer, food.', 'the map tells how dangerous a place is. go there prepared'] },
   { title: 'staying alive', lines: ['R eats what is in the bag. without food one resolve closes a wound.', 'running, jumping and dashing cost breath. it returns when he slows down'] },
   { title: 'unseen', lines: ['C crouches. tall grass hides him. from behind and unseen,', 'one cut is worth three'] },
+  { title: 'climbing', lines: ['E takes hold of rods, sills and edges. W S A D climb on, Space leaps, Q lets go.', 'E at a window goes in. left mouse strikes the man behind it, or below him'] },
+  { title: 'chests', lines: ['each stands in its own light. pale and blue ones just open.', 'violet needs a bronze key, gold a gold one. leaders of groups carry them'] },
   { title: 'weapons', lines: ['the sword has three guards, G changes them, and each beats another enemy.', 'daggers are quick and quiet, nunchucks break balance'] },
 ];

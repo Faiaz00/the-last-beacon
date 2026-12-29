@@ -11,6 +11,7 @@ export class Shadows {
   readonly lamps: THREE.WebGLRenderTarget;
   radii = [6.5, 26, 120];
   private readonly sunCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, DEPTH_RANGE);
+  private readonly drawn = Array.from({ length: SHADOW_LAMPS }, () => new THREE.Vector4(1e6));
   private readonly lampCam = new THREE.PerspectiveCamera(90, 1, LAMP_NEAR, 50);
   private frame = 0;
   private readonly center = new THREE.Vector3();
@@ -39,7 +40,11 @@ export class Shadows {
     for (let l = 0; l < Math.min(SHADOW_LAMPS, G.uLampCount.value); l++) {
       const p = G.uLampPos.value[l]!;
       const far = Math.hypot(p.x - focus.x, p.z - focus.z) > p.w + 12;
-      if (all || (far ? this.frame % 6 === l * 3 : l === 0 || this.frame % 2 === 1)) this.renderLamp(renderer, list, l);
+      // A slot that has just gone to another lamp cannot wait.
+      const at = this.drawn[l]!;
+      const moved = Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) > 0.8;
+      if (moved) at.copy(p);
+      if (all || moved || (far ? this.frame % 6 === l * 3 : l === 0 || this.frame % 2 === 1)) this.renderLamp(renderer, list, l);
     }
     this.sun.viewport.set(0, 0, this.size * CASCADES, this.size);
   }

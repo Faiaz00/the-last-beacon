@@ -1,6 +1,8 @@
+import type { Hold } from '../world/solids';
 import type * as THREE from 'three';
 import type { Actor } from '../actors/actor';
 import type { Fighter } from '../combat/fighter';
+import { RARITIES, type Rarity } from '../content/chests';
 import { smooth } from '../core/math';
 import type { Play } from '../game/play';
 import { Ambience } from './ambience';
@@ -8,6 +10,7 @@ import { Kit } from './kit';
 import { Music } from './music';
 import * as V from './voices';
 
+const RANKS = Object.keys(RARITIES) as Rarity[];
 export interface Levels {
   music: number;
   effects: number;
@@ -26,7 +29,7 @@ export class Sound {
   private play: Play | null = null;
   private offs: (() => void)[] = [];
   private camera: THREE.PerspectiveCamera | null = null;
-  private readonly was = new Map<Fighter, { hand: string; mode: string; act: number }>();
+  private readonly was = new Map<Fighter, { hand: string; mode: string; act: number; held: Hold | null }>();
   private quiet = 0;
   private heard = -1;
   levels: Levels = { music: 0.7, effects: 0.9, ambience: 0.8 };
@@ -119,6 +122,7 @@ export class Sound {
         this.from(who, V.horn);
         this.from(who, V.drum(0.6, 1.3));
       }),
+      events.on('fell', ({ who }) => this.from(who, V.fall, 1)),
       events.on('wake', ({ who }) => {
         if (this.quiet > 0) return;
         this.quiet = 60;
@@ -160,6 +164,9 @@ export class Sound {
           this.duck(0.35, 5);
         } else this.at(work.x, at + 1, work.z, work.kind === 'burn' ? V.blaze : V.unlock, 1.2);
         if (work.camp !== undefined) this.ui(V.horn, work.kind === 'ring' ? 2.4 : 0.9, 0.7);
+      }),
+      roam.events.on('chest', ({ chest, opens }) => {
+        this.at(chest.x, chest.y + 0.4, chest.z, V.lid(opens ? RANKS.indexOf(chest.def.rarity) : -1), 1.1);
       }),
       roam.events.on('coins', ({ n }) => this.ui(V.coins(Math.min(9, 2 + n / 8)), 0.35, 0.7)),
     );
@@ -226,7 +233,7 @@ export class Sound {
       if (f.away) continue;
       const m = f.mover;
       let w = this.was.get(f);
-      if (!w) this.was.set(f, (w = { hand: m.hand, mode: m.mode, act: 0 }));
+      if (!w) this.was.set(f, (w = { hand: m.hand, mode: m.mode, act: 0, held: null }));
       const wet = (world.water?.levelAt(m.x, m.z) ?? -1e4) > m.y + 0.03;
       if (!f.pause) {
         const { grass } = m.speed > 0.2 ? world.def.terrain.splat(m.x, m.z) : { grass: 0 };
@@ -236,6 +243,10 @@ export class Sound {
         if (m.impact > 2) this.from(f, V.land(Math.min(1, m.impact / 9)));
       }
       if (m.mode !== w.mode && (m.mode === 'dodge' || m.mode === 'roll')) this.from(f, V.dash, 0.8);
+      const held = m.grip?.hold ?? null;
+      if (held && held !== w.held) this.from(f, V.grab, 0.7);
+      else if (m.mode === 'climb' && w.mode !== 'climb') this.from(f, V.grab, 0.45);
+      w.held = held;
       if (m.hand !== w.hand) {
         if (m.hand === 'draw') this.from(f, V.draw(f.arms), f.team ? 0.6 : 0.8);
         else if (m.hand === 'sheathe') this.from(f, V.sheathe, 0.8);

@@ -8,7 +8,7 @@ import { STEP } from '../core/loop';
 import { Rng } from '../core/rng';
 import { surfaceMaterials } from '../materials/surface';
 import { DrawList } from '../render/drawlist';
-import { G } from '../render/globals';
+import { G, MAX_LAMPS, SHADOW_LAMPS } from '../render/globals';
 import type { Pipeline } from '../render/pipeline';
 import { Shed } from '../actors/shed';
 import { DriftingLeaves } from './drift';
@@ -22,6 +22,7 @@ import { Sky } from './sky';
 import { Solids } from './solids';
 import { Terrain, type TerrainDef } from './terrain';
 import { Bout, type Camp } from '../combat/bout';
+import { floorOf, wayTo, type Tower } from '../content/towers';
 import { Fight } from '../combat/fight';
 import type { Fighter } from '../combat/fighter';
 import { Pack } from '../combat/pack';
@@ -80,8 +81,10 @@ export interface SceneDef {
   falls?: readonly FallDef[];
   /** Water wheels: the hub, how far round, and how many turns a minute. */
   wheels?: readonly WheelDef[];
-  /** The first one is the player. Without a pose they stand in their own way. */
-  actors: { who: Who; x: number; z: number; heading: number; pose?: PoseName; worn?: number }[];
+  /** Tall buildings, so that people know their way through the doors and over the stairs. */
+  towers?: readonly Tower[];
+  /** The first one is the player. Without a pose they stand in their own way. `up` is how high above the ground, for people on upper floors. */
+  actors: { who: Who; x: number; z: number; heading: number; pose?: PoseName; worn?: number; up?: number }[];
   camera: { yaw: number; pitch: number; distance: number; fov: number; side: number; up: number };
   look?: Partial<{ exposure: number; shafts: number; saturation: number; ink: number; paper: number; shadowTint: [number, number, number]; lightTint: [number, number, number]; bloom: number }>;
 }
@@ -101,7 +104,7 @@ export class World {
   private worn = 0;
   private readonly grass: Grass;
   private readonly leaves: DriftingLeaves | null;
-  private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number]; level: number }[];
+  private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number]; level: number; slot: number; near: number }[];
   readonly works: Works;
   private readonly wheels: readonly Wheel[];
   private readonly lampColor = new THREE.Color();
@@ -160,7 +163,7 @@ export class World {
     this.actors = def.actors.map((a, i) => {
       const actor = new Actor(i + 1, CAST[a.who].build(a.worn), pipe, this.solids, (x, z) => this.water?.levelAt(x, z) ?? -1e4, this.wind, list);
       if (a.pose) actor.begin(a.pose);
-      actor.mover.place(a.x, a.z, a.heading);
+      actor.mover.place(a.x, a.z, a.heading, a.up === undefined ? undefined : height(a.x, a.z) + a.up + 0.3);
       return actor;
     });
     if (play) [this.fight, this.bout] = this.enlist(play);
@@ -168,11 +171,14 @@ export class World {
     this.shed = first ? new Shed(first, big, list) : null;
     G.uActorCount.value = this.actors.length;
     G.uLampCount.value = 0;
-    this.fires = (def.fires?.(height) ?? []).map((d) => ({ fire: new Fire(d, rng, big, list), def: d, level: d.work !== undefined && def.works?.[d.work]?.done ? 1 : 0 }));
+    this.fires = (def.fires?.(height) ?? []).map((d) => ({ fire: new Fire(d, rng, big, list), def: d, level: d.work !== undefined && def.works?.[d.work]?.done ? 1 : 0, slot: -1, near: 0 }));
+    if (this.fires.length <= MAX_LAMPS) this.fires.forEach((f, i) => ([f.slot, f.near] = [i, 1]));
     for (const b of def.birds ?? []) addBirds(b.x, b.y, b.z, b.count, rng, big, list);
     for (const f of def.fireflies ?? []) addFireflies(f.x, height(f.x, f.z) + 1, f.z, f.radius, f.count, rng, big, list);
     this.grow(new Rng(def.seed + 977), spots, big);
-    this.weather = new Weather(rng, this.terrain, def.water?.level ?? -1e4, big, list);
+    const [tall] = def.towers ?? [];
+    const roof = tall ? { x: tall.x, z: tall.z, turn: tall.turn, half: tall.half + 0.1, top: height(tall.x, tall.z) + floorOf(tall.rooms.length) } : null;
+    this.weather = new Weather(rng, this.terrain, def.water?.level ?? -1e4, big, list, roof);
     if (def.weather) this.weather.set(def.weather, true);
 
     const L = pipe.look;
@@ -215,10 +221,13 @@ export class World {
   private enlist(play: PlayOptions): [Fight, Bout] {
     const { def, solids, actors } = this;
     const { splat } = def.terrain;
+    const towers = def.towers ?? [];
+    const grounds = towers.map((t) => this.terrain.height(t.x, t.z));
     const fight = new Fight(def.seed * 131 + 7, {
       height: (x, z) => this.terrain.height(x, z),
-      open: (ax, az, bx, bz) => solids.clear(ax, this.terrain.height(ax, az) + 1.55, az, bx, this.terrain.height(bx, bz) + 1.1, bz, 0.05) > 0.98,
+      open: (a, b) => solids.clear(a.x, a.y + 1.55, a.z, b.x, b.y + 1.1, b.z, 0.05) > 0.98,
       hides: (x, z) => splat(x, z).tall,
+      way: (a, b) => wayTo(towers, grounds, a, { x: b.x, y: b.y, z: b.z, high: b.y - this.terrain.height(b.x, b.z) }),
     });
     const camps = def.fight?.camps ?? [];
     const danger = def.fight?.danger ?? 1;
@@ -341,7 +350,8 @@ export class World {
     this.actors.forEach((a, i) => a.publish(i, alpha));
     this.pipe.look.wet.value = this.weather.wet;
     const t = this.time;
-    this.fires.forEach(({ def, fire, level }, i) => {
+    if (this.fires.length > MAX_LAMPS) this.share(camera.position);
+    this.fires.forEach(({ def, fire, level, slot, near }, i) => {
       const { light } = def;
       const flicker = 0.86 + 0.08 * Math.sin(t * 11.3 + i * 3) + 0.06 * Math.sin(t * 17.9 + i) + 0.05 * Math.sin(t * 5.1 + i * 5);
       const lit = def.work === undefined ? this.fireLevel : level;
@@ -349,8 +359,34 @@ export class World {
       fire.power.value.x = def.height * (0.25 + 0.75 * w);
       fire.power.value.w = w;
       const sway = Math.sin(t * 8.3 + i) * def.radius * 0.18;
-      setLamp(i, def.x + sway, def.y + def.height * light.lift, def.z + Math.cos(t * 7.1 + i) * def.radius * 0.18, light.reach, this.lampColor.setRGB(...light.color), light.power * flicker * w, light.falloff);
+      if (slot >= 0) setLamp(slot, def.x + sway, def.y + def.height * light.lift, def.z + Math.cos(t * 7.1 + i) * def.radius * 0.18, light.reach, this.lampColor.setRGB(...light.color), light.power * flicker * w * near, light.falloff);
     });
+  }
+
+  /** Many lamps, few places for them: the ones around him get one, and the two nearest throw shadows. */
+  private share(eye: THREE.Vector3): void {
+    const order = this.fires.map((f) => ({ f, d: Math.hypot(f.def.x - eye.x, (f.def.y - eye.y) * 1.6, f.def.z - eye.z) - f.def.light.reach * 0.5 - (f.slot >= 0 ? 1.5 : 0) })).sort((a, b) => a.d - b.d);
+    const want = new Set(order.slice(0, MAX_LAMPS).map((o) => o.f));
+    for (const f of this.fires) {
+      if (f.slot < 0) continue;
+      f.near = Math.max(0, Math.min(1, f.near + (want.has(f) ? 0.06 : -0.1)));
+      if (f.near === 0) f.slot = -1;
+    }
+    const taken = (n: number) => this.fires.find((f) => f.slot === n);
+    for (const f of want) if (f.slot < 0) for (let n = 0; n < MAX_LAMPS; n++) if (!taken(n)) {
+      [f.slot, f.near] = [n, 0];
+      break;
+    }
+    const best = order.slice(0, SHADOW_LAMPS).map((o) => o.f);
+    for (const f of best) {
+      if (f.slot < SHADOW_LAMPS) continue;
+      for (let n = 0; n < SHADOW_LAMPS; n++) {
+        const o = taken(n);
+        if (!o || best.includes(o)) continue;
+        [o.slot, f.slot] = [f.slot, n];
+        break;
+      }
+    }
   }
 
   dispose(): void {

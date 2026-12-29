@@ -16,7 +16,7 @@ export class Brain implements Command {
   /** Stands and waits instead of attacking, for example before a first cut. */
   calm = false;
   /** Where he belongs, and the round he walks while nobody disturbs him. */
-  post: { x: number; z: number; heading: number; walk: readonly (readonly [number, number])[] } = { x: 0, z: 0, heading: 0, walk: [] };
+  post: { x: number; y: number; z: number; heading: number; walk: readonly (readonly [number, number])[] } = { x: 0, y: 0, z: 0, heading: 0, walk: [] };
   /** Cannot be surprised: sees anyone who comes near, whichever way he looks. */
   watchful = false;
   /** Notices nobody. */
@@ -37,6 +37,9 @@ export class Brain implements Command {
   private stuck = 0;
   private lastX = 0;
   private lastZ = 0;
+  /** Frames without a way to him, and frames of walking round something that stands in the way. */
+  private lost = 0;
+  private around = 0;
 
   constructor(readonly me: Fighter, private readonly fight: Fight) {
     me.input = this;
@@ -69,17 +72,19 @@ export class Brain implements Command {
     const { me, fight, post } = this;
     if (me.act) return;
     const m = foe.mover;
+    // Through a floor nothing is seen, and little is heard.
     const d = me.reach(foe);
+    const level = Math.abs(m.y - me.mover.y) < 1.7;
     const S = SENSES;
     let gain = 0;
-    if (!foe.dead && d < 22 && !this.blind) {
-      const open = fight.place.open(me.x, me.z, foe.x, foe.z);
+    if (!foe.dead && d < 22 && !this.blind && !foe.pouncing) {
+      const open = fight.place.open(me.mover, m);
       const grass = fight.place.hides(foe.x, foe.z);
       const range = m.crouched ? lerp(S.crouched, S.grass, grass) : lerp(S.sight, S.crouched, grass);
       const off = Math.abs(wrap(me.bearing(foe) - me.mover.heading));
       if (open && (this.watchful ? d < 13 : d < range && off < S.angle)) gain = 1 / lerp(S.quick, S.slow, clamp(d / range, 0, 1));
-      const loud = m.speed > 3.4 || m.mode === 'land' ? S.run : m.speed > 0.4 ? (m.crouched ? S.creep : S.walk) : 0;
-      if (d < loud) gain = Math.max(gain, open ? 0.9 : 0.4);
+      const loud = (m.speed > 3.4 || m.mode === 'land' ? S.run : m.speed > 0.4 ? (m.crouched ? S.creep : S.walk) : 0) * foe.hush;
+      if (d < loud * (level ? 1 : 0.6)) gain = Math.max(gain, open ? 0.9 : 0.4);
       if (d < S.near && !m.crouched) gain = Math.max(gain, 2.5);
     }
     me.notice = clamp(me.notice + (gain > 0 ? gain : -1 / S.forget) / 60, 0, 1);
@@ -87,7 +92,7 @@ export class Brain implements Command {
     if (me.notice > 0.3) {
       // Something is there. He turns to it, and takes a few steps when he is nearly sure.
       this.face = { x: foe.x, z: foe.z };
-      if (me.notice > 0.6 && d > 3) {
+      if (me.notice > 0.6 && d > 3 && level) {
         this.x = ((foe.x - me.x) / d) * 0.45;
         this.z = ((foe.z - me.z) / d) * 0.45;
       }
@@ -95,9 +100,12 @@ export class Brain implements Command {
       return;
     }
     const to = post.walk.length ? post.walk[this.leg % post.walk.length]! : ([post.x, post.z] as const);
-    const dx = to[0] - me.x;
-    const dz = to[1] - me.z;
-    const far = Math.hypot(dx, dz);
+    // Home may be on another floor.
+    const by = fight.place.way(me.mover, { x: to[0], y: post.y, z: to[1] });
+    const door = typeof by === 'string' ? null : by;
+    const dx = (door?.x ?? to[0]) - me.x;
+    const dz = (door?.z ?? to[1]) - me.z;
+    const far = Math.max(door ? 0.6 : 0, Math.hypot(dx, dz));
     if (this.rests > 0) this.rests--;
     if (far > 0.5 && (this.rests === 0 || !post.walk.length)) {
       this.x = (dx / far) * 0.55;
@@ -190,6 +198,8 @@ export class Brain implements Command {
       return;
     }
 
+    if (!this.calm && this.follow(foe)) return;
+
     if (me.temper > 0) {
       this.cover = this.coverIn = this.retreat = 0;
       this.patience = 0;
@@ -251,6 +261,49 @@ export class Brain implements Command {
     const sway = Math.sin(this.turnLeft * 0.07) * 0.35;
     go(ahead + sway, this.turn * (this.calm ? 0 : 0.75));
     if (this.calm && ahead === 0) this.x = this.z = 0;
+  }
+
+  /** Goes after him through doors and over stairs. True while there is still something between them. */
+  private follow(foe: Fighter): boolean {
+    const { me, fight } = this;
+    const way = fight.place.way(me.mover, foe.mover);
+    if (way === 'straight') {
+      this.lost = 0;
+      return false;
+    }
+    this.retreat = this.cover = 0;
+    // Nobody waits under a wall for ever.
+    if (way === 'no' || ++this.lost > 1500) {
+      this.lost++;
+      if (this.lost > 420 && me.sinceHurt > 300 && !me.kind.phases) {
+        this.lost = 0;
+        me.aware = false;
+        me.notice = 0;
+      }
+      this.block = me.reach(foe) < 12;
+      return true;
+    }
+    const dx = way.x - me.x;
+    const dz = way.z - me.z;
+    const d = Math.hypot(dx, dz) || 1e-3;
+    const slow = Math.hypot(me.x - this.lastX, me.z - this.lastZ) < 0.008;
+    this.lastX = me.x;
+    this.lastZ = me.z;
+    if (this.around > 0) this.around--;
+    else if (slow && d > 0.3) {
+      this.stuck++;
+      if (this.stuck > 14) {
+        this.stuck = 0;
+        this.around = 26;
+        this.turn = fight.rng.next() < 0.5 ? -1 : 1;
+      }
+    }
+    const k = this.around > 0 ? this.turn : 0;
+    this.x = (dx / d) * (k ? 0.35 : 1) + (dz / d) * k;
+    this.z = (dz / d) * (k ? 0.35 : 1) - (dx / d) * k;
+    this.face = { x: way.x, z: way.z };
+    this.run = d > 2.2 && !this.around;
+    return true;
   }
 
   /** A plan whose distance fits, with luck deciding between those that do. */

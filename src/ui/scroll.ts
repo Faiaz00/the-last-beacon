@@ -1,3 +1,4 @@
+import type { Rarity } from '../content/chests';
 import { landNoise } from '../content/kit';
 import { PATHS, PLACE_IDS, PLACES, type PlaceId } from '../content/places';
 import { SIGHTS } from '../content/emblems';
@@ -14,6 +15,8 @@ const GROWTH: Record<PlaceId, string> = { yard: ' ..n%', village: ' .,_u', river
 
 /** The colour of each small picture. */
 const INKS: Record<PlaceId, Color> = { yard: 'paper', village: 'paper', river: 'red', ridge: 'gold', shallows: 'blue', bamboo: 'paper', cape: 'red', beacon: 'gold', harbour: 'red', temple: 'paper', falls: 'blue' };
+
+const CHEST: Record<Rarity, Color> = { common: 'paper', fine: 'blue', rare: 'violet', relic: 'yellow' };
 
 /** The island drawn with a brush: places, paths, what is quiet and what is not. It keeps moving while it is open. */
 export class Scroll {
@@ -99,12 +102,17 @@ export class Scroll {
     const out: { ch: string; color: Color }[] = [];
     if (id === 'beacon' && j.lit) out.push({ ch: 'A', color: 'gold' });
     const done = j.cleared.get(id);
-    p.camps.forEach((c, i) => {
-      if (!done?.has(i)) out.push(c.boss ? { ch: 'X', color: 'red' } : { ch: '!', color: 'paper' });
-    });
+    const left = p.camps.filter((_, i) => !done?.has(i));
+    if (left.some((c) => c.boss)) out.push({ ch: 'X', color: 'red' });
+    const groups = left.filter((c) => !c.boss).length;
+    // Many groups are a number.
+    if (groups > 3) out.push({ ch: `!${groups}`, color: 'paper' }, { ch: ' ', color: 'dim' });
+    else for (let i = 0; i < groups; i++) out.push({ ch: '!', color: 'paper' });
     if (!out.length) out.push({ ch: '=', color: 'dim' });
     p.works?.forEach((w, i) => !j.worked(id, i) && out.push({ ch: w.kind === 'free' ? 'n' : w.kind === 'burn' ? 'W' : 'U', color: 'gold' }));
     p.people.forEach((q) => out.push({ ch: '@', color: j.taken.has(`met:${q.who}`) ? 'dim' : 'blue' }));
+    // Chests he left closed, in the colour of their light.
+    if (j.visited.has(id)) p.chests?.forEach((c, i) => !j.taken.has(`chest:${id}:${i}`) && out.push({ ch: '$', color: CHEST[c.rarity] }));
     if (p.finds.some((_, i) => !j.taken.has(`${id}:${i}`))) out.push({ ch: '+', color: 'gold' });
     return out;
   }
@@ -201,7 +209,7 @@ export class Scroll {
       }
       text.write(Math.round(x - p.name.length - 2), y + 3, ` ${p.name} `, ink, 2, 0.95);
       if (seen) for (const s of [-1, 1]) text.write(x + s * (p.name.length + 2) - 1, y + 3, '-', 'gold', 2, 0.95);
-      things.forEach((s, i) => text.write(Math.round(x - things.length * 2 + i * 4), y + 6, `${s.ch} `, s.color, 2, 0.95));
+      things.forEach((s, i) => text.write(Math.round(x - things.length * 2 + i * 4), y + 6, s.ch.padEnd(2), s.color, 2, 0.95));
       if (id === j.ping) {
         // A flag, and rings that spread from it.
         const wave = (t * 0.7) % 1;
@@ -232,10 +240,10 @@ export class Scroll {
     text.write(14, 108, ` danger ${'#'.repeat(p.danger)}${'.'.repeat(5 - p.danger)} `, p.danger > 3 ? 'red' : p.danger > 1 ? 'gold' : 'paper', 2, 0.97);
     if (note) text.write(14, 111, ` ${note.text} `, note.good ? 'gold' : 'red', 2, 0.97);
     text.write(14, 114, pad ? ' stick: choose   X: mark   A: go there   LT RT: page   B: close ' : ' click or P: mark    E: go there    Tab: next page    M: close ', 'dim', 2, 0.97);
-    const signs: [string, Color, string][] = [['X', 'red', 'captain'], ['!', 'paper', 'enemies'], ['=', 'dim', 'quiet'], ['-', 'gold', 'he has been there'], ['@', 'blue', 'a friend'], ['+', 'gold', 'something to find'], ['n', 'gold', 'cage, W ship, U bell']];
+    const signs: [string, Color, string][] = [['X', 'red', 'captain'], ['!', 'paper', 'enemies'], ['=', 'dim', 'quiet'], ['-', 'gold', 'he has been there'], ['@', 'blue', 'a friend'], ['+', 'gold', 'something to find'], ['n', 'gold', 'cage, W ship, U bell'], ['$', 'violet', 'a closed chest']];
     signs.forEach(([ch, color, what], i) => {
-      text.write(250, 97 + i * 3, ` ${ch} `, color, 2, 0.97);
-      text.write(256, 97 + i * 3, `${what} `, 'dim', 2, 0.97);
+      text.write(250, 94 + i * 3, ` ${ch} `, color, 2, 0.97);
+      text.write(256, 94 + i * 3, `${what} `, 'dim', 2, 0.97);
     });
     for (const [i, line] of ['  N', 'W-+-E', '  S'].entries()) text.write(cols - 20, 14 + i * 2, line, 'dim', 2, 0.95);
   }

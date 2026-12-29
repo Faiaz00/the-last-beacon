@@ -63,7 +63,7 @@ export function harbour(): SceneDef {
       drumTower(b, solids, 11.4, h(11.4, 11.4), 11.4);
       cage(b, solids, ROWER[0], h(ROWER[0], ROWER[1]), ROWER[1], ROWER[2]);
       for (const [x, z] of BANNERS) bannerPole(b, solids, x, h(x, z), z);
-      for (const [x, z, r] of [[-24, -3.8, 1.3], [-22.4, -5.4, 0.8], [25.4, -4.4, 1.5], [8.6, -7.4, 0.6], [-7.6, -7.6, 0.7]] as const) rock(b, x, h(x, z) + r * 0.2, z, r, rng, 0x4c545e, 0.3, solids);
+      for (const [x, z, r] of [[-24, -3.8, 1.3], [-22.4, -5.4, 0.8], [17.6, -5.8, 1.1], [8.6, -7.4, 0.6], [-7.6, -7.6, 0.7]] as const) rock(b, x, h(x, z) + r * 0.2, z, r, rng, 0x4c545e, 0.3, solids);
     },
     cloth: (b, h) => {
       for (const [x, z] of BANNERS) bannerCloth(b, x, h(x, z), z, 0x5a1518, 0xcfa23e);

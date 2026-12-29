@@ -1,9 +1,13 @@
 import * as THREE from 'three';
 import type { Actor } from '../actors/actor';
 import { REST_COMMAND, wrap } from '../actors/mover';
+import { COMBAT } from '../content/moves';
 import type { Fight } from '../combat/fight';
+import type { Fighter } from '../combat/fighter';
 import type { Bout } from '../combat/bout';
-import { CHARMS, ITEMS, type CharmName, type ItemName } from '../content/items';
+import { loot, RARITIES, type Prize } from '../content/chests';
+import { CHARMS, ITEMS, KEYS, type CharmName, type ItemName, type KeyName } from '../content/items';
+import { WEAPONS } from '../content/weapons';
 import { CAMP_COINS, coinsFor } from '../content/gear';
 import type { KindName } from '../content/fighters';
 import { PLACES, type Exit, type Person, type Place, type PlaceId, type Work } from '../content/places';
@@ -12,6 +16,7 @@ import { Rng } from '../core/rng';
 import type { Emblem } from '../content/emblems';
 import type { Hud } from '../ui/hud';
 import type { Bursts } from '../world/bursts';
+import { Chests, SPILL, type Chest } from '../world/chests';
 import { Finds, type Thing } from '../world/finds';
 import { code } from '../world/letters';
 import type { World } from '../world/scene';
@@ -25,12 +30,23 @@ const EMBER = [2.5, 0.8, 0.2] as const;
 const SIGN = [0.6, 1.5, 3.0] as const;
 const DROP_CHANCE = 0.3;
 const isCharm = (t: Thing): t is CharmName => t in CHARMS;
-export const nameOf = (t: Thing): string => (isCharm(t) ? CHARMS[t].name : ITEMS[t].name);
+const isKey = (t: Thing): t is KeyName => t in KEYS;
+export const nameOf = (t: Thing): string => (isCharm(t) ? CHARMS[t].name : isKey(t) ? KEYS[t].name : ITEMS[t].name);
+/** Which key a group had, once it is his. */
+const owed = (place: PlaceId, camp: number): string => `key:${place}:${camp}`;
+const COLORS = { bronzeKey: [1.9, 0.8, 0.3], goldKey: [3, 1.8, 0.4] } as const;
 
 /** What there is to do in a place besides fighting: things to take, people to speak to, paths to follow, a fire to light. */
 export class Roam {
   readonly finds: Finds;
-  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; talk: { person: Person }; line: null; lit: null; work: { work: Work; at: number }; coins: { n: number } }>();
+  readonly chests: Chests;
+  /** What is still on its way out of a chest. */
+  private spill: { at: number; act: () => void }[] = [];
+  private clock = 0;
+  /** The last man struck out of the dark, and where the last one fell. */
+  private struck: Fighter | null = null;
+  private fell = { x: 0, y: 0, z: 0 };
+  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; chest: { chest: Chest; opens: boolean }; talk: { person: Person }; line: null; lit: null; work: { work: Work; at: number }; coins: { n: number } }>();
   readonly people: { person: Person; actor: Actor }[];
   private readonly rng: Rng;
   private readonly me: Actor;
@@ -52,11 +68,20 @@ export class Roam {
       const y = f.up === undefined ? ground : world.solids.floor(f.x, f.z, ground, f.up).y;
       this.finds.add(f.what, f.x, Math.max(y, world.water?.levelAt(f.x, f.z) ?? -1e4), f.z, key);
     });
+    this.chests = new Chests(world.list);
+    place.chests?.forEach((c, i) => {
+      const key = `chest:${place.id}:${i}`;
+      const ground = world.terrain.height(c.x, c.z);
+      this.chests.add(c, c.up === undefined ? ground : world.solids.floor(c.x, c.z, ground, c.up).y, key, journey.taken.has(key), world.solids);
+    });
     const first = 1 + place.enemies.length;
     this.people = place.people.map((person, i) => ({ person, actor: world.actors[first + i]! }));
     this.offs.push(
       fight.events.on('dead', ({ who }) => {
         if (who.team === 0) return;
+        this.fell = { x: who.x, y: who.mover.y, z: who.z };
+        const me = fight.player;
+        if (who === this.struck && me.pack!.charms.has('wolfTooth')) me.resolve = Math.min(COMBAT.resolve, me.resolve + 1);
         const kind = place.enemies[fight.fighters.indexOf(who) - 1] as Exclude<KindName, 'toma'>;
         this.earn(coinsFor(kind, place.danger), who.x, who.mover.y + 0.8, who.z);
         const boss = !!who.kind.phases;
@@ -67,10 +92,12 @@ export class Roam {
       bout.events.on('cleared', ({ index }) => {
         journey.clear(place.id, index);
         this.earn(CAMP_COINS);
+        this.keys(index);
         this.keep();
       }),
       fight.events.on('riposte', (r) => void (r.stun && r.who.team && this.did('parry'))),
       fight.events.on('blow', (b) => {
+        if (b.from.team === 0) this.struck = b.unseen && b.outcome === 'hit' ? b.to : null;
         if (b.from.team === 0 && b.unseen && b.outcome === 'hit') journey.darken(5);
         else if (b.move === 'firstCut' && b.from.team === 0 && b.outcome === 'hit') journey.darken(-4);
       }),
@@ -82,6 +109,23 @@ export class Roam {
       actor.mover.place(held.to[0], held.to[1], person.heading);
     }
     this.gather();
+    // Groups that were beaten before anybody looked for keys on them.
+    for (const i of journey.cleared.get(place.id) ?? []) this.keys(i, true);
+  }
+
+  /** The last of a group had a key on him. */
+  private keys(camp: number, late = false): void {
+    const key = this.place.camps[camp]?.key;
+    if (!key || this.journey.taken.has(owed(this.place.id, camp))) return;
+    this.journey.taken.add(owed(this.place.id, camp));
+    this.fight.player.pack!.keys[key]++;
+    const { fell } = this;
+    const m = this.me.mover;
+    if (!late) for (let i = 0; i < 22; i++) this.bursts.add({ x: fell.x, y: fell.y + 0.8, z: fell.z, vx: (m.x - fell.x) * 1.1 + this.rng.range(-0.8, 0.8), vy: this.rng.range(1.5, 3.4), vz: (m.z - fell.z) * 1.1 + this.rng.range(-0.8, 0.8), life: this.rng.range(0.7, 1.2), code: code(this.rng.pick(['F', '?', '*', '+'])), color: COLORS[key], size: 0.11, drag: 0.6, gravity: 6, glow: true, delay: this.rng.range(0, 0.3) }, this.world.time);
+    this.spill.push({ at: this.clock + (late ? 1.5 : 0.8), act: () => {
+      this.hud.pop('key', { ink: key === 'goldKey' ? 'yellow' : 'gold' });
+      this.events.emit('take', { what: key });
+    } });
   }
 
   get calm(): boolean {
@@ -159,6 +203,12 @@ export class Roam {
     if (this.fight.player.act || this.fight.player.dead) return null;
     const thing = this.finds.near(m.x, m.y, m.z);
     if (thing) return { text: `take the ${nameOf(thing.what).toLowerCase()}`, sign: 'take', act: () => this.take(thing) };
+    const chest = this.chests.near(m.x, m.y, m.z);
+    if (chest && m.mode !== 'hang') {
+      const { key, name } = RARITIES[chest.def.rarity];
+      const can = !key || this.fight.player.pack!.keys[key] > 0;
+      return { text: can ? `open: ${name.toLowerCase()}` : `needs a ${KEYS[key].name.toLowerCase()}`, sign: can ? 'chest' : 'key', act: () => this.unlock(chest) };
+    }
     if (!this.calm) return null;
     const todo = place.works?.findIndex((w, i) => !journey.worked(place.id, i) && this.distance(w.x, w.z) < w.reach) ?? -1;
     if (todo >= 0) {
@@ -192,8 +242,64 @@ export class Roam {
     return !!o;
   }
 
+  /** Tries a lid. What is inside flies up and comes to him, one thing after another. */
+  private unlock(c: Chest): void {
+    const { rng, bursts, hud, journey } = this;
+    const { pack } = this.fight.player;
+    const r = RARITIES[c.def.rarity];
+    if (r.key && !pack!.keys[r.key]) {
+      this.chests.touch(c, false);
+      this.events.emit('chest', { chest: c, opens: false });
+      return hud.pop('key', { no: true });
+    }
+    if (r.key) pack!.keys[r.key]--;
+    this.chests.touch(c, true);
+    this.events.emit('chest', { chest: c, opens: true });
+    journey.taken.add(c.key);
+    const got = loot(c.def, this.place.danger, rng);
+    const from = c.y + 0.45 * r.scale;
+    this.me.mover.bend(26);
+    this.me.mover.heading = Math.atan2(c.x - this.me.mover.x, c.z - this.me.mover.z);
+    const rank = Object.keys(RARITIES).indexOf(c.def.rarity);
+    for (let i = 0; i < 26 + rank * 26; i++) {
+      const a = rng.range(0, 6.28);
+      const out = rng.range(0.2, 1.1 + rank * 0.3);
+      bursts.add({ x: c.x, y: from, z: c.z, vx: Math.cos(a) * out, vy: rng.range(1.5, 3.6 + rank), vz: Math.sin(a) * out, life: rng.range(0.7, 1.5 + rank * 0.25), code: code(rng.pick(['*', '+', 'o', "'", '$'])), color: rng.next() < 0.6 ? r.glow : GOLD, size: rng.range(0.07, 0.12), drag: 1.1, gravity: 4, glow: true, delay: SPILL + rng.range(0, 0.25) }, this.world.time);
+    }
+    const next = (after: number, act: () => void): void => void this.spill.push({ at: this.clock + SPILL + after, act });
+    next(0.1, () => this.earn(got.coins, c.x, from, c.z));
+    got.items.forEach((what, i) => next(0.5 + i * 0.55, () => {
+      // What does not fit in his bag stays beside the chest.
+      if (pack!.add(what)) hud.pop(what, { to: 'food' });
+      else this.finds.drop(what, c.x + Math.sin(c.def.turn) * 0.9, c.y, c.z + Math.cos(c.def.turn) * 0.9);
+      this.events.emit('take', { what });
+      this.keep();
+    }));
+    if (got.prize) next(0.6 + got.items.length * 0.55, () => this.award(got.prize!));
+    this.keep();
+  }
+
+  /** Something there is only one of. */
+  private award(p: Prize): void {
+    const me = this.fight.player;
+    if ('arms' in p) {
+      me.pack!.found.add(p.arms);
+      this.hud.pop(p.arms);
+      this.hud.say(WEAPONS[p.arms].name, WEAPONS[p.arms].note, 4.5);
+    } else {
+      const c = CHARMS[p.charm];
+      me.pack!.charms.add(p.charm);
+      me.fit();
+      this.hud.pop('arms' in c ? c.arms : 'charm');
+      this.hud.say(c.name, c.note, 4.5);
+      this.events.emit('take', { what: p.charm });
+    }
+    this.keep();
+  }
+
   /** Coins for him. They fly to him from where they lay. */
-  private earn(n: number, x?: number, y?: number, z?: number): void {
+  private earn(sum: number, x?: number, y?: number, z?: number): void {
+    const n = Math.round(sum * (this.fight.player.pack!.charms.has('holedCoin') ? CHARMS.holedCoin.coins : 1));
     this.fight.player.pack!.coins += n;
     this.hud.earned(n);
     this.events.emit('coins', { n });
@@ -204,8 +310,12 @@ export class Roam {
 
   private take(l: Finds['lying'][number]): void {
     const pack = this.fight.player.pack!;
-    if (isCharm(l.what)) {
+    if (isKey(l.what)) {
+      pack.keys[l.what]++;
+      this.hud.pop('key', { ink: l.what === 'goldKey' ? 'yellow' : 'gold' });
+    } else if (isCharm(l.what)) {
       pack.charms.add(l.what);
+      this.fight.player.fit();
       this.hud.pop('charm');
       // A charm works from now on, and only words can tell how.
       this.hud.say(CHARMS[l.what].name, CHARMS[l.what].note, 4);
@@ -220,6 +330,7 @@ export class Roam {
 
   private speak(person: Person): void {
     const talk = person.talk.find((t) => !t.when || t.when(this.journey))!;
+    this.me.mover.putAway();
     this.said = { person, at: 0, lines: talk.lines.map(([who, text]) => ({ who, text: typeof text === 'string' ? text : text(this.journey) })) };
     this.show();
     this.events.emit('talk', { person });
@@ -286,6 +397,14 @@ export class Roam {
     const { place, world, bursts, rng } = this;
     const m = this.me.mover;
     this.finds.step(dt, world.time);
+    this.chests.step(dt, world.time);
+    this.clock += dt;
+    if (this.spill.length) {
+      const now = this.spill.filter((s) => s.at <= this.clock);
+      this.spill = this.spill.filter((s) => s.at > this.clock);
+      for (const s of now) s.act();
+    }
+    this.shine();
     if (this.frame % 30 === 0) this.gather();
     if (this.frame % 12 === 1) this.aim();
     if (m.drawn) this.did('draw');
@@ -334,6 +453,25 @@ export class Roam {
       }
     }
     this.borders();
+  }
+
+  /** Every closed chest stands in its own light: a ring on the floor and letters that climb out of it, higher the rarer it is. */
+  private shine(): void {
+    const { world, bursts, rng, frame } = this;
+    const m = this.me.mover;
+    this.chests.all.forEach((c, i) => {
+      if (c.open || (frame + i) % 4) return;
+      const d = Math.hypot(c.x - m.x, c.z - m.z);
+      if (d > 34 || Math.abs(c.y - m.y) > 9) return;
+      const r = RARITIES[c.def.rarity];
+      const far = 1 + d * 0.03;
+      const a = (frame / 4) * 2.4 + i;
+      const w = 0.62 * r.scale;
+      const [x, z] = [c.x + Math.cos(a) * w, c.z + Math.sin(a) * w];
+      const life = 1.5;
+      bursts.add({ x, y: c.y + 0.05, z, vx: -Math.sin(a) * 0.25, vy: r.beam / life / 1.6 * rng.range(0.6, 1), vz: Math.cos(a) * 0.25, life, code: code(rng.pick(['|', "'", '+', '*', ':'])), color: r.glow, size: 0.075 * r.scale * far, drag: 0.3, glow: true }, world.time);
+      if ((frame + i) % 8 === 0) bursts.add({ x: c.x + rng.range(-0.1, 0.1), y: c.y + 0.5 * r.scale, z: c.z + rng.range(-0.1, 0.1), vx: 0, vy: r.beam / 1.7, vz: 0, life: 1.7, code: code(rng.pick(['|', 'I', '!', '*'])), color: r.glow, size: 0.1 * r.scale * far, drag: 0.2, glow: true }, world.time);
+    });
   }
 
   private borders(): void {
