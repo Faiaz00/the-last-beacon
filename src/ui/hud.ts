@@ -355,10 +355,10 @@ export class Hud {
     if (this.fight.hunters().length) return;
     for (const { at, text: name, d, goal, shut } of this.signs()) {
       if (goal) this.way(camera, at, d);
-      if (d > 20) continue;
+      if (d > 20 || this.card) continue;
       p.copy(at).project(camera);
       if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.9) continue;
-      text.write(Math.round((p.x * 0.5 + 0.5) * text.cols - name.length - 2), clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 4, 88), shut ? `X ${name} X` : ` ${name} `, shut ? 'red' : goal ? 'blue' : 'paper', 2, 0.45);
+      text.write(Math.round((p.x * 0.5 + 0.5) * text.cols - name.length - 2), clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 4, 88), shut ? `X ${name} X` : ` ${name} `, shut ? 'red' : goal ? 'blue' : 'paper', 2, shut ? 0.86 : 0.45);
     }
   }
 
