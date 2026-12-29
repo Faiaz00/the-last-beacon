@@ -527,3 +527,13 @@ describe('other weapons, food and stealth', () => {
     expect(foe.dead).toBe(true);
   });
 });
+
+describe('a second man', () => {
+  const just = { ...OPEN, spared: true };
+  it('does no harm right after a hit, but his blow can still be turned', () => {
+    expect(judge('white', just)).toBe('none');
+    expect(judge('red', { ...just, helpless: true })).toBe('none');
+    expect(judge('gold', { ...just, parryAge: 0 })).toBe('perfect');
+    expect(judge('white', { ...just, blocking: true })).toBe('block');
+  });
+});

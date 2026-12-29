@@ -189,6 +189,9 @@ export interface Spar {
   parries: number;
   shattered: number;
   eaten: number;
+  /** Hits he took, and those of another man within half a second of the last one. */
+  hits: number;
+  doubled: number;
   /** What he was doing when he was hit. */
   why: Record<string, number>;
 }
@@ -210,7 +213,9 @@ export function spar(group: readonly KindName[], who: Player, seed: number, o: {
   p.fit();
   p.health = p.kind.health;
   p.mover.drawn = true;
-  const out: Spar = { won: false, left: 0, seconds: 0, done: 0, told: { white: 0, gold: 0, red: 0 }, lost: { white: 0, gold: 0, red: 0 }, stuns: 0, parries: 0, shattered: 0, eaten: 0, why: {} };
+  const out: Spar = { won: false, left: 0, seconds: 0, done: 0, told: { white: 0, gold: 0, red: 0 }, lost: { white: 0, gold: 0, red: 0 }, stuns: 0, parries: 0, shattered: 0, eaten: 0, hits: 0, doubled: 0, why: {} };
+  let f = 0;
+  let last: { by: Fighter; at: number } | null = null;
   // His own luck, so that a change to him does not change theirs.
   const luck = new Rng(seed * 977 + 13);
   const normal = (): number => Math.sqrt(-2 * Math.log(1 - luck.next())) * Math.cos(2 * Math.PI * luck.next());
@@ -239,6 +244,11 @@ export function spar(group: readonly KindName[], who: Player, seed: number, o: {
       const k = `${b.tell} ${why} | ${p.act ? `${p.act.kind}${p.act.guarded ? ' guarded' : ''}` : p.mover.mode}${p.ward.gone ? ' noward' : ''}`;
       out.why[k] = (out.why[k] ?? 0) + 1;
     }
+    if (b.to === p && b.outcome === 'hit') {
+      out.hits++;
+      if (last && last.by !== b.from && f - last.at < 30) out.doubled++;
+      last = { by: b.from, at: f };
+    }
     if (b.to === p && b.outcome === 'hit') out.lost[b.tell] += b.health * b.from.power * p.worn;
     if (b.to === p && (b.outcome === 'parry' || b.outcome === 'perfect')) out.parries++;
   });
@@ -249,7 +259,6 @@ export function spar(group: readonly KindName[], who: Player, seed: number, o: {
   const most = o.most ?? 60 * 200;
   let rest = 0;
   let greedy = false;
-  let f = 0;
   for (; f < most && bout.phase !== 'won' && bout.phase !== 'over' && bout.phase !== 'lost'; f++) {
     const near = fight.foes(p).sort((a, b) => p.reach(a) - p.reach(b))[0];
     hands.x = hands.z = 0;

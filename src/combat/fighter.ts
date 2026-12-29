@@ -8,7 +8,7 @@ import type { Part } from '../actors/animator';
 import { react, strike, type React } from '../actors/cuts';
 import { REST_COMMAND, wrap, type Command } from '../actors/mover';
 import type { Action } from '../content/controls';
-import type { Kind } from '../content/fighters';
+import { DIFFICULTY, type Kind } from '../content/fighters';
 import { GAIN, GUARD, WARDS, type GearName } from '../content/gear';
 import { CHARMS, ITEMS, type CharmName, type ItemName } from '../content/items';
 import { ARMS, WEAPONS, type Arms, type Edge } from '../content/weapons';
@@ -92,6 +92,9 @@ export class Fighter {
   /** Frames in which a boss stands through every blow, because he has had enough of it. */
   temper = 0;
   sinceHurt = NEVER;
+  /** Who landed the last blow on him, and frames since. Fire does not count. */
+  hitBy: Fighter | null = null;
+  sinceHit = NEVER;
   sinceLoss = NEVER;
   readonly blades: Trail[] = [trail(), trail()];
   /** What he carries. Only Toma has one. */
@@ -277,6 +280,7 @@ export class Fighter {
       dodge: m.mode === 'dodge' || m.mode === 'roll' ? m.frame : 0, rolling: m.mode === 'roll', safe: m.safe,
       parryAge: this.parryAge, blocking: this.covering && this.input.block && !this.ward.gone && !(this.mine && this.arms === 'bow'), off: wrap(this.bearing(from) - m.heading),
       helpless: this.bound || !this.aware || (!!a && !a.guarded) || !m.drawn || m.mode === 'air' || m.mode === 'climb' || m.mode === 'hang', untouchable: this.dead || this.away || pair,
+      spared: this.team === 0 && this.hitBy !== from && this.sinceHit < DIFFICULTY.spared,
     };
   }
 
@@ -390,7 +394,8 @@ export class Fighter {
     this.posture = this.kind.posture;
     this.order = null;
     this.pause = this.counter = this.side = this.flinches = this.temper = 0;
-    this.sinceHurt = this.sinceLoss = NEVER;
+    this.sinceHurt = this.sinceLoss = this.sinceHit = NEVER;
+    this.hitBy = null;
     this.parryAge = NEVER;
     this.figure.down = false;
     this.stage = 0;
@@ -421,6 +426,7 @@ export class Fighter {
     this.parryAge++;
     this.sinceTap++;
     this.sinceHurt++;
+    this.sinceHit++;
     this.sinceLoss++;
     if (this.temper > 0) this.temper--;
     if (this.sinceHurt > 60) this.flinches = 0;

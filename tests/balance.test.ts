@@ -79,4 +79,14 @@ describe.skipIf(DIAG)('balance', () => {
     expect(wins({ read: 0 })).toBeLessThan(whole * 0.6);
     expect(whole).toBeGreaterThan(9);
   }, 30000);
+  it('several men take turns: nobody is hit by a second one before he can stand, and it is still a fight', () => {
+    const trio: Test = { group: ['swordsman', 'spearman', 'brute'], danger: 2, gear: 0 };
+    const swings = many(trio, 'swings', 12);
+    const good = many(trio, 'good', 16);
+    const all = [...swings.list, ...good.list];
+    expect(all.reduce((n, r) => n + r.hits, 0)).toBeGreaterThan(40);
+    expect(all.reduce((n, r) => n + r.doubled, 0)).toBe(0);
+    expect(swings.wins).toBe(0);
+    expect(good.wins).toBeGreaterThan(0.5);
+  }, 30000);
 });

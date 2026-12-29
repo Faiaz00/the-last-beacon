@@ -167,7 +167,7 @@ export class Brain implements Command {
       if (p && act.kind === 'attack' && !me.order && p.next < p.plan.moves.length) {
         const { windup, active } = act.move!;
         if (act.frame > windup + active) {
-          const near = d < p.plan.to + 1.3 && !foe.dead && !fight.clash(me, p.plan.moves[p.next]!);
+          const near = d < p.plan.to + 1.3 && !foe.dead && !fight.clash(me, p.plan.moves[p.next]!, true);
           if (near) me.order = { move: p.plan.moves[p.next]!, wait: p.plan.delay ? Math.round(rng.range(...p.plan.delay)) : 0 };
           p.next = near ? p.next + 1 : 99;
         }

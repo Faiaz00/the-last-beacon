@@ -156,19 +156,19 @@ export class Fight {
     const shot = move.shoot ? SHOTS[move.shoot] : null;
     return move.windup - frame + (shot ? 60 * (shot.lob ?? f.reach(this.player) / shot.speed[1]) : 0);
   }
-  /** An arrow and another blow must not arrive together, because nobody can answer both. */
-  clash(me: Fighter, name: string): boolean {
+  /** Two blows must not arrive together, because nobody can answer both. An arrow needs more room than a blade, and nobody breaks off a string of blows for another blade. */
+  clash(me: Fighter, name: string, string = false): boolean {
     const move = MOVES[name]!;
     const at = this.lands(me, move);
     const p = this.player;
-    const near = (t: number): boolean => Math.abs(t - at) < DIFFICULTY.apart;
+    const near = (t: number, shot = true): boolean => Math.abs(t - at) < (shot ? DIFFICULTY.apart : string ? 0 : DIFFICULTY.between);
     const by = this.fighters.some((f) => {
       if (f === me || f.team !== 1 || f.dead || f.away) return false;
       // What he has made up his mind to do counts like what he does.
       const next = f.order && MOVES[f.order.move];
-      if (next && (move.shoot || next.shoot) && near(this.lands(f, next, -f.order!.wait))) return true;
+      if (next && near(this.lands(f, next, -f.order!.wait), !!(move.shoot || next.shoot))) return true;
       const own = f.attacking ? f.act!.move! : null;
-      return !!own && !!(move.shoot || own.shoot) && f.act!.frame <= own.windup && near(this.lands(f, own, f.act!.frame));
+      return !!own && f.act!.frame <= own.windup && near(this.lands(f, own, f.act!.frame), !!(move.shoot || own.shoot));
     });
     return by
       || this.arrows.all.some((m) => m.state === 'fly' && m.from.team === 1 && !m.struck.has(p) && near(60 * (m.land ? m.flight - m.age : Math.hypot(p.x - m.at.x, p.z - m.at.z) / Math.max(1, Math.hypot(m.v.x, m.v.z)))));
@@ -179,6 +179,8 @@ export class Fight {
     const p = this.player;
     if (p.dead || p.bound || p.act?.name === 'finisher' || p.act?.name === 'firstCut') return false;
     if (p.act?.kind === 'knock' && p.act.frame < 24) return false;
+    // After a hit the others let him stand up straight. Whoever landed it may go on.
+    if (p.hitBy !== me && p.sinceHit < DIFFICULTY.rally) return false;
     const busy = this.fighters.filter((f) => f !== me && f.team === 1 && f.attacking && f.act!.frame <= f.act!.move!.windup + f.act!.move!.active).length;
     return busy < DIFFICULTY.attackers && (busy === 0 || this.sinceAttack > DIFFICULTY.gap);
   }
@@ -299,7 +301,11 @@ export class Fight {
       if (gap > room + (dashing ? 0.75 : 0)) continue;
       const s = o.stance(f);
       const outcome = judge(move.tell, s);
-      if (outcome === 'none') continue;
+      if (outcome === 'none') {
+        // Spared: this swing is over for him, even if the blade stays where he is.
+        if (s.spared) act.struck.add(o);
+        continue;
+      }
       if (gap > room && outcome !== 'perfectDodge') continue;
       act.struck.add(o);
       if (outcome === 'dodge') continue;
@@ -412,7 +418,8 @@ export class Fight {
       else o.suffer('deflect', 10, x, z, heavy ? 0.7 : COMBAT.block.push, side);
       return;
     }
-    o.sinceHurt = 0;
+    o.sinceHurt = o.sinceHit = 0;
+    o.hitBy = f;
     // What flies carries its own strength.
     o.health -= t.health * (far ? 1 : f.power) * o.worn * (f.team === 1 ? DIFFICULTY.damage : 1);
     if (this.spent(o, f, x, z, move.push + 0.25, side)) return;

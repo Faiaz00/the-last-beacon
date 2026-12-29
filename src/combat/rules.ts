@@ -16,8 +16,10 @@ export interface Stance {
   helpless: boolean;
   /** Nothing can touch them now, such as during a finisher. */
   untouchable: boolean;
+  /** Somebody else has just hit him. A second man's blow does him no harm yet, but he can still turn it. */
+  spared: boolean;
 }
-export const OPEN: Stance = { dodge: 0, rolling: false, safe: false, parryAge: 999, blocking: false, off: 0, helpless: false, untouchable: false };
+export const OPEN: Stance = { dodge: 0, rolling: false, safe: false, parryAge: 999, blocking: false, off: 0, helpless: false, untouchable: false, spared: false };
 
 export type Outcome = 'hit' | 'block' | 'parry' | 'perfect' | 'dodge' | 'perfectDodge' | 'none';
 
@@ -25,11 +27,12 @@ export type Outcome = 'hit' | 'block' | 'parry' | 'perfect' | 'dodge' | 'perfect
 export function judge(tell: Tell, s: Stance): Outcome {
   if (s.untouchable) return 'none';
   if (s.safe) return !s.rolling && s.dodge >= COMBAT.dodge.perfectFrom && s.dodge <= COMBAT.dodge.perfectTo ? 'perfectDodge' : 'dodge';
-  if (s.helpless || tell === 'red') return 'hit';
+  const hit = s.spared ? 'none' : 'hit';
+  if (s.helpless || tell === 'red') return hit;
   // A parry is a matter of time and nothing else.
   if (s.parryAge < COMBAT.parry.perfect) return 'perfect';
   if (s.parryAge < (tell === 'gold' ? COMBAT.parry.marked : COMBAT.parry.window)) return 'parry';
-  return s.blocking && Math.abs(s.off) <= COMBAT.block.angle ? 'block' : 'hit';
+  return s.blocking && Math.abs(s.off) <= COMBAT.block.angle ? 'block' : hit;
 }
 
 export interface Toll {
