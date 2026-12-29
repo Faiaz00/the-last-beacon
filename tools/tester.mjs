@@ -1,0 +1,262 @@
+// A game that stays open and is played a few seconds at a time, for a tester who needs time to think.
+// Between commands the world stands still. Everything goes through the same keys and mouse a player has.
+//
+//   node tools/tester.mjs open 5191 'new&at=village'      starts a game (run it in the background; it closes after 15 quiet minutes)
+//   node tools/tester.mjs 5191 'hold w+Shift 1500; shot a' plays it and prints what happened
+//   node tools/tester.mjs 5191 close
+//
+// Commands, separated by ;
+//   hold w+Shift 800     keys for so many milliseconds (w a s d Shift Space c q e f r g t 1 2 3 z x v Tab m i Escape, left right middle)
+//   tap q                one press          down w / up w     until told otherwise
+//   turn 90              look so many degrees to the right      tilt 10    down      face x z    toward a spot
+//   wheel 1              one notch down, -1 up                  wait 500
+//   go x z [run|walk]    walks there like someone who looks where he is going; says so when he gets stuck
+//   fight 20 [good|poor|none]   fights whoever is awake for so many seconds; how well he answers the yellow and red signs
+//   shot name            picture, captures/tester/<port>-name.png
+//   film name 6 900      six small pictures over so many ms on one sheet, to judge a movement; keys set with `down` go on
+//   state                everything about where he stands        near       people, finds, exits, enemies, works close by
+//   put x z [degrees]    sets him down somewhere (not a move a player has)     quiet   nobody hunts him any more
+//   open ?query          loads another page of the game, for example  open new&at=cape
+import { chromium } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { createServer } from 'node:http';
+
+const [first, second = '', query = 'new'] = process.argv.slice(2);
+if (first !== 'open') {
+  const r = await fetch(`http://127.0.0.1:${first}/`, { method: 'POST', body: second }).catch(() => null);
+  console.log(r ? await r.text() : `Nothing is open on ${first}.`);
+  process.exit(r?.ok ? 0 : 1);
+}
+
+mkdirSync('captures/tester', { recursive: true });
+const base = process.env.BASE ?? 'http://localhost:5173/';
+const browser = await chromium.launch({ args: ['--use-angle=metal'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+const errors = [];
+page.on('console', (m) => ['error', 'warning'].includes(m.type()) && errors.push(m.text().slice(0, 400)));
+page.on('pageerror', (e) => errors.push(e.stack?.slice(0, 600) ?? e.message));
+
+/** Runs in the page: a pair of hands, and a notebook. */
+function hands() {
+  const CODES = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', Shift: 'ShiftLeft', left: 'Mouse0', middle: 'Mouse1', right: 'Mouse2', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3' };
+  const code = (k) => CODES[k] ?? (k.length === 1 ? `Key${k.toUpperCase()}` : k);
+  const canvas = document.querySelector('canvas');
+  const key = (k, on) => {
+    const c = code(k);
+    if (c.startsWith('Mouse')) (on ? canvas : window).dispatchEvent(new MouseEvent(on ? 'mousedown' : 'mouseup', { button: +c[5], clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true, cancelable: true }));
+    else window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, bubbles: true, cancelable: true }));
+  };
+  const play = () => window.beacon.play;
+  const me = () => play().fight.player;
+  const known = new WeakSet();
+  let log = [], frames = [], path = 0, last = null, began = performance.now(), froze = false, top = 0;
+  const say = (t) => log.push(`${((performance.now() - began) / 1000).toFixed(2)}s ${t}`);
+  const name = (f) => (f === me() ? 'me' : `${f.kind.name}#${play().fight.fighters.indexOf(f)}`);
+  const meet = () => {
+    const p = play();
+    if (!p?.fight || known.has(p)) return;
+    known.add(p);
+    p.input.capture = () => {};
+    const e = p.fight.events;
+    e.on('tell', ({ who, tell }) => say(`${name(who)} shows ${tell}`));
+    e.on('blow', (b) => say(`${name(b.from)} ${b.move} -> ${name(b.to)}: ${b.outcome}${b.crit ? ' CRIT' : ''} (${name(b.to)} ${Math.round(b.to.health)})`));
+    e.on('riposte', ({ who, perfect, stun }) => say(`turned back on ${name(who)}${perfect ? ', perfect' : ''}${stun ? ', stunned' : ''}`));
+    e.on('broken', ({ who }) => say(`${name(who)} broken`));
+    e.on('shattered', () => say('my block gave way'));
+    e.on('dead', ({ who }) => say(`${name(who)} dead`));
+    e.on('heal', ({ item }) => say(`heal ${item}`));
+    e.on('swap', ({ who, arms }) => who === me() && say(`weapon ${arms}`));
+    e.on('skill', ({ who, name: n }) => say(`${name(who)} skill ${n}`));
+    e.on('phase', ({ stage }) => say(`boss stage ${stage}`));
+    e.on('wake', ({ who }) => say(`${name(who)} notices me`));
+    p.bout.events.on('camp', ({ camp }) => say(`camp "${camp.title}" comes`));
+    p.bout.events.on('cleared', ({ camp }) => say(`camp "${camp.title}" beaten`));
+    p.bout.events.on('lost', () => say('I died'));
+    p.roam?.events.on('take', ({ what }) => say(`took ${JSON.stringify(what)}`));
+    p.roam?.events.on('talk', ({ person }) => say(`talking to ${person.name}`));
+    p.roam?.events.on('leave', ({ exit }) => say(`left for ${exit.to}`));
+    p.roam?.events.on('work', ({ work }) => say(`did: ${work.text}`));
+  };
+  let was = '';
+  const tick = (now) => {
+    requestAnimationFrame(tick);
+    const p = play();
+    if (!p?.fight) return;
+    meet();
+    if (last && !froze) {
+      frames.push(now - last.t);
+      const m = me().mover;
+      const step = Math.hypot(m.x - last.x, m.z - last.z);
+      if (step > 1.5) say(`jumped ${step.toFixed(1)} m in one picture`);
+      path += step; top = Math.max(top, m.speed);
+      const mode = `${m.mode}${m.crouched ? ' crouched' : ''}${m.running ? ' running' : ''}${m.onBeam ? ' on beam' : ''}`;
+      if (mode !== was) say(mode);
+      was = mode;
+    }
+    const m = me().mover;
+    last = { t: now, x: m.x, z: m.z };
+  };
+  requestAnimationFrame(tick);
+  const until = (ms, each) => new Promise((ok) => {
+    const from = performance.now();
+    const go = (now) => { if (now - from >= ms || each?.(now - from) === false) ok(); else requestAnimationFrame(go); };
+    requestAnimationFrame(go);
+  });
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const look = (right, down = 0) => { const t = play().input.turned; t.x += right; t.y += down; };
+  const turn = (right, down) => { const n = Math.max(4, Math.round(Math.abs(right || down) / 0.12)); let i = 0; return until(3000, () => { look(right / n, down / n); return ++i < n; }); };
+  const toward = (x, z) => wrap(play().rig.yaw - Math.atan2(x - me().mover.x, z - me().mover.z));
+  const awake = () => play().fight.fighters.slice(1).filter((f) => !f.dead && !f.away && f.aware);
+  window.hands = {
+    key,
+    thaw() { const p = play(); began = performance.now(); log = []; frames = []; path = 0; top = 0; if (froze && !p.book?.open && !p.menu?.open) p.still = false; froze = false; meet(); },
+    freeze() { const p = play(); if (p?.fight && !p.still) { p.still = true; froze = true; } },
+    report() {
+      frames.sort((a, b) => a - b);
+      const at = (q) => (frames[Math.floor(frames.length * q)] ?? 0).toFixed(1);
+      return { log, path: +path.toFixed(1), topSpeed: +top.toFixed(1), pictureMs: `usual ${at(0.5)}, slow ${at(0.95)}, worst ${at(0.999)}` };
+    },
+    wait: (ms) => until(ms),
+    hold: async (keys, ms) => { for (const k of keys) key(k, true); await until(ms); for (const k of keys) key(k, false); },
+    turn: (deg, down = 0) => turn((deg * Math.PI) / 180, (down * Math.PI) / 180),
+    face: async (x, z) => turn(toward(x, z), 0),
+    async go(x, z, how = 'run') {
+      const away = () => Math.hypot(x - me().mover.x, z - me().mover.z);
+      let best = away(), since = performance.now(), stuck = '';
+      if (how === 'run') key('Shift', true);
+      key('w', true);
+      const p = play();
+      await until(25000, () => {
+        if (play() !== p) return false;
+        const d = away();
+        if (d < 0.9) return false;
+        look(toward(x, z) * 0.2);
+        if (d < best - 0.15) { best = d; since = performance.now(); }
+        else if (performance.now() - since > 1600) { stuck = `STUCK at ${me().mover.x.toFixed(1)}, ${me().mover.z.toFixed(1)}, ${d.toFixed(1)} m short`; return false; }
+        return true;
+      });
+      key('w', false); key('Shift', false);
+      if (stuck) say(stuck); else if (play() === p) say(`arrived, ${away().toFixed(1)} m from it`);
+    },
+    async fight(seconds, skill = 'good') {
+      const p = play();
+      const [miss, slow] = { good: [0.1, 230], poor: [0.45, 330], none: [1, 0] }[skill];
+      let due = null, up = 0, next = 0, seed = 7;
+      const chance = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+      const tell = ({ who, tell: t }) => { if (t !== 'none' && who.reach(me()) < 6 && chance() > miss) due = { t, at: performance.now() + slow + chance() * 90 }; };
+      p.fight.events.on('tell', tell);
+      if (!me().mover.drawn) { key('1', true); key('1', false); }
+      await until(seconds * 1000, () => {
+        const now = performance.now();
+        if (play() !== p || me().dead) return false;
+        if (up && now > up) { key('right', false); up = 0; }
+        const foe = awake().sort((a, b) => me().reach(a) - me().reach(b))[0];
+        if (!foe) return p.fight.hunters().length > 0;
+        const d = me().reach(foe);
+        if (!p.pilot.target) { look(toward(foe.x, foe.z) * 0.3); if (d < 11 && Math.random() < 0.05) { key('middle', true); key('middle', false); } }
+        key('w', d > 2.1);
+        if (due && now > due.at) {
+          if (due.t === 'red') { key('q', true); key('q', false); } else if (!up) { key('right', true); up = now + 260; }
+          due = null; next = now + 250;
+        } else if (!due && !up && d < 2.6 && now > next) {
+          const k = chance() < 0.8 ? 'left' : 'f';
+          key(k, true); key(k, false); next = now + 240 + chance() * 260;
+        }
+        if (me().health < 40 && chance() < 0.05) { key('r', true); key('r', false); }
+        return true;
+      });
+      for (const k of ['w', 'right']) key(k, false);
+      say(`fight over: me ${Math.round(me().health)}, awake ${awake().map((f) => `${name(f)} ${Math.round(f.health)}`).join(', ') || 'nobody'}`);
+    },
+    state() {
+      const p = play(); const m = me().mover; const g = p.roam?.goal;
+      return { place: p.roam?.place.id, x: +m.x.toFixed(1), y: +m.y.toFixed(1), z: +m.z.toFixed(1), ground: +p.world.def.terrain.height(m.x, m.z).toFixed(1), looks: Math.round((p.rig.yaw * 180) / Math.PI), mode: m.mode, drawn: m.drawn, arms: me().arms, health: Math.round(me().health), breath: p.pilot.stamina ?? undefined, bag: me().pack?.items, coins: me().pack?.coins, camera: p.rig.mode, target: p.target ? name(p.target) : null, prompt: p.hud.prompt?.text ?? null, speech: p.hud.speech ?? null, goal: g && { title: g.title, now: g.lines.find((l) => l.now)?.text }, phase: p.bout.phase, page: p.menu?.open ? 'menu' : p.book?.open ? 'book' : null };
+    },
+    near() {
+      const p = play(); const m = me().mover; const place = p.roam?.place; if (!place) return {};
+      const how = (o) => ({ x: +o.x.toFixed(1), z: +o.z.toFixed(1), m: Math.round(Math.hypot(o.x - m.x, o.z - m.z)) });
+      return {
+        bounds: place.bounds, exits: place.exits.map((e) => ({ to: e.to, ...how(e) })), people: place.people.map((q) => ({ name: q.name, ...how(q) })), finds: place.finds.map((f) => ({ what: f.what, up: f.up, ...how(f) })), works: (place.works ?? []).map((w) => ({ text: w.text, ...how(w) })),
+        enemies: p.fight.fighters.slice(1).filter((f) => !f.dead && !f.away).map((f) => ({ who: name(f), health: Math.round(f.health), aware: f.aware, ...how(f) })), falls: (p.world.def.falls ?? []).map(how),
+      };
+    },
+    put(x, z, deg) { const p = play(); const h = deg === undefined ? me().mover.heading : (deg * Math.PI) / 180; me().mover.place(x, z, h); p.rig.yaw = h; p.pilot.target = null; p.look(); last = null; },
+    quiet() { const p = play(); p.roam?.place.camps.forEach((_, n) => (p.journey.clear(p.roam.place.id, n), p.bout.cleared.add(n))); for (const f of p.fight.fighters.slice(1)) f.away = true; p.bout.phase = 'over'; },
+  };
+}
+
+async function load(q) {
+  await page.goto(`${base}?${q.replace(/^\?/, '')}`);
+  await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 25000 });
+  await page.evaluate(hands);
+  await page.waitForTimeout(700);
+}
+await load(query);
+await page.evaluate(() => window.hands.freeze());
+
+const call = (fn, ...a) => page.evaluate(([f, args]) => window.hands[f](...args), [fn, a]);
+const num = (a) => a.map((v) => (Number.isNaN(Number(v)) ? v : Number(v)));
+async function run(line, said) {
+  const [what, ...a] = line.split(/\s+/);
+  const keys = (a[0] ?? '').split('+');
+  if (what === 'hold') await call('hold', keys, Number(a[1] ?? 300));
+  else if (what === 'tap') await call('hold', keys, 60);
+  else if (what === 'down' || what === 'up') for (const k of keys) await call('key', k, what === 'down');
+  else if (what === 'turn') await call('turn', Number(a[0]));
+  else if (what === 'tilt') await call('turn', 0, Number(a[0]));
+  else if (['wait', 'go', 'fight', 'put', 'quiet', 'face'].includes(what)) await call(what, ...num(a));
+  else if (what === 'wheel') { await page.mouse.wheel(0, 120 * Number(a[0] ?? 1)); await page.waitForTimeout(120); }
+  else if (what === 'state' || what === 'near') said.push(`${what}: ${JSON.stringify(await call(what))}`);
+  else if (what === 'open') await load(a[0] ?? 'new');
+  else if (what === 'shot') { const f = `captures/tester/${second}-${a[0] ?? 'now'}.png`; await page.screenshot({ path: f }); said.push(f); }
+  else if (what === 'film') {
+    const [n, ms] = [Number(a[1] ?? 6), Number(a[2] ?? 900)];
+    // Pictures are taken in the page, so taking them does not slow the game down.
+    const url = await page.evaluate(async ([count, span]) => {
+      const src = document.querySelector('canvas');
+      const [w, h, cols] = [800, 450, 3];
+      const sheet = new OffscreenCanvas(w * cols, h * Math.ceil(count / cols));
+      const c = sheet.getContext('2d');
+      const from = performance.now();
+      const shots = [];
+      for (let i = 0; i < count; i++) {
+        await window.hands.wait(Math.max(0, from + (i * span) / Math.max(1, count - 1) - performance.now()));
+        shots.push(await createImageBitmap(src));
+      }
+      shots.forEach((s, i) => c.drawImage(s, (i % cols) * w, Math.floor(i / cols) * h, w, h));
+      const bytes = new Uint8Array(await (await sheet.convertToBlob()).arrayBuffer());
+      let t = '';
+      for (let i = 0; i < bytes.length; i += 32768) t += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      return btoa(t);
+    }, [n, ms]);
+    const f = `captures/tester/${second}-${a[0]}.png`;
+    (await import('node:fs')).writeFileSync(f, Buffer.from(url, 'base64'));
+    said.push(f);
+  } else said.push(`? ${line}`);
+}
+
+let idle;
+const rest = () => { clearTimeout(idle); idle = setTimeout(() => process.exit(0), 15 * 60e3); };
+rest();
+let queue = Promise.resolve();
+createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => (body += d));
+  req.on('end', () => {
+    rest();
+    if (body.trim() === 'close') { res.end('closed'); void browser.close().then(() => process.exit(0)); return; }
+    queue = queue.then(async () => {
+      const said = [];
+      errors.length = 0;
+      try {
+        await call('thaw');
+        for (const line of body.split(/[;\n]/).map((s) => s.trim()).filter(Boolean)) await run(line, said);
+        const r = await call('report');
+        said.push(...r.log, `moved ${r.path} m, top speed ${r.topSpeed}, ms per picture: ${r.pictureMs}`);
+        await call('freeze');
+      } catch (e) { said.push(`FAILED: ${e.message.slice(0, 500)}`); res.statusCode = 500; }
+      if (errors.length) said.push(`ERRORS IN THE GAME: ${[...new Set(errors)].join(' | ')}`);
+      res.end(said.join('\n'));
+    });
+  });
+}).listen(Number(second), '127.0.0.1', () => console.log(`open on ${second}`));

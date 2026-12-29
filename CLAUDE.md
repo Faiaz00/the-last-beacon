@@ -14,6 +14,7 @@ Third-person 3D samurai game drawn entirely in coloured ASCII. TypeScript, Vite,
 6. No placeholder text, stub functions or TODOs in finished milestones. Dialogue, levels and enemies are real content.
 7. If something in the spec does not work in practice, choose the better option, add one line to `docs/DECISIONS.md` and continue.
 8. If scope must shrink, cut side content first. Never cut the 3D look, shadows, moving world, third-person camera, combat feel or the ending.
+9. After every change to the game, send in the playtester (`.claude/agents/playtester.md`, tool `tools/tester.mjs`) with a line on what changed. The user asked for this. Check its findings yourself, fix what is real, and send it in again when the fixes touched how the game plays. Tell the user what it found and what was done about it.
 
 ## Never break these
 

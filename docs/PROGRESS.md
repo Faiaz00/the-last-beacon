@@ -33,6 +33,7 @@
   - Fights balanced around the yellow and red attacks, checked by `tests/balance.test.ts` and `tools/boss.mjs`.
   - Surroundings: props, cloth, undergrowth, animals and waterfalls per place in `src/content/dressing.ts`.
   - Springs (rock, falls, pool, brook, worn path) as data: `src/content/springs.ts`. A place can hold a brook and the sea. Water wheel: `src/world/wheel.ts`.
+  - Playtester: an agent that plays with real keys after every change (`.claude/agents/playtester.md`) through `tools/tester.mjs`, which keeps a game open and freezes it between commands.
   - Toma wears a lacquered half mask. Eleven islanders in `src/actors/folk.ts`.
   - Three large places in `src/content/scenes/`: `harbour` (free the rower, burn three ships), `temple` (ring the bell, hold three waves), `falls` (three cages). Work to do in a place is `works` in `places.ts`, its moving parts are `src/world/works.ts`. A camp with `waits` stays away until work calls it, `then` names the wave after it.
 
