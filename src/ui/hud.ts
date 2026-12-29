@@ -37,6 +37,8 @@ export class Hud {
   /** Health as it was a moment ago, so a loss can be seen running out. */
   private readonly ghost = new Map<Fighter, number>();
   private readonly tells = new Map<Fighter, Mark>();
+  /** Signs at the left and right edge so far in this picture. */
+  private asides = [0, 0];
   private readonly woke = new Map<Fighter, number>();
   private readonly sym: Symbols;
   /** Signs that appear in the middle for a moment. Some then fly to the corner they belong to. */
@@ -512,6 +514,7 @@ export class Hud {
     }
     for (const [f, t] of this.woke) t - dt <= 0 ? this.woke.delete(f) : this.woke.set(f, t - dt);
     const me = fight.player;
+    this.asides = [0, 0];
     for (const f of fight.fighters) {
       if (f.team === 0 || f.away || (f.dead && f.sinceHurt > 40)) continue;
       const was = this.was(f, dt);
@@ -524,12 +527,14 @@ export class Hud {
       p.project(camera);
       const outside = p.z > 1 || Math.abs(p.x) > 0.97;
       const told = this.tells.get(f);
-      if (told && outside && (d < 7 || told.act?.move?.shoot)) this.aside(told, aside);
-      if (hidden || outside) continue;
+      const urgent = !!told && (d < 7 || !!told.act?.move?.shoot);
+      if (urgent && outside) this.aside(told, f, aside);
+      // Whoever is about to hit him is shown through a wall as well.
+      if (outside || (hidden && !urgent)) continue;
       const col = Math.round((p.x * 0.5 + 0.5) * text.cols);
       const row = clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 12, text.rows - 24);
       const boss = !!f.kind.phases && f.aware;
-      if (!boss) this.plate(f, col, row, d, was, f === target);
+      if (!boss && !hidden) this.plate(f, col, row, d, was, f === target);
       const top = boss ? row - 3 : row - 6;
       if (told) this.mark(told, f, col, top, d, camera);
       else if (this.woke.has(f)) text.write(col - 1, top - 3, '!', 'red', 3, 0.4);
@@ -559,13 +564,22 @@ export class Hud {
     if (angry) for (let i = 0; i < w; i += 2) text.write(left + i, y - 1 - (Math.sin(i * 1.7 + time * 6) > 0.3 ? 1 : 0), Math.sin(i * 0.9 - time * 4) > 0 ? '^' : "'", 'scarlet', 1, 0.3);
   }
 
+  /** How far the ring still has to close, 1 to 0, and whether now is the moment for a parry. */
+  private timing(told: Mark, f: Fighter): { left: number; cutting: boolean; ripe: boolean } {
+    const move = told.act?.move;
+    const due = move?.shoot ? this.due(told, f) : move && f.act === told.act ? move.windup - told.act!.frame : null;
+    const left = due === null ? 0.4 : clamp(due / ((move!.warn ?? 30) + (move!.shoot ? 24 : 0)), 0, 1);
+    // It opened a first cut, where letting go is the answer.
+    const cutting = (told.cut ??= this.bout.phase === 'firstCut');
+    return { left, cutting, ripe: cutting || (told.tell === 'gold' && due !== null && due <= COMBAT.parry.marked) };
+  }
+
   /** The great asterisk over a man who is about to strike: yellow can be turned, red has to be dodged. A ring closes on it as the blow comes. */
   private mark(told: Mark, f: Fighter, col: number, top: number, d: number, camera: THREE.PerspectiveCamera): void {
     const { text, p } = this;
     const age = this.world.time - told.since;
     const move = told.act?.move;
-    const due = move?.shoot ? this.due(told, f) : 0;
-    const left = move?.shoot ? clamp(due / ((move.warn ?? 30) + 24), 0, 1) : move && f.act === told.act ? clamp((move.windup - told.act!.frame) / (move.warn ?? 30), 0, 1) : 0.4;
+    const { left, cutting, ripe } = this.timing(told, f);
     const gold = told.tell === 'gold';
     const color: Ink = gold ? 'yellow' : 'scarlet';
     const big = (d < 11 ? 1 : 0.62) * smooth(0, 0.09, age) * (1 + 0.09 * Math.sin(age * 24)) * (1 + 0.35 * (1 - left));
@@ -580,9 +594,6 @@ export class Hud {
     this.flare(p, told.tell, 0.2 * big * depth * close * Math.tan((camera.fov * Math.PI) / 360));
     // The ring closes on the mark. It turns white while a parry counts.
     const r = 5.6 * big + left * 9;
-    // It opened a first cut, where letting go is the answer.
-    const cutting = (told.cut ??= this.bout.phase === 'firstCut');
-    const ripe = cutting || (gold && !!move?.shoot && due <= COMBAT.parry.marked) || (gold && !!move && !move.shoot && f.act === told.act && move.windup - told.act!.frame <= COMBAT.parry.marked);
     for (const o of [0, 0.8, 1.6]) this.sym.arc(cx, cy, r + o, 0, 1, ripe ? '#' : '*', ripe ? 'paper' : color, 0.7);
     // Until he has done it a few times, the button is shown, and it goes down when it should.
     if (cutting) this.sym.press(Math.round(cx + 30), Math.round(cy), this.input.device === 'pad' ? 'X' : 'left', false, color, 2);
@@ -594,10 +605,21 @@ export class Hud {
   }
 
   /** Somebody he cannot see is about to strike: the mark waits at the side he comes from. */
-  private aside(told: Mark, side: number): void {
-    const { text, time } = this;
-    const nudge = Math.round(Math.sin(time * 16) * 1.5);
-    text.write(side > 0 ? text.cols - 16 + nudge : 5 + nudge, 50, side > 0 ? '* >' : '< *', told.tell === 'gold' ? 'yellow' : 'scarlet', 3, 0.75);
+  private aside(told: Mark, f: Fighter, side: number): void {
+    const { text, sym, time } = this;
+    const { left, ripe } = this.timing(told, f);
+    const right = side > 0;
+    const row = Math.round(text.rows * 0.42) + 30 * this.asides[right ? 1 : 0]++;
+    const age = this.world.time - told.since;
+    const big = smooth(0, 0.09, age) * (1 + 0.1 * Math.sin(age * 24)) * (1 + 0.35 * (1 - left));
+    const color: Ink = told.tell === 'gold' ? 'yellow' : 'scarlet';
+    const x = right ? text.cols - 40 : 40;
+    // The same ring as over a man in view, so the same moment counts.
+    for (const o of [0, 0.8, 1.6]) sym.arc(x, row, 4.6 * big + left * 8 + o, 0, 1, ripe ? '#' : '*', ripe ? 'paper' : color, 0.7);
+    // An asterisk out of asterisks: one line up and two across.
+    for (const [dx, dy] of [[0, 1.1], [1.35, 0.75], [1.35, -0.75]] as const) for (let k = -4; k <= 4; k += 0.5) text.write(Math.round(x + dx * k * big), Math.round(row + dy * k * big), '**', ripe ? 'paper' : color, 1, 0.85);
+    const hop = Math.round(1.5 * Math.sin(time * 16));
+    for (const k of [0, 4]) text.write(right ? x + 31 + k + hop : x - 33 - k - hop, row - 2, right ? '>' : '<', color, 3, 0.75);
   }
 
   /** A captain has a name, and a long line at the top with a point for every time he will rise again. */
