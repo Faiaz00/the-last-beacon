@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const MAX_LAMPS = 6;
 export const SHADOW_LAMPS = 2;
 export const CASCADES = 3;
-export const MAX_ACTORS = 16;
+export const MAX_ACTORS = 22;
 
 const v4s = (n: number): THREE.Vector4[] => Array.from({ length: n }, () => new THREE.Vector4());
 

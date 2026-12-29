@@ -1,4 +1,5 @@
 import { RARITIES } from '../src/content/chests';
+import { MAX_ACTORS } from '../src/render/globals';
 import { describe, expect, it } from 'vitest';
 import { CAST } from '../src/actors/cast';
 import { KINDS } from '../src/content/fighters';
@@ -113,7 +114,7 @@ describe('the island', () => {
       expect([...new Set(used)], id).toEqual(place.enemies.map((_, i) => i));
       for (const w of place.enemies) expect(w in KINDS, w).toBe(true);
       for (const p of place.people) expect(p.who in CAST && p.talk.some((t) => !t.when)).toBe(true);
-      expect(stage(place).actors.length).toBeLessThanOrEqual(16);
+      expect(stage(place).actors.length).toBeLessThanOrEqual(MAX_ACTORS);
       for (const e of place.exits) {
         const at = entrance(place, e.to);
         for (const c of place.camps) for (const w of c.who) if (!place.inTurn) expect(Math.hypot(w.x - at.x, w.z - at.z), `${id} from ${e.to}: ${c.title}`).toBeGreaterThan(7.5);

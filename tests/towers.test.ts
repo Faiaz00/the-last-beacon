@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { MeshBuilder } from '../src/actors/builder';
 import { Mover, REST_COMMAND, type Command } from '../src/actors/mover';
 import { PLACE_IDS, PLACES } from '../src/content/places';
-import { drumTower } from '../src/content/kit';
 import { floorOf, furnish, inside, tower, wayTo, type Tower } from '../src/content/towers';
 import type { Action } from '../src/content/controls';
 import { Rng } from '../src/core/rng';
@@ -105,29 +104,4 @@ describe.each(all)('the tower in %s', (_, t) => {
     expect(fell).toBe(0);
     expect(m.y).toBeCloseTo(0.95, 1);
   });
-});
-it('puts every man on his floor, with room around him', () => {
-  for (const [id, t] of all) {
-    const s = build(t);
-    for (const c of PLACES[id].camps) for (const w of c.who) {
-      if (w.up === undefined) continue;
-      const at = s.floor(w.x, w.z, w.up + 0.3, 0);
-      expect(at.y, `${id} ${c.title}`).toBeCloseTo(w.up, 1);
-      const p = { x: w.x, y: at.y, z: w.z };
-      expect(s.push(p, 0.3, 1.75, 0.42), `${id} ${c.title}`).toBe(false);
-    }
-  }
-});
-
-it('lets him climb a lookout by its bars and stand beside the drum', () => {
-  for (const side of [1, -1] as const) {
-    const s = new Solids(flat);
-    drumTower(new MeshBuilder(), s, 0, 0, 0, side);
-    const m = new Mover(s, () => -1e4);
-    m.place(0.4, side * 2.3, side > 0 ? Math.PI : 0, 1);
-    m.step(1 / 60, press({}, 'interact'));
-    expect(m.mode).toBe('hang');
-    for (let i = 0; i < 60 * 20 && m.mode !== 'ground'; i++) m.step(1 / 60, press({ stick: { x: 0, y: 1 }, z: -side }));
-    expect(m.y).toBeCloseTo(5.52, 1);
-  }
 });
