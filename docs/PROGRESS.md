@@ -48,6 +48,7 @@
   - Archers, marksmen and fire throwers: kinds in `fighters.ts`, moves in `moves.ts`, brain in `brain.ts shoot()`. Only one of them winds up at a time. A camp with `needs: 'bow'` stands there once he owns the bow, and never has to be beaten.
   - Shooting stands, rope walks and free bars: `src/content/climbs.ts`, data per place in `CLIMBS`. Towers also in shallows, bamboo and cape.
   - `tests/climbs.test.ts` builds every place whole: room around everybody, every stand climbable, every rope walk crossable.
+  - Third playtest: locked arrows go to whatever shows above a screen (`Arrows.reach`), an arrow and another blow never land together (`Fight.clash`), the sign for somebody out of view is a ring that closes like the one over his head, S with Space always leaves the wall, straw can be waded through and catches jumps from a window, the view waits outside while he goes through a window.
   - `look.mjs` takes `:bow`, `pace.mjs` takes `BOW=1`, `tester.mjs` has `bow` and `give goldKey`.
 
 ## Measured on the M4 at 1920 x 1080
@@ -82,7 +83,7 @@ With the towers, stands and shooters the same machine under other load measured,
   - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `journey.mjs works` does every large objective. `boss.mjs` fights the three bosses. `pace.mjs` times every place with everybody awake.
 
 ## Next
-0. In work: findings of the playtester about the bow, the shooters and the new things to climb.
+0. Playtest round four, over the fixes of round three. Not played yet: bamboo and cape towers, a duel with a marksman alone, the rain skill.
 1. Bag and upgrades pages in the style of the new interface: chains of level emblems, one detail panel, fewer words. Trim the how-to-play text.
 2. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
 3. Then M4 of the spec, as far as the island does not cover it already.

@@ -75,3 +75,5 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - Every shot is announced: yellow can be parried back, red has to be dodged, also from off screen. Only one enemy draws at a time.
 - W under a window goes on up. Only E goes in, because players climbed into rooms by accident. Space alone climbs on, S with Space lets go of the wall.
 - Up to 21 people stand in a place instead of 15.
+- An enemy waits with an arrow, or with a blow, when both would land within half a second. After a hit nobody shoots for a moment, and shots are two seconds apart.
+- An attacker behind a wall keeps his sign, so nothing hits without a warning.
