@@ -250,7 +250,8 @@ export class Bout {
     this.struck = 0;
     this.lonely = 0;
     this.events.emit('camp', { index: this.round, camp: c });
-    const fair = !this.left.some((f) => f.kind.range) && player.reach(first) > FIRST_CUT.from + 0.4 && !player.attacking && this.left.every((f) => f.health === f.kind.health);
+    // Nobody bows on a staircase: guards of a house come at once.
+    const fair = !c.tower && !this.left.some((f) => f.kind.range) && player.reach(first) > FIRST_CUT.from + 0.4 && !player.attacking && this.left.every((f) => f.health === f.kind.health);
     if (!fair) return this.charge();
     for (const b of this.brains) b.calm = true;
     this.go('coming');
