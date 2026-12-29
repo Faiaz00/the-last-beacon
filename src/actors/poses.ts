@@ -61,7 +61,7 @@ export interface Life {
 
 export type PoseName =
   | 'stand' | 'lowered' | 'guardMiddle' | 'guardHigh' | 'guardLow' | 'sabreReady' | 'travel' | 'travelArmed' | 'crouch' | 'crouchArmed' | 'balance' | 'block'
-  | 'spear' | 'shield' | 'archer' | 'brute' | 'thrower' | 'twin' | 'proud' | 'heavy' | 'plain' | 'small' | 'folded'
+  | 'spear' | 'shield' | 'archer' | 'brute' | 'thrower' | 'twin' | 'proud' | 'heavy' | 'plain' | 'small' | 'folded' | 'staff' | 'sweep' | 'pray' | 'bound'
   | 'sabreCover' | 'spearReady' | 'spearCover' | 'daggerReady' | 'daggerCover' | 'chuckReady' | 'chuckCover' | 'bruteCover';
 
 const hand = (p: THREE.Vector3, grip: THREE.Vector3, pole: THREE.Vector3): HandKey => ({ p, grip, pole });
@@ -474,6 +474,55 @@ export function stance(name: PoseName, o: Life): Key {
       return k;
     }
     case 'plain': return { ...stand(), ...hang() };
+    case 'staff': {
+      // Old bones: both hands on a staff in front, and the weight on it.
+      const k = stand();
+      const grip = V(-0.06, 1.12 + 0.004 * breath, 0.36);
+      const along = V(0.03 + 0.012 * shift, 1, -0.05).normalize();
+      k.hips.set(0.012 * shift, 0.915, -0.03);
+      k.spine.x = 0.16 + 0.012 * breath;
+      k.chest.set(0.1 - 0.02 * breath, 0, 0);
+      k.head.set(-0.16, 0.16 * look, 0.02 * shift);
+      return { ...k, ...twoHands(grip, along, V(0, 0, 1), 0.11), footL: foot(0.12, 0.05, 0.3), footR: foot(-0.14, -0.04, -0.35) };
+    }
+    case 'sweep': {
+      // The broom goes from side to side, a little further each time.
+      const k = stand();
+      const way = Math.sin(t * 1.9);
+      const grip = V(-0.06 - 0.05 * way, 1.02, 0.3);
+      const along = V(-0.12 - 0.34 * way, -1, 0.42).normalize();
+      k.hips.set(0.02 * way, 0.915, 0);
+      k.turn.y = -0.12 * way;
+      k.spine.x = 0.16;
+      k.chest.set(0.08, -0.14 * way, 0);
+      k.head.set(0.12, 0.05 * look, 0);
+      return { ...k, ...twoHands(grip, along, V(1, 0, 0), 0.34), footL: foot(0.15, 0.1, 0.2), footR: foot(-0.16, -0.1, -0.3) };
+    }
+    case 'pray': {
+      const k = stand();
+      k.turn.y = 0;
+      k.chest.x = 0.03 - 0.02 * breath;
+      k.head.set(0.16 + 0.02 * breath, 0.05 * look, 0);
+      k.handL = hand(V(0.03, 1.24 + 0.006 * breath, 0.27), V(0, 1, 0.25), V(0.85, -0.6, -0.2));
+      k.handR = hand(V(-0.03, 1.24 + 0.006 * breath, 0.27), V(0, 1, 0.25), V(-0.85, -0.6, -0.2));
+      k.footL = foot(0.09, 0, 0.12);
+      k.footR = foot(-0.09, 0, -0.12);
+      return k;
+    }
+    case 'bound': {
+      // Wrists together, head down, too proud to sit.
+      const k = stand();
+      k.hips.set(0.02 * shift, 0.92, 0);
+      k.turn.y = 0.04 * shift;
+      k.spine.x = 0.09 + 0.014 * breath;
+      k.chest.x = 0.06 - 0.03 * breath;
+      k.head.set(0.24 - 0.1 * Math.max(0, look), 0.2 * look, 0.03 * shift);
+      k.handL = hand(V(0.055, 0.98 + 0.006 * breath, 0.25), V(-0.3, -0.1, 1), V(0.9, -0.3, -0.5));
+      k.handR = hand(V(-0.055, 0.98 + 0.006 * breath, 0.25), V(0.3, -0.1, 1), V(-0.9, -0.3, -0.5));
+      k.footL = foot(0.13, 0.04, 0.2);
+      k.footR = foot(-0.13, -0.05, -0.25);
+      return k;
+    }
     case 'small': {
       // Always about to run: weight on her toes, one hand on the strap.
       const k = { ...stand(), ...hang() };

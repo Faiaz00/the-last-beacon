@@ -1,148 +1,14 @@
 import * as THREE from 'three';
 import { TAU } from '../core/math';
 import { Mat } from '../materials/table';
-import { at, blade, buildSwordsman, buildToma, face, fist, foot, limb, mix, plate, sheath, torso, V, type Body, type Lace } from './bodies';
-import { MeshBuilder, type Paint, type Ring, type Skin } from './builder';
+import { at, blade, buildSwordsman, buildToma, face, foot, limb, mix, plate, sheath, torso, V, type Body, type Lace } from './bodies';
+import { MeshBuilder, type Paint, type Ring } from './builder';
 import { band, bedroll, bottle, buckle, chain, coil, cords, elbows, knees, knot, lacedWith, mirror, necklace, plaques, pouch, shins, studs, thighs, throat, ties } from './pieces';
-import type { PoseName } from './poses';
 import type { RibbonDef } from './ribbons';
 import { Bone, REST } from './skeleton';
 
-const cloth = (color: number, variant = 0): Paint => ({ color, mat: Mat.cloth, variant });
-const fur = (color: number): Paint => ({ color, mat: Mat.hair });
-const leather = (color: number): Paint => ({ color, mat: Mat.wood, gloss: 0.12 });
-const lames = (color: number, gloss = 0.45, laced = 0): Paint => ({ color, mat: Mat.armour, gloss, variant: laced });
-const iron = (color: number, gloss = 0.6): Paint => ({ color, mat: Mat.steel, gloss });
-const skinOf = (color: number): Paint => ({ color, mat: Mat.skin, gloss: 0.06 });
-const wood: Paint = { color: 0x7a5636, mat: Mat.wood };
-const UP = V(0, 1, 0);
-
-const ring = (y: number, rx: number, rz: number, z = 0, more: Partial<Ring> = {}): Ring => ({ c: V(0, y, z), rx, rz, dir: UP.clone(), ...more });
-
-function sleeves(b: MeshBuilder, paint: Paint, o: { to?: number; wide?: number; cuff?: Paint; loose?: number } = {}): void {
-  const to = o.to ?? 1.6;
-  const w = o.wide ?? 1;
-  for (const s of [1, -1]) {
-    const pts = [at(REST.shoulder, s), at(REST.elbow, s), at(REST.wrist, s)];
-    const bones: [number, number] = s > 0 ? [Bone.armL, Bone.foreL] : [Bone.armR, Bone.foreR];
-    const rows: [number, number][] = [[-0.2, 0.055 * w], [0, 0.084 * w], [0.4, 0.08 * w]];
-    if (to > 0.9) rows.push([0.9, 0.068 * w]);
-    rows.push([to, (to > 0.9 ? 0.052 : 0.084) * w]);
-    limb(b, pts, bones, rows, paint, { sides: 14, loose: (t) => t * (o.loose ?? 0.2) });
-    if (o.cuff) limb(b, pts, bones, [[to - 0.12, 0.058 * w], [to + 0.05, 0.058 * w]], o.cuff, { sides: 12 });
-  }
-}
-
-/** Bare skin or plain wrap from shoulder to wrist. */
-function arms(b: MeshBuilder, paint: Paint, thick = 1): void {
-  for (const s of [1, -1]) {
-    limb(b, [at(REST.shoulder, s), at(REST.elbow, s), at(REST.wrist, s)], s > 0 ? [Bone.armL, Bone.foreL] : [Bone.armR, Bone.foreR],
-      [[-0.18, 0.045 * thick], [0, 0.068 * thick], [0.3, 0.064 * thick], [0.55, 0.061 * thick], [0.95, 0.045 * thick], [1.25, 0.05 * thick], [1.6, 0.041 * thick], [2, 0.03 * thick]], paint, { sides: 13 });
-  }
-}
-
-function bracers(b: MeshBuilder, paint: Paint): void {
-  for (const s of [1, -1]) limb(b, [at(REST.shoulder, s), at(REST.elbow, s), at(REST.wrist, s)], s > 0 ? [Bone.armL, Bone.foreL] : [Bone.armR, Bone.foreR], [[1.3, 0.052], [1.7, 0.046], [2, 0.039]], paint, { sides: 11 });
-}
-
-function hands(b: MeshBuilder, paint: Paint): void {
-  for (const s of [1, -1]) fist(b, s, paint);
-}
-
-function legs(b: MeshBuilder, paint: Paint, shoe: Paint, o: { wide?: number; wrap?: Paint; boot?: boolean; flare?: number } = {}): void {
-  const w = o.wide ?? 1;
-  const f = o.flare ?? 0;
-  for (const s of [1, -1]) {
-    const bones: [number, number] = s > 0 ? [Bone.thighL, Bone.shinL] : [Bone.thighR, Bone.shinR];
-    const leg = [at(REST.hip, s), at(REST.knee, s), at(REST.ankle, s)];
-    limb(b, leg, bones, [[-0.08, 0.098 * w], [0.2, 0.108 * w], [0.6, 0.1 * w], [1, (0.084 + 0.03 * f) * w], [1.35, (0.075 + 0.06 * f) * w], [1.6, (0.064 + 0.085 * f) * w]], paint, { sides: 14, loose: (t) => t * t * f });
-    if (o.boot) {
-      limb(b, leg, bones, [[1.12, 0.088], [1.25, 0.08, 0.086], [1.6, 0.066, 0.076], [1.95, 0.052, 0.062]], shoe, { sides: 13 });
-      foot(b, s, { color: 0x2c211a, mat: Mat.wood }, shoe, true);
-    } else {
-      limb(b, leg, bones, [[1.3, 0.062, 0.066], [1.6, 0.056, 0.064], [1.98, 0.043, 0.05]], o.wrap ?? paint, { sides: 11 });
-      foot(b, s, { color: 0xa58a52, mat: Mat.straw }, shoe, false);
-    }
-  }
-}
-
-/** Skirts of a coat or robe. `split` leaves it open at the front. */
-function skirt(b: MeshBuilder, paint: Paint, to: number, flare: number, o: { split?: number; trim?: Paint; from?: number; wide?: number } = {}): void {
-  const from = o.from ?? 1.03;
-  const w = o.wide ?? 1;
-  const n = 6;
-  const gap = o.split ?? 0;
-  const skinAt = (y: number, side: number): Skin => {
-    const k = Math.min(1, (from - y) / 0.75);
-    if (!gap) return { bones: [Bone.hips, Bone.thighL, Bone.thighR], weights: [1 - 0.62 * k, 0.31 * k, 0.31 * k] };
-    const leg = side > 0 ? Bone.thighL : Bone.thighR;
-    const shin = side > 0 ? Bone.shinL : Bone.shinR;
-    const low = Math.max(0, (0.55 - y) / 0.4) * 0.55;
-    return { bones: [Bone.hips, leg, shin], weights: [1 - 0.72 * k, 0.72 * k * (1 - low), 0.72 * k * low] };
-  };
-  const rows = (side: number): Ring[] => Array.from({ length: n + 1 }, (_, i) => {
-    const t = i / n;
-    return ring(from + (to - from) * t, (0.178 + flare * t) * w, (0.146 + flare * 0.95 * t) * w, 0, { skin: skinAt(from + (to - from) * t, side) });
-  });
-  const fold = (t: number, a: number): number => 1 + 0.05 * a * Math.sin(t * TAU * 9);
-  // Angles are measured from the left side (+x) toward the front (+z), so the opening sits at a quarter turn.
-  const halves: [number, [number, number]][] = gap ? [[1, [-0.25, 0.25 - gap]], [-1, [0.25 + gap, 0.75]]] : [[0, [0, 1]]];
-  for (const [side, arc] of halves) {
-    b.tube(rows(side), paint, { sides: gap ? 16 : 30, arc, shape: fold, sway: (t) => t * t * 1.1 });
-    if (o.trim) {
-      const last = rows(side).slice(-1)[0]!;
-      const edge = [{ ...last, c: last.c.clone().add(V(0, 0.05, 0)), rx: last.rx + 0.004, rz: last.rz + 0.004 }, { ...last, rx: last.rx + 0.008, rz: last.rz + 0.008 }];
-      b.tube(edge, o.trim, { sides: gap ? 16 : 30, arc, shape: (t) => fold(t, 1), sway: () => 1.1 });
-    }
-  }
-}
-
-function belt(b: MeshBuilder, paint: Paint, y = 1.0, tall = 0.07, w = 1): void {
-  b.bind(Bone.hips);
-  b.tube([ring(y - tall / 2, 0.187 * w, 0.154 * w), ring(y, 0.19 * w, 0.157 * w), ring(y + tall / 2, 0.186 * w, 0.153 * w)], paint, { sides: 22 });
-}
-
-function shoulders(b: MeshBuilder, paint: Paint, w: number, h: number, flare: number, sides = [1, -1], lace?: Lace): void {
-  for (const s of sides) plate(b, V(0.235 * s, 1.495, 0), V(s, 0.1, 0), w, h, flare, paint, { bones: [s > 0 ? Bone.armL : Bone.armR, Bone.chest], weights: [0.62, 0.38] }, 0.2, lace);
-}
-
-/** Hair as a cap, with an optional fringe line lower on the forehead. */
-function hairCap(b: MeshBuilder, color: number, size = 1, low = 0.3): void {
-  b.bind(Bone.head);
-  b.blob(V(0, 1.688, -0.014), V(0.09, 0.096, 0.102).multiplyScalar(size), { color, mat: Mat.hair, gloss: 0.3 }, 14, (n) => (n.z > 0.32 && n.y < low + 0.25 * Math.abs(n.x) ? 0.8 : 1) * (1 + 0.03 * Math.sin(n.x * 24 + n.z * 15)));
-}
-
-function strap(b: MeshBuilder, side: number, paint: Paint, r = 0.02): void {
-  b.bind(Bone.chest);
-  const p = (x: number, y: number, z: number): Ring => ({ c: V(x * side, y, z), rx: r, rz: 0.009 });
-  b.tube([p(0.1, 1.5, -0.08), p(0.115, 1.5, 0.02), p(0.05, 1.38, 0.168), p(-0.09, 1.18, 0.168), p(-0.17, 1.1, 0.06), p(-0.13, 1.14, -0.13), p(0.02, 1.36, -0.168), p(0.1, 1.5, -0.08)], paint, { sides: 6, side: V(0, 0, 1) });
-}
-
-/** Straight shaft along the weapon, with a leaf-shaped point. */
-function spear(b: MeshBuilder, down: number, up: number, tassel: number, tip = 0.3): void {
-  b.bind(Bone.weapon);
-  b.tube([{ c: V(0, -down, 0), rx: 0.013, rz: 0.013 }, { c: V(0, 0, 0), rx: 0.016, rz: 0.016 }, { c: V(0, up, 0), rx: 0.013, rz: 0.013 }], { color: 0x5b3c26, mat: Mat.wood }, { sides: 8, capStart: true });
-  b.tube([{ c: V(0, up - 0.02, 0), rx: 0.02, rz: 0.02 }, { c: V(0, up + 0.05, 0), rx: 0.013, rz: 0.018 }, { c: V(0, up + 0.05 + tip * 0.3, 0), rx: 0.009, rz: 0.04 }, { c: V(0, up + 0.05 + tip, 0), rx: 0.002, rz: 0.003 }], { color: 0xd6dde6, mat: Mat.steel, gloss: 0.9 }, { sides: 8, side: V(1, 0, 0), capEnd: true });
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * TAU;
-    b.tube([{ c: V(Math.cos(a) * 0.014, up - 0.03, Math.sin(a) * 0.014), rx: 0.012, rz: 0.012 }, { c: V(Math.cos(a) * 0.055, up - 0.13, Math.sin(a) * 0.055), rx: 0.014, rz: 0.014 }, { c: V(Math.cos(a) * 0.045, up - 0.24, Math.sin(a) * 0.045), rx: 0.002, rz: 0.002 }], fur(tassel), { sides: 5 });
-  }
-}
-
-function pointedHelmet(b: MeshBuilder, metal: Paint, edge: Paint, spike: number): void {
-  b.bind(Bone.head);
-  b.tube([ring(1.688, 0.104, 0.119, -0.004), ring(1.735, 0.103, 0.117, -0.004), ring(1.79, 0.083, 0.094, -0.004), ring(1.835, 0.045, 0.05, -0.004), ring(1.862, 0.018, 0.018, -0.004), ring(1.862 + spike, 0.005, 0.005, -0.004)], metal, { sides: 18, capEnd: true });
-  b.tube([ring(1.68, 0.108, 0.123, -0.004), ring(1.71, 0.111, 0.126, -0.004)], edge, { sides: 20 });
-}
-
-/** Curtain of mail or cloth hanging from a helmet, open at the face. */
-function neckGuard(b: MeshBuilder, paint: Paint, long: number, flare: number): void {
-  b.bind(Bone.head);
-  b.tube([ring(1.69, 0.106, 0.12, -0.006), ring(1.69 - long * 0.5, 0.115 + flare * 0.5, 0.128 + flare * 0.5, -0.012), ring(1.69 - long, 0.12 + flare, 0.134 + flare, -0.018)], paint, { sides: 22, arc: [0.36, 1.14] });
-}
-
-const quiet = (b: MeshBuilder, ribbons: RibbonDef[], idle: PoseName, walk: 'hilt' | 'free' | 'keep', scale: number, wide = 1): Body => ({ geometry: b.build(), ribbons, manner: { idle, walk, scale, wide } });
-const tail = (bone: number, p: THREE.Vector3, out: THREE.Vector3, length: number, width: number, color: number, light = 0.7, mat: Paint['mat'] = Mat.cloth): RibbonDef => ({ bone, at: p, out, length, width, taper: 0.7, segments: Math.max(4, Math.round(length * 14)), color, mat, light });
+import { FOLK, type Folk } from './folk';
+import { cloth, fur, leather, lames, iron, skinOf, wood, UP, ring, sleeves, arms, bracers, hands, legs, skirt, belt, shoulders, hairCap, strap, spear, pointedHelmet, neckGuard, quiet, tail } from './garments';
 
 /** Ise, diver: short and broad, white wrap, rope at the waist, knife. */
 function buildIse(): Body {
@@ -748,7 +614,7 @@ function buildVeteran(): Body {
   return { ...body, manner: { ...body.manner, ready: 'twin', cover: 'sabreCover' } };
 }
 
-export type Who = 'toma' | 'ise' | 'seoyun' | 'kiku' | 'masanari' | 'arslan' | 'naidan' | 'swordsman' | 'shield' | 'spearman' | 'archer' | 'brute' | 'thrower' | 'veteran';
+export type Who = 'toma' | 'ise' | 'seoyun' | 'kiku' | 'masanari' | 'arslan' | 'naidan' | 'swordsman' | 'shield' | 'spearman' | 'archer' | 'brute' | 'thrower' | 'veteran' | Folk;
 
 export const CAST: Record<Who, { name: string; build: (worn?: number) => Body }> = {
   toma: { name: 'Toma', build: buildToma },
@@ -765,4 +631,5 @@ export const CAST: Record<Who, { name: string; build: (worn?: number) => Body }>
   brute: { name: 'Brute', build: buildBrute },
   thrower: { name: 'Fire thrower', build: buildFireThrower },
   veteran: { name: 'Veteran', build: buildVeteran },
+  ...FOLK,
 };

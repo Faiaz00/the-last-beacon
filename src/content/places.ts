@@ -88,7 +88,17 @@ export const PLACES: Record<PlaceId, Place> = {
     enemies: ['swordsman', 'spearman', 'swordsman'], camps: drillYard().fight!.camps, inTurn: true,
     exits: [{ to: 'river', x: 5.4, z: 27.5, heading: Math.PI }, { to: 'village', x: -25, z: -1.4, heading: E }],
     finds: [{ what: 'riceBall', x: 9.6, z: -8.2, up: 6 }, { what: 'gourd', x: 7, z: -24.3, up: 2.4 }, { what: 'salve', x: -5.5, z: -23.4, up: 2.4 }],
-    people: [], bounds: { x: 0, z: -3, r: 38 },
+    people: [
+      {
+        who: 'tatsu', name: 'Tatsu', x: 7.4, z: 9.4, heading: -2.4, gift: 'riceBall', after: true,
+        talk: [
+          { when: (f) => f.lit, lines: [['Tatsu', 'I saw it from the gate. I put the broom down for it.']] },
+          { when: (f) => f.bosses >= 2, lines: [['Tatsu', 'They come through quieter now. They wipe their feet.']] },
+          { lines: [['Tatsu', 'Mind the step. I have just done the step.'], ['Toma', 'There was fighting here, grandfather.'], ['Tatsu', 'There was dirt here. Now there is less. The village is west, past the wall.']] },
+        ],
+      },
+    ],
+    bounds: { x: 0, z: -3, r: 38 },
   },
   river: {
     id: 'river', danger: 2, name: 'River bend', note: 'the maples do not know there is a war', map: [204, 72], scene: riverBend,
@@ -100,7 +110,16 @@ export const PLACES: Record<PlaceId, Place> = {
     ],
     exits: [{ to: 'yard', x: -2, z: 21, heading: Math.PI }, { to: 'bamboo', x: -19.5, z: -19.5, heading: E * 0.7 }, { to: 'ridge', x: 24.5, z: -19, heading: -E * 0.75 }],
     finds: [{ what: 'riceBall', x: 8.4, z: 11.2 }, { what: 'riceBall', x: -11.6, z: -12.6 }, { what: 'gourd', x: 17, z: -13.4 }],
-    people: [], bounds: { x: 0, z: -6, r: 36 },
+    people: [
+      {
+        who: 'hana', name: 'Hana', x: 3.8, z: 13.2, heading: -2.6, gift: 'riceBall', after: true,
+        talk: [
+          { when: (f) => f.lit, lines: [['Hana', 'They can see that from the far shore. Good. Let them wonder who is cooking.']] },
+          { lines: [['Hana', 'They ate the seed radishes. The seed ones. Who eats next year?'], ['Toma', 'They are gone now.'], ['Hana', 'Then I plant again. Take this. It is not a gift, you look like a rake.']] },
+        ],
+      },
+    ],
+    bounds: { x: 0, z: -6, r: 36 },
   },
   ridge: {
     id: 'ridge', danger: 3, name: 'Pampas ridge', note: 'grass high enough to hide a man who is willing to kneel', map: [148, 34], scene: ridge,
@@ -112,7 +131,17 @@ export const PLACES: Record<PlaceId, Place> = {
     ],
     exits: [{ to: 'river', x: crest(24) + 0.4, z: 24, heading: Math.PI }, { to: 'shallows', x: crest(-26) - 25, z: -26, heading: E }, { to: 'cape', x: crest(-66), z: -66, heading: 0 }],
     finds: [{ what: 'mending', x: crest(-42) + 5.5, z: -43 }, { what: 'riceBall', x: crest(-8) + 5, z: -9 }, { what: 'salve', x: crest(-56) - 3, z: -57 }],
-    people: [], bounds: { x: crest(-22), z: -22, r: 50 },
+    people: [
+      {
+        who: 'otsu', name: 'Otsu', x: crest(9) + 2.4, z: 9, heading: -1.9, gift: 'salve', after: true,
+        talk: [
+          { when: (f) => f.lit, lines: [['Otsu', 'Every deer on the ridge looked up. So did I.']] },
+          { when: (f) => f.beaten('cape'), lines: [['Otsu', 'You walked through his fire and came out the other side. I would not hunt you.']] },
+          { lines: [['Otsu', 'I had an arrow on you from the bend to here.'], ['Toma', 'Why did you not loose it?'], ['Otsu', 'You step around the nests. They do not. Go north when you are ready, the cape is burning.']] },
+        ],
+      },
+    ],
+    bounds: { x: crest(-22), z: -22, r: 50 },
   },
   village: {
     id: 'village', danger: 2, name: 'The fishing village', note: 'rain, smoke, and nobody at the nets', map: [92, 84], scene: village,
@@ -170,7 +199,16 @@ export const PLACES: Record<PlaceId, Place> = {
     ],
     exits: [{ to: 'river', x: bend(28.5), z: 28.5, heading: Math.PI - 0.38 }, { to: 'beacon', x: bend(-27.5), z: -27.5, heading: -0.38 }],
     finds: [{ what: 'riceBall', x: -6.3, z: 6.4 }, { what: 'salve', x: 6.6, z: -6.7 }],
-    people: [], bounds: { x: 0, z: 0, r: 33 },
+    people: [
+      {
+        who: 'rokuro', name: 'Rokuro', x: bend(18) + 2.3, z: 18, heading: -2.2, gift: 'gourd', after: true,
+        talk: [
+          { when: (f) => f.lit, lines: [['Rokuro', 'Dry wood. I told them to stack it dry.']] },
+          { lines: [['Rokuro', 'Your captain had me sweep the path. Every morning. In a forest.'], ['Toma', 'He is not my captain.'], ['Rokuro', 'No. The hill is behind the grove. I cut the wood for that fire myself. It will burn.']] },
+        ],
+      },
+    ],
+    bounds: { x: 0, z: 0, r: 33 },
   },
   cape: {
     id: 'cape', danger: 5, name: 'The eastern cape', note: 'the grass is on fire and he has not moved', map: [222, 28], scene: cape, boss: 'arslan',
@@ -181,7 +219,16 @@ export const PLACES: Record<PlaceId, Place> = {
     ],
     exits: [{ to: 'ridge', x: -29.5, z: 7.2, heading: E }, { to: 'beacon', x: 26.5, z: 9.4, heading: -E }],
     finds: [{ what: 'salve', x: -8.2, z: 6.8 }, { what: 'gourd', x: 10.6, z: 7.4 }, { what: 'riceBall', x: 18.4, z: -2.6 }],
-    people: [], bounds: { x: 0, z: -1, r: 33 },
+    people: [
+      {
+        who: 'chiyo', name: 'Chiyo', x: 16.8, z: 7.4, heading: -1.4, gift: 'salve', after: true,
+        talk: [
+          { when: (f) => f.lit, lines: [['Chiyo', 'Now sit down. That is not advice, that is medicine.']] },
+          { lines: [['Chiyo', 'Hold still. No, the other arm.'], ['Toma', 'It is not deep.'], ['Chiyo', 'They all say that. The ones who are right say it more quietly.']] },
+        ],
+      },
+    ],
+    bounds: { x: 0, z: -1, r: 33 },
   },
   beacon: {
     id: 'beacon', danger: 5, name: 'The last beacon', note: 'one fire. it was the whole of his order', map: [272, 50], scene: beaconHill,
