@@ -134,7 +134,7 @@ export class Roam {
     const m = this.me.mover;
     if (!late) for (let i = 0; i < 22; i++) this.bursts.add({ x: fell.x, y: fell.y + 0.8, z: fell.z, vx: (m.x - fell.x) * 1.1 + this.rng.range(-0.8, 0.8), vy: this.rng.range(1.5, 3.4), vz: (m.z - fell.z) * 1.1 + this.rng.range(-0.8, 0.8), life: this.rng.range(0.7, 1.2), code: code(this.rng.pick(['F', '?', '*', '+'])), color: COLORS[key], size: 0.11, drag: 0.6, gravity: 6, glow: true, delay: this.rng.range(0, 0.3) }, this.world.time);
     this.spill.push({ at: this.clock + (late ? 1.5 : 0.8), act: () => {
-      this.hud.pop('key', { ink: key === 'goldKey' ? 'yellow' : 'gold' });
+      this.hud.pop('key', { ink: key === 'goldKey' ? 'yellow' : 'violet' });
       this.events.emit('take', { what: key });
     } });
   }
@@ -297,7 +297,7 @@ export class Roam {
     if (r.key && !pack!.keys[r.key]) {
       this.chests.touch(c, false);
       this.events.emit('chest', { chest: c, opens: false });
-      return hud.pop('key', { no: true, ink: r.key === 'goldKey' ? 'yellow' : 'gold' });
+      return hud.pop('key', { no: true, ink: r.key === 'goldKey' ? 'yellow' : 'violet' });
     }
     if (r.key) pack!.keys[r.key]--;
     this.chests.touch(c, true);
@@ -350,7 +350,7 @@ export class Roam {
       const c = CHARMS[p.charm];
       me.pack!.charms.add(p.charm);
       me.fit();
-      this.hud.pop('arms' in c ? c.arms : 'charm');
+      this.hud.pop(p.charm);
       this.hud.say(c.name, c.note, 4.5);
       this.events.emit('take', { what: p.charm });
     }
@@ -372,11 +372,11 @@ export class Roam {
     const pack = this.fight.player.pack!;
     if (isKey(l.what)) {
       pack.keys[l.what]++;
-      this.hud.pop('key', { ink: l.what === 'goldKey' ? 'yellow' : 'gold' });
+      this.hud.pop('key', { ink: l.what === 'goldKey' ? 'yellow' : 'violet' });
     } else if (isCharm(l.what)) {
       pack.charms.add(l.what);
       this.fight.player.fit();
-      this.hud.pop('charm');
+      this.hud.pop(l.what);
       // A charm works from now on, and only words can tell how.
       this.hud.say(CHARMS[l.what].name, CHARMS[l.what].note, 4);
     } else if (pack.add(l.what)) this.hud.pop(l.what, { to: 'food' });
