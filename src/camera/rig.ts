@@ -20,6 +20,9 @@ export class CameraRig {
   follow = true;
   /** He hangs on a wall: the view comes round behind him by itself. */
   wall = false;
+  /** He goes through a window: for a moment the view waits outside instead of ducking under the frame with him. */
+  through = false;
+  private waits = 0;
   /** So near that he would only be in the way. */
   close = false;
   private over = 0;
@@ -159,9 +162,10 @@ export class CameraRig {
       const [l, r] = [room(0.7), room(-0.7)];
       if (Math.max(l, r) > free + 0.08) this.yaw = wrap(this.yaw + (l > r ? 1 : -1) * 1.5 * dt);
     }
+    this.waits = this.through ? 0.3 : Math.max(0, this.waits - dt);
     // In at once, out slowly.
-    this.open = free < this.open ? damp(this.open, free, 32, dt) : damp(this.open, free, 3.2, dt);
-    const k = Math.min(this.open, lerp(free, 1, 0.04));
+    if (free >= this.open || this.waits === 0) this.open = free < this.open ? damp(this.open, free, 32, dt) : damp(this.open, free, 3.2, dt);
+    const k = this.waits > 0 ? this.open : Math.min(this.open, lerp(free, 1, 0.04));
     camera.position.lerpVectors(head, this.want, Math.max(0.06, k));
     // Hardly any room behind him: up over his head, looking down past him.
     const room = k * head.distanceTo(this.want);

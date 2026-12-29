@@ -422,6 +422,7 @@ export class Play {
     const near = fight.hunters().filter((f) => fight.player.reach(f) < 9).length;
     if (this.resting) rig.yaw += dt * 0.05;
     rig.wall = m.mode === 'hang';
+    rig.through = m.passing;
     rig.mode = this.resting ? 'title' : this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : aiming ? 'aim' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.mode === 'hang' ? 'climb' : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
     const other = this.roam?.partner ?? pilot.target ?? (act?.name === 'finisher' ? (act.target!.figure as Actor) : null);
     const target = other && !(aiming && other === pilot.target) ? other.seen(alpha, this.aim) : null;

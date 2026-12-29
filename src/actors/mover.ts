@@ -81,6 +81,10 @@ export class Mover {
   fell = 0;
   /** Comes down crouched, because he went in through a window. */
   private tuck = false;
+  /** On his way in through a window. */
+  get passing(): boolean {
+    return this.tuck;
+  }
   /** On his way into straw, which he does not steer away from. */
   private nested = false;
   /** What he let go of last, and how long his hands stay open. */
