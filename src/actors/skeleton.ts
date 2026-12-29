@@ -10,11 +10,11 @@ export const Bone = {
   weapon: 19, sheath: 20,
 } as const;
 /** Weapons carried besides the first one. They hang on the body until they are in the hand. */
-export const Extra = { daggerR: 21, daggerL: 22, stickA: 23, stickB: 24 } as const;
+export const Extra = { daggerR: 21, daggerL: 22, stickA: 23, stickB: 24, bow: 25, string: 26, arrow: 27 } as const;
 export type BoneName = keyof typeof Bone;
 export const BONE_COUNT = 21;
 /** Everything the shader can bind to, extra weapons included. */
-export const SLOT_COUNT = 25;
+export const SLOT_COUNT = 28;
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const mirror = (v: THREE.Vector3, s: number): THREE.Vector3 => V(v.x * s, v.y, v.z);
@@ -46,6 +46,16 @@ const STOWED: Record<number, THREE.Matrix4> = {
   [Extra.stickA]: hung(STICK_BELT.grip, STICK_BELT.along),
   [Extra.stickB]: hung(STICK_BELT.grip.clone().add(V(-0.012, 0.09, -0.045)), STICK_BELT.along),
 };
+
+/** The bow hangs across his back, in the space of the chest: string to the body, long end over the left shoulder. */
+export const BOW_BACK = { grip: V(0.03, -0.02, -0.215), along: V(0.5, 0.86, -0.04), edge: V(0, -0.05, -1) };
+const ON_BACK = ((): THREE.Matrix4 => {
+  const y = BOW_BACK.along.clone().normalize();
+  const z = BOW_BACK.edge.clone().addScaledVector(y, -BOW_BACK.edge.dot(y)).normalize();
+  return new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z).setPosition(BOW_BACK.grip);
+})();
+/** How far the string is from the grip when nobody pulls it. */
+export const BRACE = 0.17;
 
 /** Rest place of a carried weapon on the belt, in the space the body is built in. */
 export const beltFrame = (i: number): THREE.Matrix4 => new THREE.Matrix4().setPosition(REST.hips).multiply(STOWED[i]!);
@@ -98,6 +108,8 @@ export interface Pose {
   /** Which weapon he uses, and where it is. null keeps it on his belt. */
   arms: Arms;
   weapon: THREE.Matrix4 | null;
+  /** What the right hand does with a bow: nothing at 0, an arrow in the fingers from a third on, the string between them at 1. */
+  nock: number;
   sheath: THREE.Matrix4;
 }
 
@@ -191,14 +203,43 @@ export class Skeleton {
     const held = (arms: Arms): THREE.Matrix4 | null => (pose.arms === arms ? pose.weapon : null);
     const belt = (i: number): THREE.Matrix4 => hips.clone().multiply(STOWED[i]!);
     this.carry(Bone.weapon, held('sword'), f[Bone.sheath]!);
+    // Thrown, and not yet replaced.
+    if (pose.nock < -0.5) f[Bone.weapon]!.scale(V(1e-3, 1e-3, 1e-3));
     this.carry(Extra.daggerR, held('daggers'), belt(Extra.daggerR));
     this.carry(Extra.daggerL, held('daggers') && this.leftGrip(), belt(Extra.daggerL));
     this.carry(Extra.stickA, held('nunchucks'), belt(Extra.stickA));
     f[Extra.stickB]!.copy(belt(Extra.stickB));
+    this.carry(Extra.bow, held('bow'), chest.clone().multiply(ON_BACK));
+    this.stringUp(pose);
     for (let i = 0; i < SLOT_COUNT; i++) {
       f[i]!.premultiply(world);
       this.matrices[i]!.multiplyMatrices(f[i]!, this.restInverse[i]!);
     }
+  }
+
+  /** The middle of the string and the arrow follow the right hand as far as it holds them. */
+  private stringUp(pose: Pose): void {
+    const f = this.frames;
+    const bow = f[Extra.bow]!;
+    const h = f[Bone.handR]!;
+    const [x, y, z] = [V(0, 0, 0), V(0, 0, 0), V(0, 0, 0)];
+    h.extractBasis(x, y, z);
+    const pinch = V(0, 0, 0).setFromMatrixPosition(h).addScaledVector(y, -0.1);
+    const nock = pose.arms === 'bow' && pose.weapon ? pose.nock : 0;
+    const rest = V(0, 0.02, -BRACE);
+    const at = pinch.clone().applyMatrix4(bow.clone().invert());
+    const on = THREE.MathUtils.smoothstep(nock, 0.8, 1);
+    const mid = rest.clone().lerp(at.setZ(Math.min(at.z, -BRACE)), on);
+    f[Extra.string]!.copy(bow).multiply(new THREE.Matrix4().makeTranslation(mid.x - rest.x, mid.y - rest.y, mid.z - rest.z));
+    // The arrow lies on the thumb, above the grip.
+    const tail = pinch.lerp(mid.applyMatrix4(bow), on);
+    const to = V(0.02, 0.035, 0.05).applyMatrix4(bow).sub(tail).normalize();
+    // Out of the quiver it comes point down, and turns forward on the way to the string.
+    to.lerp(V(0.2, -1, 0.35).transformDirection(f[Bone.chest]!), 1 - THREE.MathUtils.smoothstep(nock, 0.45, 0.85)).normalize();
+    const side = V(1, 0, 0).transformDirection(bow);
+    side.addScaledVector(to, -side.dot(to)).normalize();
+    f[Extra.arrow]!.makeBasis(side, to.clone().cross(side), to).setPosition(tail);
+    if (nock < 0.3) f[Extra.arrow]!.scale(V(1e-3, 1e-3, 1e-3));
   }
 
   /** A weapon in the closed left hand. */

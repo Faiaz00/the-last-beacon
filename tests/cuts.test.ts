@@ -14,7 +14,7 @@ interface Report { hands: number; handsAt: string; slide: number; pop: number; p
 function measure(move: string): Report {
   const kind = move.startsWith('sabre') ? 'swordsman' : move.startsWith('spear') ? 'spearman' : move.startsWith('club') ? 'brute' : move.startsWith('captain') ? 'masanari' : 'toma';
   const own = MOVES[move]!;
-  const arms = /^(dag|twin|crab|vanish)/.test(move) ? 'daggers' : /^(chuck|hail|thunder|mill)/.test(move) ? 'nunchucks' : 'sword';
+  const arms = /^(dag|twin|crab|vanish)/.test(move) ? 'daggers' : /^(chuck|hail|thunder|mill)/.test(move) ? 'nunchucks' : /^(bow|three|gate|fallingStars|steppe)/.test(move) ? 'bow' : 'sword';
   const a = arena(kind === 'toma' ? ['toma', 'swordsman'] : ['toma', kind]);
   const who = a.fight.fighters[kind === 'toma' ? 0 : 1]!;
   const foe = a.fight.fighters[kind === 'toma' ? 1 : 0]!;
@@ -43,10 +43,12 @@ function measure(move: string): Report {
     const act = who.act;
     if (act?.move && act.frame > 6 && act.frame < act.frames - 9) {
       // Distance from each fist to the shaft.
-      const w = sk[arms === 'daggers' ? Extra.daggerR : arms === 'nunchucks' ? Extra.stickA : Bone.weapon]!;
+      const w = sk[arms === 'daggers' ? Extra.daggerR : arms === 'nunchucks' ? Extra.stickA : arms === 'bow' ? Extra.bow : Bone.weapon]!;
       const inv = w.clone().invert();
       for (const [b, name] of [[Bone.handR, 'right'], [Bone.handL, 'left']] as const) {
         if (name === 'left' && (hold === 'one' || hold === 'pair')) continue;
+        // The right hand is at the string.
+        if (name === 'right' && (hold === 'bow' || (move === 'clayLob' && act.frame > own.windup))) continue;
         const p = at(sk[b]!).applyMatrix4(inv);
         const off = Math.hypot(p.x, p.z);
         if (off > out.hands) { out.hands = off; out.handsAt = `${name} frame ${act.frame}`; }

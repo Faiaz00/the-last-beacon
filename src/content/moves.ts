@@ -1,3 +1,4 @@
+import type { ShotName } from './bow';
 import { GUARDS, type Guard } from './movement';
 
 /**
@@ -43,6 +44,8 @@ export interface Move {
   leap?: number;
   /** Struck out of the air, out of a run, or out of the sheath. */
   out?: 'air' | 'run' | 'sheath';
+  /** Lets something fly instead of striking. */
+  shoot?: ShotName;
   /** Passes through the target and ends behind it. */
   through?: number;
 }
@@ -142,6 +145,11 @@ export const MOVES: Record<string, Move> = {
   captainLeaf: cut(48, 7, 40, 42, 60, { leap: 3.3, warn: 38, tell: 'red', heavy: true, push: 1.3, step: 3.6, ideal: 1.25, shape: 'fallingLeaf' }),
   captainWinds: cut(36, 18, 34, 30, 40, { warn: 30, tell: 'red', heavy: true, push: 1.6, step: 0, radius: 2.6, firm: true, spin: true, shape: 'eightWinds' }),
   spearButt: cut(17, 4, 24, 12, 16, { warn: 11, step: 0.5, ideal: 0.95, push: 1.7, blades: [1] }),
+  // With the bow in his hand he shoves, and four skills of the string.
+  bowShove: cut(12, 5, 18, 7, 26, { step: 1, ideal: 0.95, push: 1.9, heavy: true }),
+  threeGeese: cut(30, 4, 24, 0, 0, { step: 0, shoot: 'goose', shape: 'bowShot' }),
+  gateBreaker: cut(46, 4, 30, 0, 0, { step: 0, shoot: 'gate', shape: 'bowShot', firm: true }),
+  fallingStars: cut(38, 4, 26, 0, 0, { step: 0, shoot: 'rain', shape: 'bowSky' }),
 };
 
 export const total = (m: Move): number => m.windup + m.active + m.recovery;
@@ -154,6 +162,8 @@ export const COMBAT = {
     marked: 18,
     /** What an attacker's own blow does to him when it is turned at the right moment. */
     harm: 12, perfectHarm: 26,
+    /** An arrow sent back does this many times what it would have done. */
+    returned: 2.4,
     perfectPosture: 35, resolve: 1, counterFrames: 34, recoil: 24, perfectRecoil: 42,
     /** Tapping again this soon only blocks, so hammering the key is no defence. */
     again: 18 },

@@ -6,9 +6,10 @@ import type { ItemName } from '../content/items';
 import type { Arms } from '../content/weapons';
 import { GUARD } from '../content/gear';
 import { DIFFICULTY, KINDS, type KindName } from '../content/fighters';
-import { COMBAT, type Tell } from '../content/moves';
+import { COMBAT, type Move, type Tell } from '../content/moves';
 import { Events } from '../core/events';
 import { Rng } from '../core/rng';
+import { Arrows, type Missile } from './arrows';
 import { Fighter } from './fighter';
 import { judge, pauseFor, segmentGap, suits, toll, type Outcome } from './rules';
 
@@ -27,19 +28,26 @@ export interface Blow {
   unseen: boolean;
   crit: boolean;
   health: number;
+  /** Came through the air, and whether it struck a head. */
+  far?: boolean;
+  head?: boolean;
 }
 /** What a fight needs to know about the place it is in. */
 export interface Ground {
   height(x: number, z: number): number;
   /** Nothing solid between the eyes of one and the chest of the other. Points are where their feet are. */
   open(a: Point, b: Point): boolean;
+  /** Share of a straight line that nothing solid stands in, 0 to 1. */
+  free(a: Point, b: Point): number;
   /** Standing in tall grass, 0 to 1. */
   hides(x: number, z: number): number;
   /** The next point on the way to somebody, through doors and over stairs. */
   way(a: Point, b: Point): { x: number; z: number } | 'straight' | 'no';
 }
 export interface Point { readonly x: number; readonly y: number; readonly z: number }
-const PLAIN: Ground = { height: () => 0, open: () => true, hides: () => 0, way: () => 'straight' };
+const PLAIN: Ground = { height: () => 0, open: () => true, free: (a, b) => (b.y >= 0 ? 1 : a.y <= 0 ? 0 : a.y / (a.y - b.y)), hides: () => 0, way: () => 'straight' };
+/** What struck, when it was not a blade in somebody's hand. */
+export interface Far { at: THREE.Vector3; way: THREE.Vector3; head: boolean; name: string }
 export type FightEvents = {
   begin: { who: Fighter; move: string };
   swing: { who: Fighter; move: string };
@@ -60,6 +68,15 @@ export type FightEvents = {
   /** He fell too far. */
   fell: { who: Fighter; health: number };
   wake: { who: Fighter };
+  /** Something left a string or a hand, came to rest, burst, burned somebody, or went back into the quiver. */
+  loose: { who: Fighter; missile: Missile };
+  stuck: { missile: Missile; body: Fighter | null };
+  burst: { at: THREE.Vector3; reach: number };
+  burn: { who: Fighter; health: number };
+  gather: { at: THREE.Vector3; n: number };
+  /** The bow is pulled as far as it goes, or there is nothing to put on the string. */
+  full: { who: Fighter };
+  empty: { who: Fighter };
 };
 
 const SUBSTEPS = 4;
@@ -69,11 +86,14 @@ export class Fight {
   readonly events = new Events<FightEvents>();
   readonly fighters: Fighter[] = [];
   readonly rng: Rng;
+  readonly arrows: Arrows;
   /** Time runs slower for a moment: share of normal speed. */
   private slow = { rate: 1, left: 0 };
   time = 0;
   /** Frames since anyone on the other side began an attack. */
   sinceAttack = 999;
+  /** And since anyone let something fly. */
+  sinceShot = 999;
   private readonly minds: { think(): void }[] = [];
   private readonly a = new THREE.Vector3();
   private readonly b = new THREE.Vector3();
@@ -82,8 +102,11 @@ export class Fight {
 
   constructor(seed: number, readonly place: Ground = PLAIN) {
     this.rng = new Rng(seed);
+    this.arrows = new Arrows(this);
     this.events.on('begin', ({ who }) => {
-      if (who.team === 1) this.sinceAttack = 0;
+      if (who.team !== 1) return;
+      if (who.act?.move?.shoot) this.sinceShot = 0;
+      else this.sinceAttack = 0;
     });
   }
 
@@ -118,11 +141,11 @@ export class Fight {
     return this.fighters.filter((f) => f.team === 1 && !f.dead && !f.away && f.aware);
   }
   /** Blows of the player that reached a body, by weapon, so clever enemies can learn. */
-  readonly tally = { sword: 0, daggers: 0, nunchucks: 0 };
+  readonly tally: Record<Arms, number> = { sword: 0, daggers: 0, nunchucks: 0, bow: 0 };
   /** The weapon he leans on, once it is clear. */
   get habit(): Arms | null {
     const t = this.tally;
-    const sum = t.sword + t.daggers + t.nunchucks;
+    const sum = Object.values(t).reduce((a, b) => a + b, 0);
     const [top] = (Object.keys(t) as Arms[]).sort((a, b) => t[b] - t[a]);
     return sum >= 6 && t[top!] > sum * 0.6 ? top! : null;
   }
@@ -140,11 +163,13 @@ export class Fight {
     this.time = time;
     if (this.slow.left > 0) this.slow.left--;
     this.sinceAttack++;
+    this.sinceShot++;
     for (const m of this.minds) m.think();
     for (const f of this.fighters) f.step(dt, time);
     this.finishers();
     this.apart();
     for (const f of this.fighters) if (f.live && f.pause === 0) this.sweep(f);
+    this.arrows.step(dt);
   }
 
   /** The two cuts of a finisher land at fixed moments. */
@@ -224,7 +249,7 @@ export class Fight {
   private sweep(f: Fighter): void {
     const act = f.act!;
     const move = act.move!;
-    if (act.name === 'finisher') return;
+    if (act.name === 'finisher' || move.shoot) return;
     const again = f.beat > 0 ? move.again![f.beat - 1]! : null;
     for (const o of this.fighters) {
       if (o.team === f.team || o.dead || o.away || act.struck.has(o)) continue;
@@ -245,36 +270,51 @@ export class Fight {
     }
   }
 
-  private land(f: Fighter, o: Fighter, outcome: Exclude<Outcome, 'none' | 'dodge'>, move: NonNullable<NonNullable<Fighter['act']>['move']>): void {
-    const act = f.act!;
-    const suited = f.team === 0 && f.arms === 'sword' && suits(f.mover.guard, o.kind.weak);
+  /** Something that flew meets a body. */
+  strike(f: Fighter, o: Fighter, outcome: Exclude<Outcome, 'none' | 'dodge'>, move: Move, far: Far): void {
+    this.at.copy(far.at);
+    this.land(f, o, outcome, move, far);
+  }
+
+  /** Fire under his feet. It hurts, but it does not throw him. */
+  burn(o: Fighter, by: Fighter, harm: number): void {
+    o.health -= harm * o.worn;
+    o.sinceHurt = 0;
+    this.events.emit('burn', { who: o, health: harm });
+    this.spent(o, by, 0, 0, 0, 1);
+  }
+
+  private land(f: Fighter, o: Fighter, outcome: Exclude<Outcome, 'none' | 'dodge'>, move: Move, far: Far | null = null): void {
+    const act = far ? null : f.act!;
+    const suited = !far && f.team === 0 && f.arms === 'sword' && suits(f.mover.guard, o.kind.weak);
     const t = toll(outcome, move, suited);
-    const unseen = !o.aware || act.fatal;
-    const crit = act.crit && o.broken;
+    const unseen = !o.aware || !!act?.fatal;
+    const crit = !!act?.crit && o.broken;
     if (unseen || crit) {
       const k = unseen ? COMBAT.unseen.factor : COMBAT.crit;
       t.health *= k;
       t.posture *= k;
     }
-    if (unseen && act.fatal && !o.kind.phases && outcome === 'hit') t.health = Math.max(t.health, 1e4);
+    if (unseen && (act?.fatal || far?.head) && !o.kind.phases && outcome === 'hit') t.health = Math.max(t.health, 1e4);
     const heavy = !!move.heavy || crit;
     const pause = pauseFor(outcome, heavy);
     const dx = o.x - f.x;
     const dz = o.z - f.z;
     const d = Math.hypot(dx, dz) || 1;
-    const [x, z] = move.through && f.beat === 0 ? [Math.sin(act.aim), Math.cos(act.aim)] : [dx / d, dz / d];
+    const flat = far ? Math.hypot(far.way.x, far.way.z) || 1 : 1;
+    const [x, z] = far ? [far.way.x / flat, far.way.z / flat] : act && move.through && f.beat === 0 ? [Math.sin(act.aim), Math.cos(act.aim)] : [dx / d, dz / d];
     // A person reels to the side the blade was travelling to.
-    const way = this.wayOf(f);
+    const way = far ? far.way : this.wayOf(f);
     const h = o.mover.heading;
     const side = way.x * Math.cos(h) - way.z * Math.sin(h) >= 0 ? 1 : -1;
-    const blow: Blow = { from: f, to: o, outcome, heavy, move: act.name, tell: move.tell, at: this.at.clone(), way, suited, unseen, crit, health: outcome === 'hit' ? Math.min(t.health, o.health / Math.max(0.1, f.power)) : 0 };
-    f.pause = Math.max(f.pause, pause);
+    const blow: Blow = { from: f, to: o, outcome, heavy, move: act?.name ?? far!.name, tell: move.tell, at: this.at.clone(), way, suited, unseen, crit, health: outcome === 'hit' ? Math.min(t.health, o.health / Math.max(0.1, f.power)) : 0, ...(far ? { far: true, head: far.head } : {}) };
+    if (act) f.pause = Math.max(f.pause, pause);
     o.pause = Math.max(o.pause, pause);
     o.resolve = Math.min(COMBAT.resolve, o.resolve + t.resolve);
     this.events.emit('blow', blow);
 
     if (outcome === 'perfectDodge') {
-      o.side = COMBAT.dodge.counterFrames;
+      if (act) o.side = COMBAT.dodge.counterFrames;
       this.slowDown(COMBAT.slow.dodge);
       return;
     }
@@ -284,9 +324,10 @@ export class Fight {
       o.suffer('deflect', perfect ? 16 : 12, 0, 0, 0, side);
       this.meet(o, f);
       if (perfect) {
-        o.counter = COMBAT.parry.counterFrames;
+        if (act) o.counter = COMBAT.parry.counterFrames;
         this.slowDown(COMBAT.slow.perfect);
       }
+      if (!act) return void (o.team === 0 && o.earn(perfect ? GUARD.perfect : GUARD.parry));
       f.sinceLoss = 0;
       f.posture -= t.back;
       if (o.team === 0) {
@@ -304,11 +345,11 @@ export class Fight {
       else if (!move.firm) f.suffer('recoil', perfect ? COMBAT.parry.perfectRecoil : COMBAT.parry.recoil, -x, -z, 0.35, side);
       return;
     }
-    act.landed = act.landed || outcome === 'hit';
-    if (f.team === 0 && outcome === 'hit') this.tally[f.arms]++;
+    if (act) act.landed = act.landed || outcome === 'hit';
+    if (f.team === 0 && outcome === 'hit') this.tally[far ? 'bow' : f.arms]++;
     if (outcome === 'block' && o.team === 0) {
       // His arms take it, until they cannot.
-      act.bounced = true;
+      if (act) act.bounced = true;
       if (o.bear((move.breaks ? 1e4 : t.posture) * f.power * (move.tell === 'white' ? 1 : GUARD.marked))) {
         o.suffer('deflect', 10, x, z, heavy ? 0.7 : COMBAT.block.push, side);
         return this.meet(o, f);
@@ -320,13 +361,14 @@ export class Fight {
     o.sinceLoss = 0;
     o.posture = Math.max(0, o.posture - t.posture);
     if (outcome === 'block') {
-      act.bounced = true;
+      if (act) act.bounced = true;
       if (o.posture <= 0) this.crack(o, x, z);
       else o.suffer('deflect', 10, x, z, heavy ? 0.7 : COMBAT.block.push, side);
       return;
     }
     o.sinceHurt = 0;
-    o.health -= t.health * f.power * o.worn * (f.team === 1 ? DIFFICULTY.damage : 1);
+    // What flies carries its own strength.
+    o.health -= t.health * (far ? 1 : f.power) * o.worn * (f.team === 1 ? DIFFICULTY.damage : 1);
     if (this.spent(o, f, x, z, move.push + 0.25, side)) return;
     if (unseen) this.wake(o);
     if (this.stirred(o, x, z, side)) return;
@@ -346,8 +388,10 @@ export class Fight {
     }
     if (o.posture <= 0) return this.crack(o, x, z);
     if (o.act?.move?.firm) return;
+    // On a wall he bites his teeth together and holds on.
+    if (o.team === 0 && (o.mover.mode === 'hang' || o.mover.mode === 'climb')) return;
     // Once the warning has shown, a small cut does not stop what is coming. It has to be answered.
-    if (o.team === 1 && !heavy && o.attacking && o.act!.frame >= o.act!.move!.windup - (o.act!.move!.warn ?? 0) && o.act!.frame <= o.act!.move!.windup + o.act!.move!.active) return;
+    if (o.team === 1 && !heavy && o.attacking && !o.act!.move!.shoot && o.act!.frame >= o.act!.move!.windup - (o.act!.move!.warn ?? 0) && o.act!.frame <= o.act!.move!.windup + o.act!.move!.active) return;
     // Big men and masters stand through a good deal.
     if (o.kind.steady && !unseen && this.rng.next() < o.kind.steady * (heavy ? 0.5 : 1)) return;
     if (o.kind.phases && !unseen) {

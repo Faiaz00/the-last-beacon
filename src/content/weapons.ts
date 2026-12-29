@@ -3,7 +3,7 @@ import type { PoseName } from '../actors/poses';
 import type { Guard } from './movement';
 import { sword, type Skill } from './moves';
 
-export type Arms = 'sword' | 'daggers' | 'nunchucks';
+export type Arms = 'sword' | 'daggers' | 'nunchucks' | 'bow';
 /** A stretch of a weapon that hurts, in metres along the bone that carries it. */
 export interface Edge {
   bone: number;
@@ -34,7 +34,7 @@ export interface Weapon {
   skills: readonly Skill[];
   edges: readonly Edge[];
   /** The colour that stands for it on screen. */
-  ink: 'blue' | 'violet' | 'gold';
+  ink: 'blue' | 'violet' | 'gold' | 'green';
 }
 
 export const WEAPONS: Record<Arms, Weapon> = {
@@ -71,6 +71,17 @@ export const WEAPONS: Record<Arms, Weapon> = {
     ],
     // From the chain to the end of the flying stick.
     edges: [{ bone: Extra.stickB, from: 0.08, to: 0.5 }],
+  },
+  bow: {
+    ink: 'green', name: 'Bow of the last watch', note: 'right mouse aims, hold left to pull, let go', hidden: true, combo: 1,
+    light: () => 'bowShove', heavy: () => 'bowShove', charged: () => 'bowShove',
+    running: 'bowShove', jumping: 'jumping', counter: 'counter', side: 'sideCut', draw: 'bowShove', silent: 'silent', finisher: 'finisher', ready: 'bowReady', cover: 'bowReady',
+    skills: [
+      { name: 'Three Geese', move: 'threeGeese', resolve: 1 },
+      { name: 'Gate Breaker', move: 'gateBreaker', resolve: 1 },
+      { name: 'Falling Stars', move: 'fallingStars', resolve: 2 },
+    ],
+    edges: [{ bone: Extra.bow, from: -0.5, to: 0.75 }],
   },
 };
 export const ARMS = Object.keys(WEAPONS) as Arms[];

@@ -17,6 +17,9 @@ export class Pilot implements Command {
   assist = true;
   /** He stands still, whatever is pressed. */
   idle = false;
+  /** The line through the middle of the view. */
+  sight: Command['sight'] = null;
+  /** How far away he can keep somebody in sight. */
   reachOf: () => number = () => 13;
   /** Whether he could fight him from here, and not only on a map. */
   sees: (a: Actor) => boolean = () => true;

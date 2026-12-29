@@ -5,7 +5,7 @@ import type { Manner } from './animator';
 import { MeshBuilder, type Paint, type Ring, type Skin } from './builder';
 import type { RibbonDef } from './ribbons';
 import { band, bottle, cords, elbows, knees, knot, pouch, shins, studs, thighs, throat, ties, bedroll, buckle, necklace } from './pieces';
-import { beltFrame, Bone, Extra, REST } from './skeleton';
+import { BRACE, beltFrame, Bone, Extra, REST } from './skeleton';
 
 export const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 export const mix = (a: number, b: number, t: number): Skin => ({ bones: [a, b], weights: [1 - t, t] });
@@ -477,11 +477,53 @@ function sideArms(b: MeshBuilder): void {
   }
 }
 
+/** A bow around the bow slot: grip in the middle, string toward him, far ends at `up` and `down`. The string and the arrow have slots of their own. */
+export function bowAndArrow(b: MeshBuilder, o: { up: number; down: number; bend: number; wood: number; wrap: number; metal: number; feather: number }): void {
+  const limb: Paint = { color: o.wood, mat: Mat.wood, gloss: 0.5 };
+  const bind: Paint = { color: o.wrap, mat: Mat.cloth };
+  const nock = V(0, 0.02, -BRACE);
+  b.bind(Extra.bow);
+  for (const [s, len] of [[1, o.up], [-1, o.down]] as const) {
+    // Away from him near the grip, back toward him at the ends, and forward again at the very tip.
+    const at = (v: number): THREE.Vector3 => V(0, s * len * v, o.bend * Math.sin(Math.PI * Math.min(1, v * 1.15)) - (BRACE - 0.012) * v * v * (v > 0.9 ? 1 - (v - 0.9) * 0.8 : 1));
+    b.tube([0, 0.18, 0.36, 0.54, 0.72, 0.88, 1].map((v) => ({ c: at(v), rx: 0.0165 - 0.008 * v, rz: 0.0145 - 0.0075 * v })), limb, { sides: 7, side: V(1, 0, 0), capEnd: true });
+    for (const v of [0.22, 0.45, 0.68, 0.9]) b.tube([{ c: at(v), rx: 0.0195 - 0.008 * v, rz: 0.018 - 0.0075 * v }, { c: at(v + 0.035), rx: 0.0195 - 0.008 * v, rz: 0.018 - 0.0075 * v }], bind, { sides: 7, side: V(1, 0, 0) });
+    const tip = at(0.965);
+    b.tube([{ c: tip, rx: 0.0042, rz: 0.0042, skin: { bones: [Extra.bow] } }, { c: nock, rx: 0.0042, rz: 0.0042, skin: { bones: [Extra.string] } }], { color: 0xf0e8d4, mat: Mat.cloth }, { sides: 4 });
+  }
+  b.tube([{ c: V(0, -0.075, 0), rx: 0.019, rz: 0.019 }, { c: V(0, 0.075, 0), rx: 0.019, rz: 0.019 }], bind, { sides: 9, capStart: true, capEnd: true });
+  b.bind(Extra.arrow);
+  arrow(b, V(0, 0, 0), V(0, 0, 1), 0.84, o.feather, o.metal);
+}
+
+export function arrow(b: MeshBuilder, tail: THREE.Vector3, to: THREE.Vector3, long: number, feather: number, metal: number): void {
+  const on = (v: number): THREE.Vector3 => tail.clone().addScaledVector(to, v);
+  b.tube([{ c: on(0), rx: 0.0055, rz: 0.0055 }, { c: on(long - 0.06), rx: 0.0055, rz: 0.0055 }], { color: 0xc49a62, mat: Mat.wood, gloss: 0.3 }, { sides: 5, capStart: true });
+  b.tube([{ c: on(0.02), rx: 0.004, rz: 0.018 }, { c: on(0.06), rx: 0.005, rz: 0.027 }, { c: on(0.16), rx: 0.005, rz: 0.012 }], { color: feather, mat: Mat.cloth }, { sides: 5 });
+  b.tube([{ c: on(long - 0.07), rx: 0.013, rz: 0.013 }, { c: on(long), rx: 0.001, rz: 0.001 }], { color: metal, mat: Mat.steel, gloss: 0.9 }, { sides: 6, capStart: true });
+}
+
+/** The bow from the gold chest, taller than his shoulders, and its quiver on his back. */
+function longBow(b: MeshBuilder): void {
+  bowAndArrow(b, { up: 0.94, down: 0.6, bend: 0.055, wood: 0x2a1a18, wrap: 0xc03024, metal: 0xe4e9f2, feather: 0xf0e8d8 });
+  b.bind(Bone.chest);
+  const [q0, q1] = [V(-0.075, 1.09, -0.185), V(-0.17, 1.5, -0.2)];
+  const lacquer: Paint = { color: 0x3a1c1c, mat: Mat.armour, gloss: 0.7 };
+  b.tube([{ c: q0, rx: 0.04, rz: 0.036 }, { c: q0.clone().lerp(q1, 0.5), rx: 0.046, rz: 0.04 }, { c: q1, rx: 0.056, rz: 0.048 }], lacquer, { sides: 10, capStart: true });
+  for (const v of [0.08, 0.93]) b.tube([{ c: q0.clone().lerp(q1, v), rx: 0.05 + 0.01 * v, rz: 0.044 + 0.01 * v }, { c: q0.clone().lerp(q1, v + 0.05), rx: 0.05 + 0.01 * v, rz: 0.044 + 0.01 * v }], { color: 0xb08a3c, mat: Mat.steel, gloss: 0.7 }, { sides: 10 });
+  const dir = q1.clone().sub(q0).normalize();
+  for (let i = 0; i < 6; i++) {
+    // Feathers up, so only the last hand's width shows.
+    const p = q1.clone().add(V((i % 3 - 1) * 0.03, 0, (Math.floor(i / 3) - 0.5) * 0.034)).addScaledVector(dir, 0.13 + (i % 4) * 0.018);
+    arrow(b, p, dir.clone().negate(), 0.2, i % 2 ? 0xf0e8d8 : 0xc03024, 0xe4e9f2);
+  }
+}
+
 /**
  * `worn` is how far his armour has come, 0 to 4. It came out of the sea with him in pieces, and every step puts something
  * back: the lost plates, new cords, lacquer and guards, and in the end a tag for each of the men he buried.
  */
-export function buildToma(worn = 0): Body {
+export function buildToma(worn = 0, bow = false): Body {
   const b = new MeshBuilder();
   const indigo: Paint = { color: 0x33478c, mat: Mat.cloth, variant: 0 };
   const crest: Paint = { color: 0x2c3e7e, mat: Mat.cloth, variant: 1 };
@@ -623,6 +665,7 @@ export function buildToma(worn = 0): Body {
   sheath(b, 0.9, 0.078, 0.046, { color: 0x241a1a, mat: Mat.armour, gloss: 0.7 }, 0xb08a3c);
 
   sideArms(b);
+  if (bow) longBow(b);
 
   const ribbons: RibbonDef[] = [
     { bone: Bone.head, at: V(0.012, 1.705, -0.13), out: V(0.25, -0.1, -1), length: 0.92, width: 0.042, segments: 13, color: 0xc92a20, light: 1.15 },

@@ -1,7 +1,7 @@
 import type { KindName } from './fighters';
 
 /** Everything that can be made better, in the order the menu shows it. */
-export const GEAR_NAMES = ['sword', 'daggers', 'nunchucks', 'armour', 'guard'] as const;
+export const GEAR_NAMES = ['sword', 'daggers', 'nunchucks', 'bow', 'armour', 'guard'] as const;
 export type GearName = (typeof GEAR_NAMES)[number];
 /** Better than this is not made on Tsushima. */
 export const TOP = 4;
@@ -30,6 +30,7 @@ export const GEAR: Record<GearName, Gear> = {
   sword: { names: ['Long sword', 'Whetted long sword', 'Oil-quenched long sword', 'Folded long sword', 'Sword of the last watch'], costs: [40, 85, 150, 230], effect: harm },
   daggers: { names: ['Twin daggers', 'Honed daggers', 'Tide-steel daggers', 'Night daggers', 'The two that wait'], costs: [35, 75, 130, 200], effect: harm },
   nunchucks: { names: ['Nunchucks', 'Oak nunchucks', 'Iron-capped nunchucks', 'Bronze nunchucks', 'Thunder and its brother'], costs: [35, 75, 130, 200], effect: harm },
+  bow: { names: ['Bow of the last watch', 'Rattan-bound bow', 'Horn-backed bow', 'Lacquered war bow', 'Bow that calls the boats'], costs: [40, 85, 150, 230], effect: harm },
   armour: { names: ['Beach-worn armour', 'Mended armour', 'Laced armour', 'Lacquered armour', 'Armour of thirty-one men'], costs: [50, 100, 170, 260], effect: (l) => (l ? `${Math.round(100 * GAIN.armour * l)}% less harm, +${GAIN.health * l} health` : 'it has been in the sea') },
   guard: { names: ['Cracked hand guard', 'Bound hand guard', 'Iron hand guard', 'Bronze hand guard', 'Hand guard of gate iron'], costs: [40, 90, 160, 240], effect: (l) => `a block takes ${WARDS[l]!.most}, back after ${WARDS[l]!.back} s` },
 };

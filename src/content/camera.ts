@@ -22,7 +22,7 @@ export const VIEWS: Record<ViewMode, ViewSetting> = {
   stealth: { distance: 2.4, fov: 60, up: 0.98, side: 0.55, pitch: 0.1 },
   duel: { distance: 3.8, fov: 48, up: 1.2, side: 0.45, pitch: 0.16, swing: 0.56 },
   group: { distance: 5, fov: 55, up: 1.3, side: 0.35, pitch: 0.25, swing: 0.38 },
-  aim: { distance: 1.5, fov: 50, up: 1.52, side: 0.48, pitch: 0.05 },
+  aim: { distance: 1.75, fov: 50, up: 1.5, side: 0.58, pitch: 0.05 },
   firstCut: { distance: 2.5, fov: 47, up: 1.0, side: 0.55, pitch: 0.03, swing: 0.62 },
   finish: { distance: 3.3, fov: 47, up: 1.05, side: 0.1, pitch: 0.12, swing: 0.95 },
   beacon: { distance: 7.5, fov: 64, up: 2.6, side: 0.4, pitch: -0.02 },

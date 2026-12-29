@@ -1,5 +1,6 @@
 import { CHARMS, KEY_NAMES, ITEM_NAMES, ITEMS, START_BAG, type CharmName, type ItemName, type KeyName } from '../content/items';
 import { GEAR, GEAR_NAMES, TOP, type GearName } from '../content/gear';
+import { QUIVER } from '../content/bow';
 import { ARMS, WEAPONS, type Arms } from '../content/weapons';
 
 export interface PackData {
@@ -13,6 +14,7 @@ export interface PackData {
   found?: Arms[];
   /** Saves from before the block belonged to the sword call it a shield. */
   gear?: Partial<Record<GearName | 'shield', number>>;
+  arrows?: number;
 }
 
 /** What Toma carries: food and medicine, charms, and which of his weapons he reaches for. */
@@ -27,9 +29,11 @@ export class Pack {
     return ARMS.filter((a) => !WEAPONS[a].hidden || this.found.has(a));
   }
   coins = 0;
+  /** What is in the quiver. */
+  arrows = 0;
   readonly keys: Record<KeyName, number> = { bronzeKey: 0, goldKey: 0 };
   /** How far each thing has been made better, 0 to 4. */
-  readonly gear: Record<GearName, number> = { sword: 0, daggers: 0, nunchucks: 0, armour: 0, guard: 0 };
+  readonly gear: Record<GearName, number> = { sword: 0, daggers: 0, nunchucks: 0, bow: 0, armour: 0, guard: 0 };
 
   constructor(data?: Partial<PackData>) {
     const start = data?.items ?? START_BAG;
@@ -40,6 +44,7 @@ export class Pack {
     const whole = (v: unknown, most: number): number => Math.max(0, Math.min(most, Math.floor(Number(v) || 0)));
     this.coins = whole(data?.coins, 99999);
     for (const a of data?.found ?? []) if (Object.hasOwn(WEAPONS, a)) this.found.add(a);
+    this.arrows = whole(data?.arrows, QUIVER.most);
     for (const k of KEY_NAMES) this.keys[k] = whole(data?.keys?.[k], 99);
     for (const g of GEAR_NAMES) this.gear[g] = whole(data?.gear?.[g] ?? (g === 'guard' ? data?.gear?.shield : 0), TOP);
   }
@@ -81,12 +86,29 @@ export class Pack {
     return true;
   }
 
+  /** Puts arrows into the quiver, as many as fit. */
+  gather(n: number): number {
+    const fit = Math.min(n, QUIVER.most - this.arrows);
+    this.arrows += fit;
+    return fit;
+  }
+  /** Nobody arrives with an empty quiver. */
+  stock(): void {
+    if (this.found.has('bow')) this.arrows = Math.max(this.arrows, QUIVER.least);
+  }
+  bundle(): boolean {
+    if (this.coins < QUIVER.cost || !this.gather(QUIVER.bundle)) return false;
+    this.coins -= QUIVER.cost;
+    return true;
+  }
+
   /** What was eaten in a fight that was lost comes back with him. */
   restore(data: PackData): void {
+    this.arrows = Math.max(this.arrows, data.arrows ?? 0);
     for (const n of ITEM_NAMES) this.items[n] = Math.max(this.items[n], data.items[n] ?? 0);
   }
 
   data(arms: Arms): PackData {
-    return { items: { ...this.items }, charms: [...this.charms], item: this.item, arms, coins: this.coins, keys: { ...this.keys }, found: [...this.found], gear: { ...this.gear } };
+    return { items: { ...this.items }, charms: [...this.charms], item: this.item, arms, coins: this.coins, keys: { ...this.keys }, found: [...this.found], arrows: this.arrows, gear: { ...this.gear } };
   }
 }

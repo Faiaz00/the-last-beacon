@@ -102,6 +102,7 @@ export class World {
   readonly sun: { height: number; azimuth: number };
   time = 0;
   private worn = 0;
+  private bow = false;
   private readonly grass: Grass;
   private readonly leaves: DriftingLeaves | null;
   private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number]; level: number; slot: number; near: number }[];
@@ -211,11 +212,11 @@ export class World {
     for (const f of def.falls ?? []) addFall(f, rng, big, list);
   }
 
-  /** Puts his armour on him as good as it is by now. */
-  dress(worn: number): void {
-    if (this.def.actors[0]?.who !== 'toma' || worn === this.worn) return;
-    this.worn = worn;
-    this.actors[0]!.wear(CAST.toma.build(worn).geometry);
+  /** Puts his armour on him as good as it is by now, and the bow on his back once he has it. */
+  dress(worn: number, bow = false): void {
+    if (this.def.actors[0]?.who !== 'toma' || (worn === this.worn && bow === this.bow)) return;
+    [this.worn, this.bow] = [worn, bow];
+    this.actors[0]!.wear(CAST.toma.build(worn, bow).geometry);
   }
 
   private enlist(play: PlayOptions): [Fight, Bout] {
@@ -226,6 +227,7 @@ export class World {
     const fight = new Fight(def.seed * 131 + 7, {
       height: (x, z) => this.terrain.height(x, z),
       open: (a, b) => solids.clear(a.x, a.y + 1.55, a.z, b.x, b.y + 1.1, b.z, 0.05) > 0.98,
+      free: (a, b) => solids.clear(a.x, a.y, a.z, b.x, b.y, b.z, 0.015, true),
       hides: (x, z) => splat(x, z).tall,
       way: (a, b) => wayTo(towers, grounds, a, { x: b.x, y: b.y, z: b.z, high: b.y - this.terrain.height(b.x, b.z) }),
     });
@@ -244,7 +246,7 @@ export class World {
     me.pack = play.pack ?? new Pack();
     if (play.arms) me.figure.arm(play.arms);
     me.fit();
-    this.dress(me.pack.gear.armour);
+    this.dress(me.pack.gear.armour, me.pack.found.has('bow'));
     me.health = me.kind.health;
     const bout = new Bout(fight, camps, solids, { x: start.x, z: start.z, heading: start.heading }, { inTurn: def.fight?.inTurn ?? false, delay: def.fight?.delay ?? 200, cleared: play.cleared ?? [], called: play.called ?? [] });
     me.mover.place(start.x, start.z, start.heading);

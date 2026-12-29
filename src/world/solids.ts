@@ -321,13 +321,13 @@ export class Solids {
   }
 
   /** How much of the way from a to b is clear for a ball of radius r, 0 to 1. */
-  clear(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number): number {
+  clear(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, all = false): number {
     let t = 1;
     const dy = by - ay;
     const [x0, x1] = ax < bx ? [ax, bx] : [bx, ax];
     const [z0, z1] = az < bz ? [az, bz] : [bz, az];
     for (const s of this.list) {
-      if (s.thin) continue;
+      if (s.thin && !all) continue;
       // Most things are nowhere near the line.
       const wide = r + (s.kind === 'round' ? s.r : Math.hypot(s.hx, s.hz));
       if (s.x + wide < x0 || s.x - wide > x1 || s.z + wide < z0 || s.z - wide > z1) continue;

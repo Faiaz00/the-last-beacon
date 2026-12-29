@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { tilt } from '../actors/poses';
+import { SHOTS } from '../content/bow';
+import { Archer } from './archer';
+import { Arrows } from './arrows';
 import type { Figure } from '../actors/actor';
 import type { Part } from '../actors/animator';
 import { react, strike, type React } from '../actors/cuts';
@@ -48,6 +52,8 @@ export interface Act {
   crit: boolean;
   /** Out of the dark, through a window or from above: nobody but a master lives through it. */
   fatal: boolean;
+  /** How far up a shot points. */
+  pitch: number;
 }
 /** A blade in the world, now and one step ago: near end, far end. */
 export interface Trail {
@@ -90,6 +96,8 @@ export class Fighter {
   readonly blades: Trail[] = [trail(), trail()];
   /** What he carries. Only Toma has one. */
   pack: Pack | null = null;
+  /** What he does with a bow. Only Toma. */
+  readonly archer: Archer | null = null;
   /** Harm his blows do, times this. */
   power = 1;
   /** What his block still takes, how long he has none, and frames since it was struck. Only Toma's wears out. */
@@ -124,17 +132,18 @@ export class Fighter {
     this.command = {
       get x() { return me.act ? 0 : me.input.x; },
       get z() { return me.act ? 0 : me.input.z; },
-      get run() { return !me.act && me.input.run; },
-      get block() { return me.covering; },
-      get face() { return me.input.face; },
+      get run() { return !me.act && me.input.run && !me.archer?.busy; },
+      get block() { return me.covering || !!me.archer?.busy; },
+      get face() { return me.archer?.face ?? me.input.face; },
       get stick() { return me.input.stick; },
       take: (a) => {
         if (me.pass.delete(a)) return true;
-        if (me.act || me.bound || a === 'light' || a === 'heavy' || a === 'block' || a === 'heal' || a.startsWith('skill') || a === 'weapon1' || a === 'weapon2' || a === 'weapon3' || a === 'nextWeapon' || a === 'lastWeapon') return false;
+        if (me.act || me.bound || a === 'light' || a === 'heavy' || a === 'block' || a === 'heal' || a.startsWith('skill') || a.startsWith('weapon') || a === 'nextWeapon' || a === 'lastWeapon') return false;
         return me.input.take(a);
       },
     };
     figure.command = this.command;
+    if (team === 0) this.archer = new Archer(this);
     if (team === 1) {
       figure.mover.drawn = true;
       figure.mover.climbs = false;
@@ -189,7 +198,7 @@ export class Fighter {
   }
   /** Weapon raised in defence, held or just tapped. */
   get covering(): boolean {
-    return this.mover.drawn && !this.bound && (!this.act || this.act.guarded) && ((this.input.block && !this.ward.gone) || this.parryAge < COMBAT.parry.window + 3) && this.mover.mode !== 'dodge' && this.mover.mode !== 'roll';
+    return this.mover.drawn && !this.bound && (!this.act || this.act.guarded) && ((this.input.block && !this.ward.gone && this.arms !== 'bow') || this.parryAge < COMBAT.parry.window + 3) && this.mover.mode !== 'dodge' && this.mover.mode !== 'roll';
   }
   private get mine(): boolean {
     return this.team === 0;
@@ -219,7 +228,7 @@ export class Fighter {
   }
   /** Holding the guard up now. */
   get warded(): boolean {
-    return this.mine && this.covering && this.input.block && !this.ward.gone;
+    return this.mine && this.covering && this.input.block && !this.ward.gone && this.arms !== 'bow';
   }
   /** Takes a blow on the blade. False when that was too much for him. */
   bear(n: number): boolean {
@@ -264,7 +273,7 @@ export class Fighter {
     const pair = !!a && (a.name === 'finisher' || a.name === 'firstCut' || a.kind === 'finished');
     return {
       dodge: m.mode === 'dodge' || m.mode === 'roll' ? m.frame : 0, rolling: m.mode === 'roll', safe: m.safe,
-      parryAge: this.parryAge, blocking: this.covering && this.input.block && !this.ward.gone, off: wrap(this.bearing(from) - m.heading),
+      parryAge: this.parryAge, blocking: this.covering && this.input.block && !this.ward.gone && !(this.mine && this.arms === 'bow'), off: wrap(this.bearing(from) - m.heading),
       helpless: this.bound || !this.aware || (!!a && !a.guarded) || !m.drawn || m.mode === 'air' || m.mode === 'climb' || m.mode === 'hang', untouchable: this.dead || this.away || pair,
     };
   }
@@ -273,7 +282,7 @@ export class Fighter {
 
   private begin(kind: Act['kind'], name: string, frames: number, o: Partial<Act> = {}, blend = 0): Act {
     const act: Act = {
-      kind, name, frames, frame: 0, move: null, struck: new Set(), landed: false, bounced: false, x: 0, z: 0, push: 0, side: 1, travel: 0, aim: this.mover.heading, charge: 0, wait: 0, guarded: false, combo: 0, target: null, crit: false, fatal: false, ...o,
+      kind, name, frames, frame: 0, move: null, struck: new Set(), landed: false, bounced: false, x: 0, z: 0, push: 0, side: 1, travel: 0, aim: this.mover.heading, charge: 0, wait: 0, guarded: false, combo: 0, target: null, crit: false, fatal: false, pitch: 0, ...o,
     };
     this.act = act;
     this.parryAge = act.guarded ? this.parryAge : NEVER;
@@ -283,6 +292,11 @@ export class Fighter {
     const part: Part = {
       id: ++ids, blend, lead: { x: 0, z: 0 }, quick: kind === 'attack' ? 0.13 : 0.18,
       pose: (from, home) => {
+        if (act.move?.shoot) {
+          const { windup, active, recovery } = act.move;
+          const up = smooth(0, windup * 0.6, act.frame) * (1 - smooth(windup + active + recovery * 0.2, windup + active + recovery * 0.75, act.frame));
+          return { key: tilt(strike(act.move.shape ?? act.name, act.move, act.frame, from, home), act.pitch * up), feet: 0 };
+        }
         if (act.move) return { key: strike(act.move.shape ?? act.name, act.move, act.frame + act.charge * 0.02, from, home), feet: act.move.spin && act.frame > act.move.windup && act.frame <= act.move.windup + act.move.active ? 0.55 : 0 };
         const h = this.mover.heading;
         const [s, c] = [Math.sin(h), Math.cos(h)];
@@ -304,6 +318,7 @@ export class Fighter {
   attack(name: string, o: { wait?: number; combo?: number; crit?: boolean; fatal?: boolean } = {}): void {
     const move = MOVES[name];
     if (!move) throw new Error(`Unknown move ${name}`);
+    if (this.mine && this.arms === 'bow' && !move.shoot && !name.startsWith('bow')) this.blade();
     this.counter = this.side = 0;
     this.mover.crouched = false;
     if (move.out !== 'sheath') this.mover.hand = 'none';
@@ -312,6 +327,15 @@ export class Fighter {
     if (target) act.aim = this.bearing(target);
     else if (Math.hypot(this.input.x, this.input.z) > 0.3) act.aim = Math.atan2(this.input.x, this.input.z);
     this.fight.events.emit('begin', { who: this, move: name });
+  }
+
+  /** Up close the bow goes over his shoulder and the sword comes out in one movement. */
+  private blade(): void {
+    this.figure.arm('sword');
+    this.fit();
+    this.mover.drawn = true;
+    this.mover.hand = 'none';
+    for (const b of this.blades) this.trace(), b.was[0].copy(b.edge[0]), b.was[1].copy(b.edge[1]);
   }
 
   /** The locked target, or whoever stands closest to where he is pushing. */
@@ -347,6 +371,7 @@ export class Fighter {
 
   finish(o: Fighter): void {
     this.target = o;
+    if (this.mine && this.arms === 'bow') this.blade();
     const move = this.mine ? { ...MOVES.finisher!, shape: WEAPONS[this.arms].finisher } : MOVES.finisher!;
     this.counter = 0;
     this.begin('attack', 'finisher', total(move), { move, target: o, aim: this.bearing(o) });
@@ -404,6 +429,7 @@ export class Fighter {
     if (this.mine) this.mendWard(dt);
     this.heal(dt);
     this.listen();
+    this.archer?.step();
     if (this.act) this.perform(this.act, dt);
     this.figure.down = this.dead && (this.act?.frame ?? 0) > 24;
     const a = this.act;
@@ -614,10 +640,11 @@ export class Fighter {
     }
     // Hands are free in every gait, on the run, crouched and in the middle of a dash.
     if ((chain || !a) && m.mode !== 'climb' && m.mode !== 'hang' && m.hand !== 'sheathe') {
-      for (const [i, key] of (['weapon1', 'weapon2', 'weapon3'] as const).entries()) if (input.take(key)) this.wants = ARMS[i]!;
+      const mine = this.pack?.arms ?? ARMS.filter((n) => !WEAPONS[n].hidden);
+      for (const [i, key] of (['weapon1', 'weapon2', 'weapon3', 'weapon4'] as const).entries()) if (input.take(key) && mine.includes(ARMS[i]!)) this.wants = ARMS[i]!;
       // The mouse wheel goes round through all he carries.
       const by = input.take('nextWeapon') ? 1 : input.take('lastWeapon') ? -1 : 0;
-      if (by) this.wants = ARMS[(ARMS.indexOf(this.arms) + by + ARMS.length) % ARMS.length]!;
+      if (by) this.wants = mine[(mine.indexOf(this.arms) + by + mine.length) % mine.length]!;
       if (this.wants) {
         if (a) this.end();
         return this.arm(this.wants);
@@ -637,6 +664,13 @@ export class Fighter {
         return this.attack(w.heavy(m.guard));
       }
     }
+    if (this.arms === 'bow' && m.drawn && m.hand === 'none' && chain && (grounded || m.mode === 'air') && input.take('light')) {
+      // Somebody helpless within arm's reach gets the blade, everybody else an arrow.
+      const by = (o: Fighter): boolean => this.reach(o) < COMBAT.unseen.reach && Math.abs(wrap(this.bearing(o) - m.heading)) < 1.5;
+      if (grounded && this.fight.foes(this).some((o) => by(o) && (!o.aware || (o.broken && o.act!.name !== 'spent') || this.counter > 0))) return this.light(a);
+      if (a) this.end();
+      return this.archer!.press();
+    }
     if (m.mode === 'air' && !a && m.drawn && input.take('light')) return this.attack(w.jumping);
     if ((chain || (this.side > 0 && m.mode === 'dodge' && m.frame > 6)) && (grounded || this.side > 0) && m.mode !== 'climb' && m.mode !== 'hang' && input.take('light')) this.light(a);
   }
@@ -652,6 +686,7 @@ export class Fighter {
       this.target = blind;
       return this.attack(w.silent);
     }
+    if (this.arms === 'bow' && !m.drawn) return m.pull(COMBAT.swap);
     if (!m.drawn || m.hand === 'draw') {
       if (m.drawn && m.handFrame > 6) return;
       const near = foes.some((o) => this.reach(o) < COMBAT.assist.reach + 0.6);
@@ -738,6 +773,10 @@ export class Fighter {
     const f = a.frame;
     if (move.warn && f === w - move.warn && !a.wait) this.fight.events.emit('tell', { who: this, tell: move.tell });
     if (f === w && !a.wait) this.fight.events.emit('swing', { who: this, move: a.name });
+    if (move.shoot && f === w && !a.wait) {
+      if (this.archer) this.archer.volley(move.shoot);
+      else if (a.target) this.fight.arrows.fire(this, move, a.target);
+    }
     if (move.again?.some((g) => g.from === f)) {
       a.struck.clear();
       this.fight.events.emit('swing', { who: this, move: a.name });
@@ -748,6 +787,7 @@ export class Fighter {
     const lock = this.mine ? w - 1 : w - 7;
     if (t && f <= lock && !move.through) a.aim = this.bearing(t);
     if (t && move.through && f <= 2) a.aim = this.bearing(t);
+    if (move.shoot && f <= w) this.slope(a, t);
     drive.face = a.aim;
     drive.turn = this.mine ? 22 : 9;
     if (move.through && move.again && f > last + 4) {
@@ -763,6 +803,17 @@ export class Fighter {
       if (a.combo) this.comboLeft = COMBAT.comboGap;
       this.end();
     } else if (a.combo && f === last) this.comboLeft = COMBAT.comboGap + move.recovery;
+  }
+
+  /** Points a shot at whom it is meant for, up or down as well. */
+  private slope(a: Act, t: Fighter | null): void {
+    if (this.archer) {
+      a.aim = this.archer.heading;
+      a.pitch = this.archer.view.pitch;
+    } else if (t && !SHOTS[a.move!.shoot!].lob) {
+      const [p, q] = [Arrows.chest(this), Arrows.chest(t)];
+      a.pitch += (clamp(Math.atan2(q.y - p.y, Math.hypot(q.x - p.x, q.z - p.z)), -1, 1) - a.pitch) * 0.2;
+    }
   }
 
   /** The step that carries an attack to its target. */

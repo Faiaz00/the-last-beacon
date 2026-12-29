@@ -16,6 +16,8 @@ export interface Command {
   take(a: Action): boolean;
   /** The heavy attack is being held to charge, or the light attack for a first cut. */
   held?(a: Action): boolean;
+  /** Where his eyes are, and which way they look, for aiming. */
+  sight?: { x: number; y: number; z: number; dx: number; dy: number; dz: number } | null;
 }
 export const REST_COMMAND: Command = { x: 0, z: 0, run: false, block: false, face: null, take: () => false };
 

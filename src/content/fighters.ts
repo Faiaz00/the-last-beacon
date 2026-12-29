@@ -43,6 +43,10 @@ export interface Kind {
   steady?: number;
   phases?: readonly Phase[];
   title?: string;
+  /** Shoots: how near he lets anybody come, and from how far he likes it best. */
+  range?: readonly [number, number];
+  /** Sees this many times as far as others. */
+  eyes?: number;
   /** Learns the weapon that hurts him most and covers against it. */
   learns?: boolean;
 }

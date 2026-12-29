@@ -616,7 +616,7 @@ function buildVeteran(): Body {
 
 export type Who = 'toma' | 'ise' | 'seoyun' | 'kiku' | 'masanari' | 'arslan' | 'naidan' | 'swordsman' | 'shield' | 'spearman' | 'archer' | 'brute' | 'thrower' | 'veteran' | Folk;
 
-export const CAST: Record<Who, { name: string; build: (worn?: number) => Body }> = {
+export const CAST: Record<Who, { name: string; build: (worn?: number, bow?: boolean) => Body }> = {
   toma: { name: 'Toma', build: buildToma },
   ise: { name: 'Ise', build: buildIse },
   seoyun: { name: 'Seo-yun', build: buildSeoyun },

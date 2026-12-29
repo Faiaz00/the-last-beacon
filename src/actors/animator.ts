@@ -4,7 +4,7 @@ import type { Arms } from '../content/weapons';
 import { clamp, damp, lerp, smooth } from '../core/math';
 import { Footwork, type Step, type Walker } from './footwork';
 import { wrap, type Grip, type Mover } from './mover';
-import { carry, GUARD_POSE, mixDir, mixKey, sheathed, stance, toPose, V, type Key, type Life, type PoseName } from './poses';
+import { carry, GUARD_POSE, mixDir, mixKey, sheathed, stance, toPose, V, type Archery, type Key, type Life, type PoseName } from './poses';
 import { REST, SHIN, THIGH, type Pose } from './skeleton';
 
 /** How one kind of person stands and walks. */
@@ -18,6 +18,8 @@ export interface Manner {
   /** Fighting stance and block of people who do not use the three guards. */
   ready?: PoseName | undefined;
   cover?: PoseName | undefined;
+  /** What he fights with, when it is not in the right hand. */
+  arms?: Arms;
 }
 
 /** An action that takes over the body, such as an attack. */
@@ -46,6 +48,8 @@ export class Animator {
   y = 0;
   readonly landed: Step[] = [];
   arms: Arms = 'sword';
+  /** Kept up to date by whoever shoots. */
+  bow: Archery | null = null;
   private lagY = 0;
   private climbRate = 0;
   private wasAir = false;
@@ -79,7 +83,9 @@ export class Animator {
   private lvz = 0;
   private fresh = true;
 
-  constructor(readonly manner: Manner) {}
+  constructor(readonly manner: Manner) {
+    this.arms = manner.arms ?? 'sword';
+  }
 
   /** `gaze` is a point in the world worth looking at. */
   step(dt: number, m: Mover, t: number, gust: number, floor: (x: number, z: number, y: number) => number, gaze: THREE.Vector3 | null, block: boolean, part: Part | null = null): Pose {
@@ -103,7 +109,7 @@ export class Animator {
     this.wave = damp(this.wave, Math.cos(2 * Math.PI * feet.phase) * feet.gait, 24, dt);
     this.bob = damp(this.bob, Math.cos(2 * beat) * feet.gait, 30, dt);
     this.roll = damp(this.roll, Math.cos(beat) * feet.gait, 24, dt);
-    const life: Life = { arms: this.arms, t, gust, phase: feet.phase, wave: this.wave, pace, goX: v > 0.1 ? (m.vx * c - m.vz * s) / v : 0, goZ: v > 0.1 ? (m.vx * s + m.vz * c) / v : 1 };
+    const life: Life = { ...(this.bow ? { bow: this.bow } : {}), arms: this.arms, t, gust, phase: feet.phase, wave: this.wave, pace, goX: v > 0.1 ? (m.vx * c - m.vz * s) / v : 0, goZ: v > 0.1 ? (m.vx * s + m.vz * c) / v : 1 };
 
     // 1. What the body is doing underneath any special action.
     const [name, base] = this.ground(m, life, block);
@@ -245,6 +251,11 @@ export class Animator {
   private ground(m: Mover, o: Life, block: boolean): [string, Key] {
     const { idle, walk, ready, cover } = this.manner;
     if (m.onBeam && !m.drawn) return ['balance', stance('balance', o)];
+    if (this.bow && this.arms === 'bow' && m.drawn) {
+      // The bow goes wherever his feet go. Low down he shoots from the knees.
+      if (m.crouched) return ['bowLow', carry(stance('bowAim', o), V(0, -0.27, 0), V(0.05, 0, 0))];
+      return m.running && this.bow.up < 0.05 && m.mode !== 'act' ? this.keep('bowReady', o) : ['bowReady', stance('bowReady', o)];
+    }
     if (m.crouched) return m.drawn ? ['crouchArmed', stance('crouchArmed', o)] : ['crouch', stance('crouch', o)];
     if (m.drawn) {
       const steady = m.mode === 'act';
@@ -284,6 +295,11 @@ export class Animator {
     const empty = m.speed > 0.25 ? stance(m.crouched ? 'crouch' : 'travel', o) : stance(m.crouched ? 'crouch' : this.manner.idle, o);
     const home = sheathed(empty);
     const onHilt = (pull: number): Key => {
+      if (this.arms === 'bow') {
+        // The left hand takes it off the back and swings it round to the front.
+        const grip = home.grip.clone().lerp(V(0.42, 1.34, 0.12), pull);
+        return { ...empty, handL: { p: grip.clone().add(V(0.03, 0, 0.05)), grip: home.along.clone(), pole: V(1, 0.2, -0.3) }, blade: { grip, along: mixDir(home.along, V(-0.1, 1, 0), pull), edge: mixDir(home.edge, V(0.9, 0, 0.3), pull) } };
+      }
       if (this.arms !== 'sword') {
         // Short weapons come off the belt with one quick pull forward.
         const grip = home.grip.clone().addScaledVector(home.along, -pull * 0.22).add(V(-0.06 * pull, 0.1 * pull, 0.12 * pull));

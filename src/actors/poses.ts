@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { Guard } from '../content/movement';
-import { clamp, lerp } from '../core/math';
+import { clamp, lerp, smooth } from '../core/math';
 import type { Arms } from '../content/weapons';
-import { DAGGER_BELT, STICK_BELT, type Pose } from './skeleton';
+import { BOW_BACK, BRACE, DAGGER_BELT, REST, STICK_BELT, type Pose } from './skeleton';
 
 export const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
@@ -21,6 +21,9 @@ export interface FootKey { p: THREE.Vector3; yaw: number; pitch: number }
 const SHEATH: Blade = { grip: V(0.225, 0.035, 0.16), along: V(0.06, -0.24, -1), edge: V(0, -1, 0) };
 const DAGGERS: Blade = { grip: DAGGER_BELT.grip.clone().multiply(V(-1, 1, 1)), along: DAGGER_BELT.along.clone().multiply(V(-1, 1, 1)), edge: V(0, -1, 0.3) };
 const STICKS: Blade = { grip: STICK_BELT.grip, along: STICK_BELT.along, edge: V(0, -1, 0.3) };
+/** What a raised bow turns around when he aims up or down. */
+const SIGHT = V(0, 1.4, 0);
+const ASIDE = V(1, 0, 0);
 const SHEATH_FRAME = bladeFrame(SHEATH.grip, SHEATH.along, SHEATH.edge);
 
 /** One complete body shape made of plain numbers, so any two can be blended. Turns are x, y, z angles. */
@@ -39,6 +42,8 @@ export interface Key {
   blade: Blade | null;
   /** Which weapon that is. */
   arms?: Arms;
+  /** What the right hand has of an arrow and a string, 0 to 1. */
+  nock?: number;
   /** Rotation of the whole body around the hips, for rolls. */
   spin: number;
 }
@@ -57,12 +62,16 @@ export interface Life {
   /** Movement direction in body space. */
   goX: number;
   goZ: number;
+  /** What he does with a bow just now. */
+  bow?: Archery;
 }
+/** Raised 0 to 1, pulled 0 to 1, how much of an arrow is on the string, and how far up it points in radians. */
+export interface Archery { up: number; pull: number; load: number; pitch: number }
 
 export type PoseName =
   | 'stand' | 'lowered' | 'guardMiddle' | 'guardHigh' | 'guardLow' | 'sabreReady' | 'travel' | 'travelArmed' | 'crouch' | 'crouchArmed' | 'balance' | 'block'
   | 'spear' | 'shield' | 'archer' | 'brute' | 'thrower' | 'twin' | 'proud' | 'heavy' | 'plain' | 'small' | 'folded' | 'staff' | 'sweep' | 'pray' | 'bound'
-  | 'sabreCover' | 'spearReady' | 'spearCover' | 'daggerReady' | 'daggerCover' | 'chuckReady' | 'chuckCover' | 'bruteCover';
+  | 'sabreCover' | 'spearReady' | 'spearCover' | 'daggerReady' | 'daggerCover' | 'chuckReady' | 'chuckCover' | 'bruteCover' | 'bowReady' | 'bowAim';
 
 const hand = (p: THREE.Vector3, grip: THREE.Vector3, pole: THREE.Vector3): HandKey => ({ p, grip, pole });
 const foot = (x: number, z: number, yaw: number): FootKey => ({ p: V(x, 0.085, z), yaw, pitch: 0 });
@@ -79,6 +88,42 @@ export function twoHands(grip: THREE.Vector3, along: THREE.Vector3, edge: THREE.
 
 /** The left hand resting on the sheath. */
 const onSheath = (up = 0): HandKey => hand(V(0.255, 0.985 + up, 0.2), V(0.02, 0.15, 1), V(1, -0.2, -0.75));
+
+const UP = V(0, 1, 0);
+/** The long bow, held low with an arrow on the string, or raised and pulled along the line he looks. */
+function archery(k: Key, breath: number, b: Archery, raised: boolean): Key {
+  const { pull, load } = b;
+  const pitch = raised ? b.pitch : 0;
+  k.hips.set(0, (raised ? 0.885 : 0.87) + 0.004 * breath, raised ? -0.03 : 0);
+  k.turn.set(0.02, raised ? -0.62 : -0.5, 0);
+  k.spine.set(0.03 - pitch * 0.35, raised ? -0.24 : -0.12, 0);
+  k.chest.set(-0.03 - 0.012 * breath - pitch * 0.35, raised ? -0.34 : -0.1, 0);
+  k.head.set(-0.02 - pitch * 0.2, raised ? 1.08 : 0.62, raised ? -0.06 : 0);
+  const about = (p: THREE.Vector3): THREE.Vector3 => p.sub(SIGHT).applyAxisAngle(ASIDE, -pitch).add(SIGHT);
+  const grip = raised ? about(V(0.05, 1.45 + 0.003 * breath, 0.69)) : V(0.27, 1.02 + 0.006 * breath, 0.42);
+  const along = (raised ? V(-0.13, 1, 0) : V(-0.62, 0.74, 0.12)).normalize();
+  const edge = raised ? V(0.02, 0, 1) : V(0.18, -0.12, 1).normalize();
+  if (raised) [along, edge].forEach((d) => d.applyAxisAngle(ASIDE, -pitch));
+  k.handL = hand(grip.clone().add(raised ? about(V(0, 1.38, -0.07)).sub(about(V(0, 1.4, 0))) : V(0.02, 0.05, -0.06)), along, raised ? V(0.8, -0.7, 0) : V(0.8, -0.5, -0.4));
+  // Where the fingers are with the string between them, and where they are without.
+  const string = grip.clone().addScaledVector(edge, -BRACE).addScaledVector(along, 0.02);
+  const back = raised ? 0.53 * pull : 0;
+  const pinch = string.addScaledVector(edge, -back).addScaledVector(UP, 0.03 * pull);
+  const from = raised ? V(-0.24 * (1 - pull * 0.6), -0.03, -1 + pull * 0.05).applyAxisAngle(ASIDE, -pitch) : V(-0.7, 0.1, -0.7);
+  const wrist = pinch.clone().addScaledVector(from.normalize(), 0.1);
+  const pole = raised ? V(-0.75, 0.15 + 0.25 * pull, -0.9) : V(-0.8, -0.4, -0.7);
+  // The next arrow comes over the right shoulder.
+  const quiver = V(-0.2, 1.6, -0.12);
+  const free = raised ? V(-0.24, 1.44, -0.08) : V(-0.3, 1.05, 0.2);
+  const [there, home] = [smooth(0, 0.45, load), smooth(0.5, 1, load)];
+  const p = home > 0 ? quiver.clone().lerp(wrist, home).add(V(-0.12 * Math.sin(Math.PI * home), 0.02, 0)) : free.lerp(quiver, there);
+  k.handR = hand(p, V(0.2, 0.75, 0.4), pole.lerp(V(-1, 0.6, 0.1), Math.sin(Math.PI * Math.min(1, load))));
+  k.nock = load < 0.5 ? 0 : 0.35 + 0.65 * smooth(0.55, 1, load);
+  k.footL = foot(0.12, 0.27, -0.2);
+  k.footR = foot(-0.15, -0.25, -1.2);
+  k.blade = { grip, along, edge };
+  return k;
+}
 
 /** Stances breathe: every one of them moves a little all the time. */
 export function stance(name: PoseName, o: Life): Key {
@@ -381,6 +426,7 @@ export function stance(name: PoseName, o: Life): Key {
       return k;
     }
     case 'archer': {
+      // The bow is in his left hand, whatever else he may own.
       // Half-turned, bow forward in the left hand, arrow hand at the string.
       const k = stand();
       const sway = Math.sin(t * 0.9) * 0.012;
@@ -392,11 +438,17 @@ export function stance(name: PoseName, o: Life): Key {
       const grip = V(0.18, 1.12 + sway, 0.56);
       const along = V(-0.24, 0.95, 0.14).normalize();
       k.handL = hand(grip.clone(), along, V(0.7, -0.7, -0.1));
-      k.handR = hand(V(-0.18, 1.12 + sway, 0.32), V(0.3, 0.6, 0.5), V(-0.8, -0.3, -0.7));
+      k.handR = hand(V(0.05, 1.12 + sway, 0.31), V(0.3, 0.6, 0.5), V(-0.8, -0.3, -0.7));
+      k.nock = 1;
       k.footL = foot(0.14, 0.26, -0.25);
       k.footR = foot(-0.16, -0.26, -1.25);
       k.blade = { grip, along, edge: V(0.1, -0.12, 1) };
       return k;
+    }
+    case 'bowReady':
+    case 'bowAim': {
+      const b = o.bow ?? { up: name === 'bowAim' ? 1 : 0, pull: name === 'bowAim' ? 1 : 0, load: 1, pitch: 0 };
+      return mixKey(archery(stand(), breath, b, false), archery(stand(), breath, b, true), b.up * b.up * (3 - 2 * b.up));
     }
     case 'brute': {
       const k = stand();
@@ -556,8 +608,14 @@ export function mixDir(a: THREE.Vector3, b: THREE.Vector3, t: number): THREE.Vec
 }
 
 /** Where the blade is while it hangs in its sheath. */
-export function sheathed(k: Pick<Key, 'hips' | 'turn' | 'arms'>): Blade {
+export function sheathed(k: Pick<Key, 'hips' | 'turn' | 'arms'> & Partial<Pick<Key, 'spine' | 'chest'>>): Blade {
   const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(k.turn.x, k.turn.y, k.turn.z)).setPosition(k.hips);
+  if (k.arms === 'bow') {
+    // Over the bent trunk to the back.
+    const at = (v: THREE.Vector3 | undefined, up: THREE.Vector3): THREE.Matrix4 => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(v?.x, v?.y, v?.z)).setPosition(up);
+    m.multiply(at(k.spine, REST.spine.clone().sub(REST.hips))).multiply(at(k.chest, REST.chest.clone().sub(REST.spine)));
+    return { grip: BOW_BACK.grip.clone().applyMatrix4(m), along: BOW_BACK.along.clone().transformDirection(m), edge: BOW_BACK.edge.clone().transformDirection(m) };
+  }
   const b = k.arms === 'daggers' ? DAGGERS : k.arms === 'nunchucks' ? STICKS : SHEATH;
   return { grip: b.grip.clone().applyMatrix4(m), along: b.along.clone().transformDirection(m), edge: b.edge.clone().transformDirection(m) };
 }
@@ -575,8 +633,18 @@ export function mixKey(a: Key, b: Key, t: number): Key {
     hips: mixV(a.hips, b.hips, t), turn: mixV(a.turn, b.turn, t), spine: mixV(a.spine, b.spine, t), chest: mixV(a.chest, b.chest, t), head: mixV(a.head, b.head, t),
     handL: mixHand(a.handL, b.handL, t), handR: mixHand(a.handR, b.handR, t),
     footL: mixFoot(a.footL, b.footL, t), footR: mixFoot(a.footR, b.footR, t),
-    blade, arms: b.arms ?? a.arms, spin: lerp(a.spin, b.spin, t),
+    blade, arms: b.arms ?? a.arms, nock: lerp(a.nock ?? 0, b.nock ?? 0, t), spin: lerp(a.spin, b.spin, t),
   };
+}
+
+/** Turns arms and bow up or down around the shoulders, to shoot at somebody higher or lower. */
+export function tilt(k: Key, pitch: number): Key {
+  if (Math.abs(pitch) < 1e-3 || !k.blade) return k;
+  const about = (p: THREE.Vector3): THREE.Vector3 => p.clone().sub(SIGHT).applyAxisAngle(ASIDE, -pitch).add(SIGHT);
+  const turned = (d: THREE.Vector3): THREE.Vector3 => d.clone().applyAxisAngle(ASIDE, -pitch);
+  const hold = (h: HandKey): HandKey => ({ p: about(h.p), grip: turned(h.grip), pole: turned(h.pole) });
+  const bent = (v: THREE.Vector3, by: number): THREE.Vector3 => V(v.x - pitch * by, v.y, v.z);
+  return { ...k, spine: bent(k.spine, 0.35), chest: bent(k.chest, 0.35), head: bent(k.head, 0.2), handL: hold(k.handL), handR: hold(k.handR), blade: { grip: about(k.blade.grip), along: turned(k.blade.along), edge: turned(k.blade.edge) } };
 }
 
 /** Adds movement on top of a pose: the hips shift and lean, and the arms and blade go with them. */
@@ -601,7 +669,7 @@ export function toPose(k: Key): Pose {
     handR: { p: k.handR.p.clone(), grip: k.handR.grip.clone(), pole: k.handR.pole.clone() },
     footL: { p: k.footL.p.clone(), yaw: k.footL.yaw, pitch: k.footL.pitch },
     footR: { p: k.footR.p.clone(), yaw: k.footR.yaw, pitch: k.footR.pitch },
-    arms: k.arms ?? 'sword', weapon: blade, sheath: SHEATH_FRAME,
+    arms: k.arms ?? 'sword', weapon: blade, nock: k.nock ?? 0, sheath: SHEATH_FRAME,
   };
   if (Math.abs(k.spin) > 1e-4) {
     const r = new THREE.Matrix4().makeRotationX(k.spin);

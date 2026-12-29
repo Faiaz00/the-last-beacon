@@ -5,6 +5,7 @@ import { COMBAT } from '../content/moves';
 import type { Fight } from '../combat/fight';
 import type { Fighter } from '../combat/fighter';
 import type { Bout } from '../combat/bout';
+import { QUIVER } from '../content/bow';
 import { loot, RARITIES, type Prize } from '../content/chests';
 import { CHARMS, ITEMS, KEYS, type CharmName, type ItemName, type KeyName } from '../content/items';
 import { WEAPONS } from '../content/weapons';
@@ -109,6 +110,7 @@ export class Roam {
       actor.mover.place(held.to[0], held.to[1], person.heading);
     }
     this.gather();
+    fight.player.pack!.stock();
     // Groups that were beaten before anybody looked for keys on them.
     for (const i of journey.cleared.get(place.id) ?? []) this.keys(i, true);
   }
@@ -275,8 +277,16 @@ export class Roam {
       this.events.emit('take', { what });
       this.keep();
     }));
+    next(0.35, () => this.arrows(3 + rank, c.x, from, c.z));
     if (got.prize) next(0.6 + got.items.length * 0.55, () => this.award(got.prize!));
     this.keep();
+  }
+
+  /** For the quiver, if he has one. */
+  private arrows(n: number, x: number, y: number, z: number): void {
+    const pack = this.fight.player.pack!;
+    if (!pack.found.has('bow') || !(n = pack.gather(n))) return;
+    this.fight.events.emit('gather', { at: new THREE.Vector3(x, y, z), n });
   }
 
   /** Something there is only one of. */
@@ -284,6 +294,9 @@ export class Roam {
     const me = this.fight.player;
     if ('arms' in p) {
       me.pack!.found.add(p.arms);
+      if (p.arms === 'bow') me.pack!.gather(QUIVER.start);
+      me.wants = p.arms;
+      this.world.dress(me.pack!.gear.armour, me.pack!.found.has('bow'));
       this.hud.pop(p.arms);
       this.hud.say(WEAPONS[p.arms].name, WEAPONS[p.arms].note, 4.5);
     } else {

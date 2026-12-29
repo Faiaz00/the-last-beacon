@@ -19,6 +19,7 @@ import { Effects } from './effects';
 import type { Journey } from './journey';
 import { Settings } from './settings';
 import { Roam } from './roam';
+import { BOW } from '../content/bow';
 import { FINAL } from '../content/ending';
 import { GAIN, GEAR } from '../content/gear';
 import { VIEW_REACH } from '../content/settings';
@@ -76,8 +77,10 @@ export class Play {
     // Through a floor nobody can be fought. Up a slope or from a wall he can, if there is a line.
     this.pilot.sees = (a) => {
       const up = Math.abs(a.mover.y - me.mover.y);
-      return (up < 1.7 || Math.hypot(a.mover.x - me.mover.x, a.mover.z - me.mover.z) > up * 2.6) && this.fight.place.open(me.mover, a.mover);
+      return (up < 1.7 || this.fight.player.arms === 'bow' || Math.hypot(a.mover.x - me.mover.x, a.mover.z - me.mover.z) > up * 2.6) && this.fight.place.open(me.mover, a.mover);
     };
+    // A bow reaches further than a sword, and so do his eyes.
+    this.pilot.reachOf = () => (this.fight.player.arms === 'bow' && me.mover.drawn ? BOW.far : 13);
     this.rig = new CameraRig(world.solids);
     this.effects = new Effects(world, this.fight, this.rig, pipe.glyphs.big);
     this.hud = new Hud(pipe.text, world, this.fight, this.bout, input);
@@ -171,6 +174,9 @@ export class Play {
     }
     input.poll(dt);
     const me = fight.player;
+    const { position: o } = this.rig.camera;
+    const d = this.rig.camera.getWorldDirection(this.aim);
+    pilot.sight = { x: o.x, y: o.y, z: o.z, dx: d.x, dy: d.y, dz: d.z };
     pilot.step(this.rig.yaw);
     // Whoever speaks with somebody stays where he is.
     if (this.roam?.talking) pilot.x = pilot.z = 0;
@@ -189,7 +195,7 @@ export class Play {
       else {
         const c = wheel.end();
         if (c && 'arms' in c) {
-          if (c.arms !== me.arms || !me.mover.drawn) input.presses.press((['weapon1', 'weapon2', 'weapon3'] as const)[ARMS.indexOf(c.arms)]!);
+          if (c.arms !== me.arms || !me.mover.drawn) input.presses.press((['weapon1', 'weapon2', 'weapon3', 'weapon4'] as const)[ARMS.indexOf(c.arms)]!);
         } else if (c) {
           me.pack!.item = c.item;
           if (me.pack!.items[c.item]) this.hud.pop(c.item, { to: 'food' });
@@ -360,7 +366,7 @@ export class Play {
         me.fit();
         if (o.gear === 'armour') {
           me.health = Math.min(me.kind.health, me.health + GAIN.health);
-          this.world.dress(pack.gear.armour);
+          this.world.dress(pack.gear.armour, pack.found.has('bow'));
         }
         book.answer(`${GEAR[o.gear].names[pack.gear[o.gear]]!}: ${GEAR[o.gear].effect(pack.gear[o.gear])}`, true);
         break;
@@ -399,15 +405,17 @@ export class Play {
     this.flow = flow < this.flow ? flow : this.flow > 0.98 ? 1 : damp(this.flow, flow, 14, dt);
     const look = this.input.takeLook();
     if (this.still && (this.book.open || this.menu.open)) this.read(dt);
+    const { aiming } = fight.player.archer!;
     if (this.wheel.open) this.wheel.push(look.x, look.y);
-    else if (!this.still) rig.turn(look.x, look.y);
+    // Past an arrow the world turns more slowly.
+    else if (!this.still) rig.turn(look.x * (aiming ? 0.55 : 1), look.y * (aiming ? 0.55 : 1));
     const act = fight.player.act;
     const near = fight.hunters().filter((f) => fight.player.reach(f) < 9).length;
     if (this.resting) rig.yaw += dt * 0.05;
     rig.wall = m.mode === 'hang';
-    rig.mode = this.resting ? 'title' : this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.mode === 'hang' ? 'climb' : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
+    rig.mode = this.resting ? 'title' : this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : aiming ? 'aim' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.mode === 'hang' ? 'climb' : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
     const other = this.roam?.partner ?? pilot.target ?? (act?.name === 'finisher' ? (act.target!.figure as Actor) : null);
-    const target = other ? other.seen(alpha, this.aim) : null;
+    const target = other && !(aiming && other === pilot.target) ? other.seen(alpha, this.aim) : null;
     rig.update(dt, { at: this.at, heading: m.heading, speed: m.speed }, target);
     // With a wall right behind him the view is inside his collar: better without him.
     if (this.world.player.hidden !== rig.close) this.world.player.hidden = rig.close;

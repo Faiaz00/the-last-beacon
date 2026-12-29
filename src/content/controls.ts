@@ -1,13 +1,13 @@
 export type Action =
   | 'forward' | 'back' | 'left' | 'right' | 'run' | 'crouch' | 'jump' | 'dodge' | 'interact'
-  | 'light' | 'heavy' | 'block' | 'lock' | 'nextTarget' | 'weapon1' | 'weapon2' | 'weapon3' | 'wheel' | 'map' | 'guardTurn' | 'nextWeapon' | 'lastWeapon'
+  | 'light' | 'heavy' | 'block' | 'lock' | 'nextTarget' | 'weapon1' | 'weapon2' | 'weapon3' | 'weapon4' | 'wheel' | 'map' | 'guardTurn' | 'nextWeapon' | 'lastWeapon'
   | 'guardHigh' | 'guardMiddle' | 'guardLow' | 'skill1' | 'skill2' | 'skill3' | 'heal' | 'bag' | 'menu';
 
 /** Keyboard codes, mouse buttons (Mouse0 left, Mouse1 middle, Mouse2 right) and wheel turns. */
 export const KEYS: Record<Action, readonly string[]> = {
   forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   run: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC'], jump: ['Space'], dodge: ['KeyQ'], interact: ['KeyE'],
-  light: ['Mouse0'], heavy: ['KeyF'], block: ['Mouse2'], lock: ['Mouse1'], nextTarget: ['KeyT'], weapon1: ['Digit1'], weapon2: ['Digit2'], weapon3: ['Digit3'], wheel: ['Tab'], map: ['KeyM'],
+  light: ['Mouse0'], heavy: ['KeyF'], block: ['Mouse2'], lock: ['Mouse1'], nextTarget: ['KeyT'], weapon1: ['Digit1'], weapon2: ['Digit2'], weapon3: ['Digit3'], weapon4: ['Digit4'], wheel: ['Tab'], map: ['KeyM'],
   guardTurn: ['KeyG'], nextWeapon: ['WheelDown'], lastWeapon: ['WheelUp'], guardHigh: [], guardMiddle: [], guardLow: [],
   skill1: ['KeyZ'], skill2: ['KeyX'], skill3: ['KeyV'], heal: ['KeyR'], bag: ['KeyI', 'KeyB'], menu: ['Escape'],
 };

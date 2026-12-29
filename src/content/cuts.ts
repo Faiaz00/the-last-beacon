@@ -24,6 +24,8 @@ export interface CutKey {
   ld?: readonly [number, number];
   /** Places of both hands along a long shaft. */
   on?: readonly [number, number];
+  /** What the right hand has of arrow and string, 0 to 1. Below zero a thrown thing has left it. */
+  n?: number;
   /** Comes to rest here instead of passing through. */
   still?: boolean;
   /** Direction of the edge for thrusts, where the path does not tell. */
@@ -32,16 +34,62 @@ export interface CutKey {
   look?: readonly [number, number];
 }
 export interface Cut {
-  hold: 'two' | 'one' | 'shaft' | 'pair';
+  /** 'bow': the left hand has the weapon, and `l` is the right one at the string. */
+  hold: 'two' | 'one' | 'shaft' | 'pair' | 'bow';
   keys: readonly CutKey[];
 }
 
 const two = (...keys: CutKey[]): Cut => ({ hold: 'two', keys });
 const one = (...keys: CutKey[]): Cut => ({ hold: 'one', keys });
 const shaft = (...keys: CutKey[]): Cut => ({ hold: 'shaft', keys });
+const bow = (...keys: CutKey[]): Cut => ({ hold: 'bow', keys });
+const AHEAD = [0, 0, 1] as const;
 
 export const CUTS: Record<string, Cut> = {
   ...ARTS,
+  // Raise, pull to the cheek, hold, let go, and fetch the next one.
+  bowShot: bow(
+    { t: 0.26, g: [0.1, 1.32, 0.6], d: [-90, 80], e: AHEAD, l: [0.01, 1.34, 0.33], tw: -1.05, y: 0.88, lead: 1, sp: 0.26, n: 1 },
+    { t: 0.7, g: [0.05, 1.44, 0.69], d: [-90, 83], e: AHEAD, l: [-0.06, 1.48, -0.09], tw: -1.2, y: 0.87, f: -0.03, lead: 1, sp: 0.3, n: 1, still: true },
+    { t: 1, g: [0.05, 1.44, 0.7], d: [-90, 83], e: AHEAD, l: [-0.06, 1.48, -0.11], tw: -1.22, y: 0.865, f: -0.03, lead: 1, sp: 0.3, n: 1, still: true },
+    { t: 1.05, g: [0.05, 1.45, 0.71], d: [-90, 83], e: AHEAD, l: [-0.14, 1.47, -0.15], tw: -1.2, y: 0.87, f: -0.03, lead: 1, sp: 0.3, n: 0 },
+    { t: 2.1, g: [0.05, 1.4, 0.68], d: [-90, 78], e: AHEAD, l: [-0.27, 1.42, -0.16], tw: -1.15, y: 0.875, f: -0.03, lead: 1, sp: 0.3, n: 0, still: true },
+    { t: 2.42, g: [0.12, 1.3, 0.62], d: [-85, 76], e: AHEAD, l: [-0.3, 1.12, -0.16], tw: -1.0, y: 0.88, lead: 1, sp: 0.26, n: 0 },
+    { t: 2.5, g: [0.12, 1.28, 0.62], d: [-80, 76], e: AHEAD, l: [-0.31, 1.13, -0.17], tw: -1.0, y: 0.88, lead: 1, sp: 0.26, n: 0.36 },
+    { t: 2.82, g: [0.16, 1.16, 0.58], d: [-70, 76], e: AHEAD, l: [0.02, 1.2, 0.28], tw: -0.98, y: 0.89, lead: 1, sp: 0.26, n: 0.85 },
+  ),
+  // The same, into the sky.
+  bowSky: bow(
+    { t: 0.3, g: [0.08, 1.5, 0.6], d: [180, 74], e: [0, 0.3, 1], l: [0.0, 1.42, 0.32], tw: -1.05, ln: -0.05, y: 0.86, lead: 1, sp: 0.28, n: 1 },
+    { t: 0.75, g: [0.08, 1.88, 0.42], d: [180, 32], e: [0, 0.85, 0.53], l: [-0.08, 1.43, -0.05], tw: -1.2, ln: -0.28, y: 0.83, f: -0.05, lead: 1, sp: 0.34, n: 1, still: true },
+    { t: 1, g: [0.08, 1.885, 0.42], d: [180, 32], e: [0, 0.85, 0.53], l: [-0.08, 1.41, -0.06], tw: -1.22, ln: -0.29, y: 0.825, f: -0.05, lead: 1, sp: 0.34, n: 1, still: true },
+    { t: 1.05, g: [0.08, 1.89, 0.43], d: [180, 32], e: [0, 0.85, 0.53], l: [-0.16, 1.38, -0.14], tw: -1.2, ln: -0.28, y: 0.83, f: -0.05, lead: 1, sp: 0.34, n: 0 },
+    { t: 2.2, g: [0.08, 1.74, 0.52], d: [180, 50], e: [0, 0.6, 0.8], l: [-0.28, 1.36, -0.12], tw: -1.1, ln: -0.16, y: 0.85, f: -0.03, lead: 1, sp: 0.3, n: 0, still: true },
+  ),
+  // The bow as a staff, across and away.
+  bowShove: bow(
+    { t: 0.62, g: [0.34, 1.3, 0.14], d: [128, 58], e: [0, 0.2, 1], l: [-0.2, 1.2, 0.3], tw: 0.75, ln: 0.06, y: 0.82, lead: 1, sp: 0.3, n: 0, still: true },
+    { t: 1.05, g: [0.24, 1.32, 0.42], d: [48, 34], l: [-0.28, 1.16, 0.16], tw: 0.1, ln: 0.14, y: 0.8, f: 0.05, lead: 1, sp: 0.4, n: 0 },
+    { t: 1.5, g: [0.04, 1.28, 0.56], d: [-18, 12], l: [-0.32, 1.1, 0.0], tw: -0.5, ln: 0.18, y: 0.79, f: 0.09, lead: 1, sp: 0.44, n: 0 },
+    { t: 2, g: [-0.08, 1.2, 0.5], d: [-74, 2], l: [-0.34, 1.06, -0.08], tw: -0.85, ln: 0.14, y: 0.8, f: 0.07, lead: 1, sp: 0.42, n: 0 },
+    { t: 2.4, g: [0.0, 1.18, 0.5], d: [-88, 40], l: [-0.33, 1.05, -0.04], tw: -0.9, ln: 0.08, y: 0.83, f: 0.03, lead: 1, sp: 0.34, n: 0, still: true },
+  ),
+  // Swings the pot back, leans away, and throws it high.
+  clayLob: one(
+    { t: 0.4, g: [-0.44, 1.3, -0.1], d: [180, 74], l: [0.3, 1.3, 0.42], ld: [0, 30], tw: -0.7, ln: -0.04, y: 0.85, f: -0.06, lead: 1, sp: 0.3, n: 0 },
+    { t: 0.8, g: [-0.42, 1.52, -0.3], d: [180, 40], l: [0.24, 1.5, 0.46], ld: [0, 40], tw: -1.0, ln: -0.14, y: 0.8, f: -0.12, lead: 1, sp: 0.4, n: 0, still: true },
+    { t: 1, g: [-0.2, 1.86, 0.16], d: [0, 70], l: [0.32, 1.2, 0.2], ld: [20, 0], tw: 0.05, ln: 0.06, y: 0.84, f: 0.06, lead: 1, sp: 0.46, n: 0 },
+    { t: 1.3, g: [-0.12, 1.78, 0.36], d: [0, 40], l: [0.34, 1.12, 0.08], ld: [20, -10], tw: 0.4, ln: 0.16, y: 0.83, f: 0.1, lead: 1, sp: 0.48, n: -1 },
+    { t: 2.1, g: [0.06, 1.2, 0.5], d: [20, 10], l: [0.36, 1.04, -0.04], ld: [20, -20], tw: 0.75, ln: 0.28, y: 0.79, f: 0.1, lead: 1, sp: 0.48, n: -1, still: true },
+    { t: 2.55, g: [-0.3, 1.02, -0.06], d: [0, 80], l: [0.3, 1.0, 0.2], ld: [0, 0], tw: -0.2, ln: 0.12, y: 0.84, lead: 1, sp: 0.36, n: -1 },
+    { t: 2.62, g: [-0.31, 1.04, -0.04], d: [0, 84], l: [0.3, 1.0, 0.2], ld: [0, 0], tw: -0.2, ln: 0.12, y: 0.84, lead: 1, sp: 0.36, n: 0 },
+  ),
+  // Keeps the pot out of it and pushes with the flat of his other hand.
+  clayShove: one(
+    { t: 0.6, g: [-0.42, 1.4, -0.06], d: [180, 80], l: [0.24, 1.24, 0.1], ld: [0, 80], tw: 0.5, ln: 0.04, y: 0.82, f: -0.04, lead: 1, sp: 0.3, still: true },
+    { t: 1.1, g: [-0.44, 1.42, -0.12], d: [180, 80], l: [0.12, 1.34, 0.5], ld: [0, 85], tw: -0.35, ln: 0.18, y: 0.8, f: 0.09, lead: 1, sp: 0.46 },
+    { t: 2, g: [-0.44, 1.42, -0.14], d: [180, 80], l: [0.08, 1.34, 0.58], ld: [0, 85], tw: -0.5, ln: 0.22, y: 0.79, f: 0.12, lead: 1, sp: 0.48, still: true },
+  ),
   // Middle guard: the plain school. Right shoulder to left hip, back again, then a thrust.
   middle1: two(
     { t: 0.72, g: [-0.17, 1.56, 0.1], d: [-150, 48], tw: -0.75, ln: -0.02, y: 0.87, lead: -1, sp: 0.3, still: true },

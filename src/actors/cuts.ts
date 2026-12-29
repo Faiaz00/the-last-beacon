@@ -55,11 +55,11 @@ const quat = (along: THREE.Vector3, edge: THREE.Vector3): THREE.Quaternion => ne
 /** Reads a finished pose back into a row of numbers, so moves can start from anywhere. */
 function rowOf(k: Key, blade: Blade, on: readonly [number, number]): number[] {
   const f = (a: Key['footL']): number[] => [a.p.x, a.p.y, a.p.z, a.yaw, a.pitch];
-  return [...k.hips.toArray(), ...k.turn.toArray(), ...k.spine.toArray(), ...k.chest.toArray(), ...k.head.toArray(), ...f(k.footL), ...f(k.footR), ...blade.grip.toArray(), on[0], on[1], ...k.handL.p.toArray()];
+  return [...k.hips.toArray(), ...k.turn.toArray(), ...k.spine.toArray(), ...k.chest.toArray(), ...k.head.toArray(), ...f(k.footL), ...f(k.footR), ...blade.grip.toArray(), on[0], on[1], ...(k.arms === 'bow' ? k.handR : k.handL).p.toArray(), k.nock ?? 0];
 }
-const N = { hips: 0, turn: 3, spine: 6, chest: 9, head: 12, footL: 15, footR: 20, grip: 25, on: 28, left: 30 } as const;
+const N = { hips: 0, turn: 3, spine: 6, chest: 9, head: 12, footL: 15, footR: 20, grip: 25, on: 28, left: 30, nock: 33 } as const;
 
-const ON: Record<Cut['hold'], readonly [number, number]> = { two: [0.045, -0.11], one: [0.02, 0.02], shaft: [-0.3, 0.24], pair: [0.02, 0.02] };
+const ON: Record<Cut['hold'], readonly [number, number]> = { two: [0.045, -0.11], one: [0.02, 0.02], shaft: [-0.3, 0.24], pair: [0.02, 0.02], bow: [0, 0] };
 
 /** The fixed part of a cut: every key as numbers, edges taken from the path of the tip. */
 const built = new Map<string, { cut: Cut; moments: Moment[]; free: (THREE.Vector3 | null)[] }>();
@@ -76,7 +76,7 @@ function build(name: string): { cut: Cut; moments: Moment[]; free: (THREE.Vector
     if (edge.clone().addScaledVector(along, -edge.dot(along)).lengthSq() < 1e-4) edge.set(0, -1, 0.1);
     const t = trunk(k);
     const l = k.l ? vec(k.l) : V(0, 0, 0);
-    const key = { ...t, handL: { p: l, grip: l, pole: l }, handR: { p: l, grip: l, pole: l }, blade: null, spin: 0 };
+    const key = { ...t, handL: { p: l, grip: l, pole: l }, handR: { p: l, grip: l, pole: l }, blade: null, nock: k.n ?? 0, spin: 0 };
     return { t: k.t, n: rowOf(key, { grip: vec(k.g), along, edge }, k.on ?? ON[cut.hold]), q: quat(along, edge), still: !!k.still };
   });
   const out = { cut, moments, free: cut.keys.map((k) => (k.ld ? dir(k.ld) : null)) };
@@ -137,13 +137,18 @@ export function strike(shape: string, m: Pick<Move, 'windup' | 'active' | 'recov
   const key: Key = {
     hips: v(N.hips), turn: v(N.turn), spine: v(N.spine), chest: v(N.chest), head: v(N.head), footL: foot(N.footL), footR: foot(N.footR),
     blade: { grip, along, edge }, arms: home.arms, handL: from.handL, handR: from.handR, spin: 0,
+    // A string is held or it is not: nothing swings through.
+    nock: lerp(a.n[N.nock]!, b.n[N.nock]!, u),
   };
   const right = shoulder(key, -1);
   const left = shoulder(key, 1);
   const [onR, onL] = [row[N.on]!, row[N.on + 1]!];
-  const mine: HandKey = grasp(grip.clone().addScaledVector(along, onR), along, right, -1);
+  let mine: HandKey = grasp(grip.clone().addScaledVector(along, onR), along, right, -1);
   let other: HandKey;
-  if (cut.hold === 'two' || cut.hold === 'shaft') other = grasp(grip.clone().addScaledVector(along, onL), along, left, 1);
+  if (cut.hold === 'bow') {
+    other = grasp(grip.clone(), along, left, 1);
+    mine = { p: v(N.left), grip: V(0.2, 0.75, 0.4), pole: V(-0.8, 0.15, -0.9) };
+  } else if (cut.hold === 'two' || cut.hold === 'shaft') other = grasp(grip.clone().addScaledVector(along, onL), along, left, 1);
   else {
     const p = v(N.left);
     const j = clamp(i - 1, 0, free.length - 1);
