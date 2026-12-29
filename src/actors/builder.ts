@@ -41,6 +41,8 @@ export interface TubeOptions {
   /** Radius multiplier by angle (0 to 1) and position along the tube (0 to 1). */
   shape?: (turn: number, along: number) => number;
   sway?: (along: number) => number;
+  /** Brightness of the colour by angle and position, 1 as painted: the dark in a fold or between two muscles. */
+  tint?: (turn: number, along: number) => number;
 }
 
 const tmpColor = new THREE.Color();
@@ -76,14 +78,14 @@ export class MeshBuilder {
     return this;
   }
 
-  vertex(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, paint: Paint, skin: Skin = this.skin, sway = 0): number {
+  vertex(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, paint: Paint, skin: Skin = this.skin, sway = 0, tint = 1): number {
     const q = p.clone().applyMatrix4(this.matrix);
     const m = n.clone().applyMatrix3(this.normalMatrix).normalize();
     this.pos.push(q.x, q.y, q.z);
     this.nor.push(m.x, m.y, m.z);
     this.uvs.push(u, v);
     tmpColor.setHex(paint.color, THREE.SRGBColorSpace);
-    this.col.push(tmpColor.r, tmpColor.g, tmpColor.b, sway);
+    this.col.push(tmpColor.r * tint, tmpColor.g * tint, tmpColor.b * tint, sway);
     this.surf.push(paint.mat, paint.gloss ?? 0, paint.through ?? 0, paint.variant ?? 0);
     const w = skin.weights ?? [1];
     for (let i = 0; i < 4; i++) {
@@ -153,7 +155,7 @@ export class MeshBuilder {
         // Keep whole letters per ring where the girth changes little, taper them where it changes a lot.
         const width = girth > widest * 0.7 ? widest : girth;
         const turn = k / sides - 0.5;
-        row.push(this.vertex(p, nrm, (flip ? -turn : turn) * width, v, rings[i]!.paint ?? paint, rings[i]!.skin ?? this.skin, o.sway?.(i / Math.max(1, n - 1)) ?? 0));
+        row.push(this.vertex(p, nrm, (flip ? -turn : turn) * width, v, rings[i]!.paint ?? paint, rings[i]!.skin ?? this.skin, o.sway?.(i / Math.max(1, n - 1)) ?? 0, o.tint?.(t0 + ((t1 - t0) * k) / sides, i / Math.max(1, n - 1)) ?? 1));
       }
       ids.push(row);
     }

@@ -8,7 +8,7 @@ import type { RibbonDef } from './ribbons';
 import { Bone, REST } from './skeleton';
 
 import { FOLK, type Folk } from './folk';
-import { cloth, fur, leather, lames, iron, skinOf, wood, UP, ring, sleeves, arms, bracers, hands, legs, skirt, belt, shoulders, hairCap, strap, spear, pointedHelmet, neckGuard, quiet, tail } from './garments';
+import { cloth, fur, leather, lames, iron, skinOf, wood, UP, ring, sleeves, arms, bareTorso, bracers, hands, legs, skirt, belt, shoulders, hairCap, strap, spear, pointedHelmet, neckGuard, quiet, tail } from './garments';
 
 /** Ise, diver: short and broad, white wrap, rope at the waist, knife. */
 function buildIse(): Body {
@@ -228,23 +228,16 @@ function buildNaidan(): Body {
   const skin = skinOf(0xa96f46);
   const teal = cloth(0x1f6a68, 1);
   const hide = lames(0x5f4630, 0.35, 1);
-  torso(b, [[0.92, 0.166, 0.14], [1.03, 0.162, 0.136], [1.16, 0.185, 0.15], [1.3, 0.225, 0.17], [1.4, 0.222, 0.145], [1.46, 0.14, 0.1], [1.5, 0.088, 0.078]], skin, 24, 2.4);
+  bareTorso(b, [[0.92, 0.166, 0.14], [1.03, 0.162, 0.136], [1.16, 0.182, 0.147], [1.3, 0.222, 0.16], [1.4, 0.21, 0.138], [1.46, 0.135, 0.098], [1.5, 0.088, 0.078]], skin);
   torso(b, [[1.0, 0.176, 0.146], [1.12, 0.186, 0.154], [1.24, 0.212, 0.17], [1.31, 0.221, 0.175]], hide, 26);
   strap(b, 1, leather(0x3a2616), 0.032);
   arms(b, skin, 1.42);
-  b.bind(Bone.chest);
-  for (const s of [1, -1]) {
-    b.blob(V(0.2 * s, 1.44, 0), V(0.105, 0.085, 0.095), { ...skin, color: 0xa96f46 }, 12);
-    b.bind(s > 0 ? Bone.armL : Bone.armR);
-    b.blob(V(0.222 * s, 1.4, 0), V(0.092, 0.1, 0.096), skin, 12);
-    b.bind(Bone.chest);
-  }
   for (const s of [1, -1]) limb(b, [at(REST.shoulder, s), at(REST.elbow, s), at(REST.wrist, s)], s > 0 ? [Bone.armL, Bone.foreL] : [Bone.armR, Bone.foreR], [[1.45, 0.066], [1.7, 0.06], [1.95, 0.05]], leather(0x3a2616), { sides: 12 });
   const bronze = iron(0xb8873a, 0.7);
   const bone: Paint = { color: 0xe6dcc2, mat: Mat.steel, gloss: 0.35 };
   // Claws on a string, rings on the arms, nails in the hide.
   necklace(b, 9, bone, 0.015, 1.31, true);
-  ties(b, 'arm', [[0.42, 0.081], [0.56, 0.08]], bronze, 0.05);
+  ties(b, 'arm', [[0.42, 0.096], [0.56, 0.097]], bronze, 0.05);
   ties(b, 'arm', [[1.55, 0.068], [1.85, 0.059]], bronze, 0.06);
   cords(b, [[1.01, 0.177, 0.147], [1.12, 0.186, 0.154], [1.24, 0.212, 0.17], [1.31, 0.221, 0.175]], [0.08, 0.2, 0.3, 0.42, 0.6, 0.75, 0.9], cloth(0xd98a2b), 0.02, 2.5);
   band(b, 1.315, 0.225, 0.179, 0.028, bronze, 2.5);
@@ -446,7 +439,7 @@ function buildBrute(): Body {
   for (const z of [-0.075, 0, 0.075]) b.tube([{ c: V(-0.285, 1.49, z), rx: 0.02, rz: 0.02 }, { c: V(-0.35, 1.56, z * 1.15), rx: 0.002, rz: 0.002 }], steel, { sides: 6 });
   chain(b, [Bone.chest], [V(0.15, 1.42, 0.17), V(0.06, 1.3, 0.232), V(-0.06, 1.18, 0.25), V(-0.17, 1.08, 0.2)], 11, steel, 0.027);
   cords(b, [[1.02, 0.217, 0.234], [1.12, 0.217, 0.242], [1.26, 0.221, 0.223], [1.34, 0.215, 0.194]], [0.05, 0.13, 0.37, 0.45, 0.57, 0.67, 0.75, 0.83, 0.93], cloth(0x7a2219), 0.018, 2.7);
-  ties(b, 'arm', [[0.5, 0.097], [1.36, 0.089], [1.88, 0.074]], gilt, 0.06);
+  ties(b, 'arm', [[0.5, 0.107], [1.36, 0.089], [1.88, 0.074]], gilt, 0.06);
   elbows(b, steel, 0.062);
   for (const turn of [0, 0.17, 0.34, 0.5, 0.66, 0.83]) {
     const a = turn * TAU;

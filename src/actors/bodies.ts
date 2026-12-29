@@ -346,11 +346,11 @@ export function fist(b: MeshBuilder, s: number, paint: Paint): void {
   b.tube([{ c: thumb, rx: 0.012, rz: 0.012 }, { c: thumb.clone().addScaledVector(inward, 0.03).addScaledVector(down, 0.014).add(V(0, 0, 0.008)), rx: 0.0105, rz: 0.0105 }, { c: thumb.clone().addScaledVector(inward, 0.046).addScaledVector(down, 0.032), rx: 0.008, rz: 0.008 }], paint, { sides: 5, capEnd: true });
 }
 
-export function limb(b: MeshBuilder, points: THREE.Vector3[], bones: [number, number], rows: [t: number, rx: number, rz?: number][], paint: Paint, o: { sides?: number; shape?: (turn: number, t: number) => number; loose?: (t: number) => number; dy?: number } = {}): void {
+export function limb(b: MeshBuilder, points: THREE.Vector3[], bones: [number, number], rows: [t: number, rx: number, rz?: number][], paint: Paint, o: { sides?: number; shape?: (turn: number, t: number) => number; loose?: (t: number) => number; tint?: (turn: number, t: number) => number; start?: boolean } = {}): void {
   // t runs 0 to 1 on the first bone and 1 to 2 on the second.
   const p = (t: number): THREE.Vector3 => (t <= 1 ? points[0]!.clone().lerp(points[1]!, t) : points[1]!.clone().lerp(points[2]!, t - 1));
   const rings: Ring[] = rows.map(([t, rx, rz]) => ({ c: p(t), rx, rz: rz ?? rx, skin: mix(bones[0], bones[1], THREE.MathUtils.smoothstep(t, 0.78, 1.22)) }));
-  b.tube(rings, paint, { sides: o.sides ?? 14, side: V(1, 0, 0), ...(o.shape ? { shape: o.shape } : {}), ...(o.loose ? { sway: o.loose } : {}) });
+  b.tube(rings, paint, { sides: o.sides ?? 14, side: V(1, 0, 0), ...(o.shape ? { shape: o.shape } : {}), ...(o.loose ? { sway: o.loose } : {}), ...(o.tint ? { tint: o.tint } : {}), ...(o.start ? { capStart: true } : {}) });
 }
 
 /** Curved blade standing along +y from its grip, edge toward +z. Belongs to the weapon bone. */

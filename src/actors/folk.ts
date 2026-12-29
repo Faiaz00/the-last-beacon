@@ -3,7 +3,7 @@ import { TAU } from '../core/math';
 import { Mat } from '../materials/table';
 import { at, face, foot, limb, mix, torso, V, type Body } from './bodies';
 import { MeshBuilder, type Paint, type Ring } from './builder';
-import { arms, belt, cloth, fur, hairCap, hands, iron, leather, legs, quiet, ring, shoulders, skinOf, skirt, sleeves, strap, tail, UP, wood } from './garments';
+import { arms, bareLeg, bareTorso, belt, cloth, fur, hairCap, hands, iron, leather, legs, quiet, ring, shoulders, skinOf, skirt, sleeves, strap, tail, UP, wood } from './garments';
 import { bottle, chain, coil, knot, necklace, pouch } from './pieces';
 import { Bone, REST } from './skeleton';
 
@@ -26,7 +26,7 @@ function robe(b: MeshBuilder, paint: Paint, collar: Paint, w = 1, d = 1): void {
 /** Bare shins, straw sandals. */
 function bareLegs(b: MeshBuilder, skin: Paint, thick = 1): void {
   for (const s of [1, -1]) {
-    limb(b, [at(REST.hip, s), at(REST.knee, s), at(REST.ankle, s)], s > 0 ? [Bone.thighL, Bone.shinL] : [Bone.thighR, Bone.shinR], [[0.3, 0.086 * thick], [0.8, 0.075 * thick], [1, 0.063 * thick], [1.3, 0.066 * thick], [1.7, 0.045 * thick], [1.98, 0.037 * thick]], skin, { sides: 12 });
+    bareLeg(b, s, skin, thick);
     foot(b, s, straw(0xa58a52), skin, false);
   }
 }
@@ -436,10 +436,9 @@ function buildJiro(): Body {
 function buildGoro(): Body {
   const b = new MeshBuilder();
   const skin = skinOf(0xa0683e);
-  torso(b, [[0.9, 0.185, 0.156], [1.02, 0.186, 0.16], [1.15, 0.192, 0.16], [1.3, 0.222, 0.174], [1.38, 0.214, 0.148], [1.45, 0.14, 0.104], [1.5, 0.082, 0.074]], skin, 28, 2.3, (turn, t) => 1 + 0.03 * Math.max(0, Math.sin(turn * TAU)) * Math.exp(-(((t - 0.72) / 0.14) ** 2)));
-  // Breast, shoulder blades and the marks of the bench.
+  bareTorso(b, [[0.9, 0.185, 0.156], [1.02, 0.18, 0.156], [1.15, 0.186, 0.152], [1.3, 0.222, 0.165], [1.38, 0.216, 0.146], [1.45, 0.14, 0.104], [1.5, 0.082, 0.074]], skin);
+  // The marks of the bench.
   b.bind(Bone.chest);
-  for (const s of [1, -1]) b.blob(V(0.085 * s, 1.36, 0.108), V(0.1, 0.05, 0.05), skin, 11);
   for (let i = 0; i < 4; i++) b.tube([{ c: V(-0.12 + i * 0.02, 1.4 - i * 0.07, -0.165 - (i === 1 ? 0.006 : 0)), rx: 0.004, rz: 0.004 }, { c: V(0.02 + i * 0.02, 1.34 - i * 0.07, -0.178), rx: 0.008, rz: 0.006 }, { c: V(0.13, 1.3 - i * 0.06, -0.155), rx: 0.003, rz: 0.003 }], { color: 0xc48460, mat: Mat.skin }, { sides: 5 });
   arms(b, skin, 1.36);
   hands(b, skin);

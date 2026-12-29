@@ -7,6 +7,8 @@ import type { PoseName } from './poses';
 import type { RibbonDef } from './ribbons';
 import { Bone, REST } from './skeleton';
 
+export { arms, bareLeg, bareTorso } from './flesh';
+
 /** Clothes and weapons shared by everybody on the island. */
 export const cloth = (color: number, variant = 0): Paint => ({ color, mat: Mat.cloth, variant });
 export const fur = (color: number): Paint => ({ color, mat: Mat.hair });
@@ -30,14 +32,6 @@ export function sleeves(b: MeshBuilder, paint: Paint, o: { to?: number; wide?: n
     rows.push([to, (to > 0.9 ? 0.052 : 0.084) * w]);
     limb(b, pts, bones, rows, paint, { sides: 14, loose: (t) => t * (o.loose ?? 0.2) });
     if (o.cuff) limb(b, pts, bones, [[to - 0.12, 0.058 * w], [to + 0.05, 0.058 * w]], o.cuff, { sides: 12 });
-  }
-}
-
-/** Bare skin or plain wrap from shoulder to wrist. */
-export function arms(b: MeshBuilder, paint: Paint, thick = 1): void {
-  for (const s of [1, -1]) {
-    limb(b, [at(REST.shoulder, s), at(REST.elbow, s), at(REST.wrist, s)], s > 0 ? [Bone.armL, Bone.foreL] : [Bone.armR, Bone.foreR],
-      [[-0.18, 0.045 * thick], [0, 0.068 * thick], [0.3, 0.064 * thick], [0.55, 0.061 * thick], [0.95, 0.045 * thick], [1.25, 0.05 * thick], [1.6, 0.041 * thick], [2, 0.03 * thick]], paint, { sides: 13 });
   }
 }
 
