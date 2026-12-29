@@ -24,6 +24,7 @@ import { Terrain, type TerrainDef } from './terrain';
 import { Bout, type Camp } from '../combat/bout';
 import { floorOf, wayTo, type Tower } from '../content/towers';
 import { Fight } from '../combat/fight';
+import { Gates, type GateSpot } from './gates';
 import type { Fighter } from '../combat/fighter';
 import { Pack } from '../combat/pack';
 import { KINDS, type KindName } from '../content/fighters';
@@ -72,6 +73,8 @@ export interface SceneDef {
   igniteAt?: number;
   /** Cages, bells and things to burn. */
   works?: readonly WorkSpot[];
+  /** Roads that are still closed. */
+  gates?: readonly GateSpot[];
   birds?: { x: number; y: number; z: number; count: number }[];
   fireflies?: { x: number; z: number; radius: number; count: number }[];
   weather?: WeatherKind;
@@ -107,6 +110,7 @@ export class World {
   private readonly leaves: DriftingLeaves | null;
   private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number]; level: number; slot: number; near: number }[];
   readonly works: Works;
+  readonly gates: Gates;
   private readonly wheels: readonly Wheel[];
   private readonly lampColor = new THREE.Color();
   private stepRing = 0;
@@ -149,6 +153,7 @@ export class World {
       list.add({ mesh: new THREE.Mesh(b.build()), ...surfaceMaterials({ doubleSided: true, sway: true }), lamps: false });
     }
     this.works = new Works(def.works ?? [], height, this.solids, list);
+    this.gates = new Gates(def.gates ?? [], height, this.solids, list);
     this.wheels = (def.wheels ?? []).map((w) => new Wheel(w, height, list));
     this.water = def.water ? new Water(def.water, this.terrain, rng, big, list) : null;
     this.grass = new Grass(def.grass, this.terrain, big, list);
@@ -274,6 +279,7 @@ export class World {
     this.fireLevel += ((this.burning ? 1 : 0) - this.fireLevel) * Math.min(1, dt * 1.5);
     for (const f of this.fires) if (f.def.work !== undefined) f.level += ((this.works.done[f.def.work] ? 1 : 0) - f.level) * Math.min(1, dt * 0.55);
     this.works.step(dt);
+    this.gates.step(dt);
     this.wind.step(dt);
     this.sky.step(dt, this.wind.dirX, this.wind.dirZ);
     for (const a of this.actors) a.gaze = this.gazeOf(a);

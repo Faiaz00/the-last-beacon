@@ -537,6 +537,29 @@ export function cageDoor(b: MeshBuilder): void {
   b.box(V(0.05, 0.98, w * 0.94), V(0.05, 0.1, 0.075), IRON);
 }
 
+/** Logs, crossed stakes and a red rag: a road nobody may take. Drawn across local x, points toward local +z. */
+export function roadblock(b: MeshBuilder, half: number, ground: (x: number) => number): void {
+  const n = 7;
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1) - 0.5) * 2 * half;
+    const y = ground(x);
+    const lean = 0.12 * Math.sin(i * 2.3);
+    pole(b, V(x - lean, y - 0.35, -0.42), V(x + lean, y + 1.75 + 0.18 * Math.sin(i * 1.7), 0.5), 0.062, i % 2 ? WOOD : DARK, 7, 0.7);
+    // Sharpened: pale wood where the axe went.
+    pole(b, V(x + lean, y + 1.75 + 0.18 * Math.sin(i * 1.7), 0.5), V(x + lean * 1.1, y + 2.02 + 0.18 * Math.sin(i * 1.7), 0.63), 0.044, { color: 0xd8b888, mat: Mat.wood }, 7, 0.08);
+    pole(b, V(x + 0.2, y - 0.35, 0.42), V(x + 0.2 - lean, y + 1.45, -0.42), 0.055, i % 2 ? DARK : WOOD, 7, 0.8);
+  }
+  const end = (s: number): number => ground(s * half);
+  for (const [h, z, r] of [[0.72, 0.0, 0.085], [1.22, 0.16, 0.07]] as const) pole(b, V(-half - 0.25, end(-1) + h, z), V(half + 0.25, end(1) + h + 0.07, z), r, DARK, 9, 0.92);
+  // Rope around every crossing.
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1) - 0.5) * 2 * half;
+    const y = end(-1) + (end(1) - end(-1)) * (i / (n - 1)) + 0.74;
+    for (let k = 0; k < 3; k++) pole(b, V(x - 0.1, y - 0.1 + k * 0.045, -0.1), V(x + 0.1, y + 0.02 + k * 0.045, 0.1), 0.02, ROPE, 5, 1);
+  }
+  for (const x of [-half * 0.55, half * 0.35]) b.sheet(4, 5, 0.34, 0.6, (u, v) => V(x + (u - 0.5) * 0.36 + 0.04 * Math.sin(v * 5), ground(x) + 1.2 - v * 0.62, 0.25 + 0.05 * Math.sin(v * 6 + u * 3)), RED);
+}
+
 /** Cage of poles for people. */
 export function cage(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number): void {
   frame(b, x, y, z, turn);
