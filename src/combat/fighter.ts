@@ -113,6 +113,8 @@ export class Fighter {
   wants: Arms | null = null;
   /** Not taking part: waiting out of sight. */
   away = false;
+  /** It is not his turn yet: he only stands there. */
+  kept = false;
   /** Somebody he is on his way to, in through a window or down through the air. */
   private prey: { who: Fighter; how: 'window' | 'above'; left: number } | null = null;
   /** Cannot be moved out of its stance, for first cuts. */

@@ -127,7 +127,7 @@ export class Fight {
     return this.fighters[0]!;
   }
   foes(of: Fighter): Fighter[] {
-    return this.fighters.filter((f) => f.team !== of.team && !f.dead && !f.away);
+    return this.fighters.filter((f) => f.team !== of.team && !f.dead && !f.away && !f.kept);
   }
   get rate(): number {
     return this.slow.left > 0 ? this.slow.rate : 1;
@@ -322,6 +322,13 @@ export class Fight {
   }
 
   private land(f: Fighter, o: Fighter, outcome: Exclude<Outcome, 'none' | 'dodge'>, move: Move, far: Far | null = null): void {
+    if (o.kept) {
+      // It is not his turn. He turns the blade away without looking up.
+      if (!far) f.act!.bounced = true;
+      f.pause = o.pause = 3;
+      this.events.emit('blow', { from: f, to: o, outcome: 'block', heavy: false, move: far?.name ?? f.act!.name, tell: move.tell, at: this.at.clone(), way: far?.way ?? this.wayOf(f), suited: false, unseen: false, crit: false, health: 0, ...(far ? { far: true, head: false } : {}) });
+      return;
+    }
     const act = far ? null : f.act!;
     const suited = !far && f.team === 0 && f.arms === 'sword' && suits(f.mover.guard, o.kind.weak);
     const t = toll(outcome, move, suited);
@@ -490,7 +497,7 @@ export class Fight {
 
   /** He knows now, and so does everyone close enough to hear. */
   wake(o: Fighter): void {
-    if (o.aware) return;
+    if (o.aware || o.kept) return;
     o.aware = true;
     o.notice = 1;
     if (!o.mover.drawn) o.mover.pull(20);

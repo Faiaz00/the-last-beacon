@@ -32,6 +32,8 @@ export interface Camp {
   fakes?: number;
   /** One great opponent, who cannot be surprised. */
   boss?: boolean;
+  /** Does not raise a hand, and cannot be touched, before this camp has fallen. Who comes too close meets that camp first. */
+  after?: number;
   /** Not here until somebody calls them. */
   waits?: boolean;
   /** Holds a floor of a tower. Nobody has to go in there for the place to be free. */
@@ -45,6 +47,8 @@ export interface Camp {
   /** Said when they notice him, and when the last of them falls. */
   line?: string;
   farewell?: string;
+  /** The last words of a great opponent. */
+  last?: string;
 }
 export type BoutPhase = 'calm' | 'coming' | 'fight' | 'firstCut' | 'won' | 'lost' | 'over';
 export interface BoutOptions {
@@ -85,11 +89,13 @@ export class Bout {
   private readonly delay: number;
   private readonly inTurn: boolean;
   private readonly home = new Map<Fighter, number>();
+  /** How near he may come to somebody whose turn it is not. */
+  private static readonly NEAR = 11;
   private lonely = 0;
   /** Camps nobody has called yet. */
   private readonly dormant = new Set<number>();
-  /** The next wave, and how long it still takes. */
-  private next: { camp: number; in: number } | null = null;
+  /** Who has been called and is on the way, and how long each still takes. */
+  private coming: { camp: number; in: number }[] = [];
 
   constructor(readonly fight: Fight, readonly camps: readonly Camp[], private readonly solids: Solids | null, private readonly start: { x: number; z: number; heading: number }, o: BoutOptions = {}) {
     this.delay = o.delay ?? 150;
@@ -170,6 +176,20 @@ export class Bout {
     });
   }
 
+  /** Whoever comes later in the story stands there and lets the others go first. */
+  private order(): void {
+    this.camps.forEach((c, i) => {
+      if (c.after === undefined || this.cleared.has(i)) return;
+      const kept = !this.cleared.has(c.after);
+      for (const w of c.who) {
+        const f = this.fight.fighters[w.enemy + 1]!;
+        if (kept && !this.player.dead && this.player.reach(f) < Bout.NEAR) for (const g of this.members(c.after)) if (!g.aware) this.fight.wake(g);
+        f.kept = kept;
+        this.brains[w.enemy]!.blind = kept || this.resting;
+      }
+    });
+  }
+
   /** Calling out is possible now. */
   get mayCall(): Fighter | null {
     if (this.phase !== 'coming' || this.player.act || this.player.dead || this.camps[this.round]?.boss) return null;
@@ -193,8 +213,8 @@ export class Bout {
     this.cut = null;
     this.rival = null;
     // Whoever was on his way has arrived meanwhile.
-    if (this.next) this.dormant.delete(this.next.camp);
-    this.next = null;
+    for (const n of this.coming) this.dormant.delete(n.camp);
+    this.coming = [];
     if (this.inTurn) for (const f of this.fight.fighters.slice(1)) f.away = true;
     else this.settle();
     this.go('calm');
@@ -208,7 +228,7 @@ export class Bout {
     this.cleared.clear();
     this.camps.forEach((c, i) => c.waits && this.dormant.add(i));
     this.arm();
-    this.next = null;
+    this.coming = [];
     this.player.resolve = 1;
     this.again();
   }
@@ -217,10 +237,10 @@ export class Bout {
   summon(i: number, after = 0): void {
     if (!this.dormant.has(i) || this.cleared.has(i)) return;
     if (after > 0) {
-      this.next = { camp: i, in: after };
+      if (!this.coming.some((n) => n.camp === i)) this.coming.push({ camp: i, in: after });
       return;
     }
-    this.next = null;
+    this.coming = this.coming.filter((n) => n.camp !== i);
     this.dormant.delete(i);
     this.settle(i);
     for (const f of this.members(i)) this.fight.wake(f);
@@ -259,6 +279,7 @@ export class Bout {
 
   step(): void {
     if (this.resting) return;
+    this.order();
     const { player } = this;
     this.frame++;
     const still = this.phase === 'firstCut' && !this.cut?.done;
@@ -268,7 +289,7 @@ export class Bout {
       this.go('lost');
       this.events.emit('lost', null);
     }
-    if (this.next && !player.dead && --this.next.in <= 0) this.summon(this.next.camp);
+    if (!player.dead) for (const n of [...this.coming]) if (--n.in <= 0) this.summon(n.camp);
     switch (this.phase) {
       case 'calm':
       case 'won':
