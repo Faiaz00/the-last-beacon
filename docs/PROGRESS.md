@@ -68,9 +68,10 @@
   - Playtest round four is fixed: bars, marksman, arrow count, tower stairs, straw at the cape, fires you could stand in, the bar across the window.
   - Playtest round five is fixed: a talk marked `passing` does not count as having spoken (Sada), `journey.way` keeps to open roads, lines that fit the moment, an arrow for the wood, road names readable before red leaves.
   - Draw time of the busiest yard picture with the new bodies: 3.5 ms. Measure with nothing else running, a second game on the same machine doubles it.
+  - Playtest round six is fixed: nobody notices him or comes while he talks (`Bout.polite`), no beam crosses the tower stairs (`joists`), a captain whose turn has not come says why (`Camp.aside`), bell and ships answer when it is too early (`Work.early`), U opens the upgrades.
 - **Bag and upgrades in symbols**
   - `src/ui/goods.ts` draws both: `shelf()` says what lies where, `beside()` finds the neighbour for the keys, one panel on the right looks at a thing closely. `book.ts` keeps the pages, keys and mouse.
-  - A rim in pieces is a level or a number, a bar with `+` is what a step or food would add. `GEAR[x].stats(level)` gives the bars, `STEPS` the sign of each step, every charm has an emblem under its own name.
+  - A rim in pieces is a level or a number, a bar with `+` is what a step or food would add. `GEAR[x].stats(level)` gives the bars with one word each, the steps are numbered, every charm has an emblem under its own name.
   - `tests/book.test.ts`: all things can be reached, nothing overlaps. `node tools/book.mjs` plays the pages with keys and mouse.
 
 ## Measured on the M4 at 1920 x 1080
