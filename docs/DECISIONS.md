@@ -81,3 +81,5 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - The order follows the story, not the danger marks of the first map: the harbour comes before the first captain, and the beacon is seen once before the cape, because it is the bait.
 - The signal fire is lit after the third captain and the freed men, never earlier.
 - The opening is four moving pictures of the real places with short lines, not a text page. It is shown once and can be skipped.
+- Muscles and folds are painted darker than the light alone would make them, because soft shading disappears between letters.
+- Toma in the first approved pictures looks slightly different now (mask, folds). The user asked for more detailed characters.

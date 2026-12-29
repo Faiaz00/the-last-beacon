@@ -60,6 +60,12 @@
   - Opening: `src/content/prologue.ts`, four pictures of half a minute in all, E skips. It runs when a new journey begins. `?go&tale` shows it.
   - The thirty-one: three cages on the cape with Heizo, Denzo and Matsu, who then stand on the beacon hill.
   - `node tools/story.mjs` walks the whole story over real roads in under a minute. `?at=<place>` and `&open` open every road, for building.
+- **Characters, second pass**
+  - `src/actors/flesh.ts`: muscles, elbows, knees and a carved bare chest, drawn from tables of swells and lines. `thick` is the build, strong men show more.
+  - `face()` in `bodies.ts` takes head, eye, slant, brows, neck and more, so every person has a head of their own. Beards follow the jaw, `hairCap` and `backHair` have strands.
+  - Cloth folds by itself: `torso`, `limb` and `skirt` shape and darken it (`fallen`). `apron` and `cloak` are new, cloth variants 1 diamonds, 2 stripes, 3 checks.
+  - `tint` in `builder.ts` darkens a point of a mesh; without it folds and muscles do not show in letters.
+  - Playtest round four is fixed: bars, marksman, arrow count, tower stairs, straw at the cape, fires you could stand in, the bar across the window.
 
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
@@ -93,8 +99,6 @@ With the towers, stands and shooters the same machine under other load measured,
   - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `journey.mjs works` does every large objective. `boss.mjs` fights the three bosses. `pace.mjs` times every place with everybody awake.
 
 ## Next
-0. Playtest round four, still to fix: bamboo bars cannot be swung from the first to the second, the ridge marksman never notices anybody, the arrow count hides two arrows under the round sign, Toma leaves the picture on the first stairs of three towers, the straw on the cape does not catch him from the top, two men in the village stand in a fire, a bar reaches into the cape tower's back window.
-0. Characters: clearer faces, muscles and hands, layered clothes, own gear for each kind of enemy, with pictures of before and after for the user.
 1. Bag and upgrades pages in the style of the new interface: chains of level emblems, one detail panel, fewer words. Trim the how-to-play text.
 2. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
 3. Then M4 of the spec, as far as the island does not cover it already.
