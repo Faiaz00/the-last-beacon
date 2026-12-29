@@ -61,7 +61,7 @@ export class Roam {
   private open: ReadonlySet<PlaceId>;
   private hindered = -999;
   /** The conversation he is in. */
-  private said: { person: Person; lines: { who: string; text: string }[]; at: number } | null = null;
+  private said: { person: Person; passing: boolean; lines: { who: string; text: string }[]; at: number } | null = null;
 
   constructor(readonly place: Place, private readonly world: World, private readonly fight: Fight, private readonly bout: Bout, private readonly journey: Journey, private readonly hud: Hud, private readonly bursts: Bursts) {
     this.me = world.player;
@@ -391,7 +391,7 @@ export class Roam {
   private speak(person: Person): void {
     const talk = person.talk.find((t) => !t.when || t.when(this.journey))!;
     this.me.mover.putAway();
-    this.said = { person, at: 0, lines: talk.lines.map(([who, text]) => ({ who, text: typeof text === 'string' ? text : text(this.journey) })) };
+    this.said = { person, passing: !!talk.passing, at: 0, lines: talk.lines.map(([who, text]) => ({ who, text: typeof text === 'string' ? text : text(this.journey) })) };
     this.show();
     this.events.emit('talk', { person });
   }
@@ -407,7 +407,7 @@ export class Roam {
     this.said = null;
     const { person } = s;
     const key = `met:${person.who}`;
-    if (this.journey.taken.has(key)) return;
+    if (s.passing || this.journey.taken.has(key)) return;
     this.journey.taken.add(key);
     if (person.gift) {
       this.fight.player.pack!.add(person.gift);

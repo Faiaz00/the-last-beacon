@@ -73,6 +73,8 @@ export interface Facts {
   lit: boolean;
 }
 export interface Talk {
+  /** Only a word in passing. What he has to say is still to come, so it does not count as having spoken. */
+  passing?: true;
   when?: (f: Facts) => boolean;
   lines: readonly (readonly [who: string, text: string | ((f: Facts) => string)])[];
 }
@@ -467,7 +469,7 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'sada', name: 'Sada', x: CAGES[0][0], z: CAGES[0][1], heading: 1.4, gift: 'riceBall', held: { work: 0, pose: 'staff', to: [-8.4, 6.2] },
         talk: [
           { when: (f) => f.lit, lines: [['Sada', 'I have seen that fire twice now. The first time I was as tall as Mio.']] },
-          { when: (f) => !f.worked('falls', 2), lines: [['Sada', 'You took your time.'], ['Toma', 'I am sorry, grandmother.'], ['Sada', 'Do not be sorry, be quick. Jiro is over the water, and the girl is up by the falls.']] },
+          { passing: true, when: (f) => !f.worked('falls', 2), lines: [['Sada', 'You took your time.'], ['Toma', 'I am sorry, grandmother.'], ['Sada', 'Do not be sorry, be quick. Jiro is over the water, and the girl is up by the falls.']] },
           { lines: [['Sada', 'All three of us. Good. Now listen. I saw the man who shows them our paths.'], ['Toma', 'Who is he?'], ['Sada', 'He wears your armour. They call him captain. He keeps the bamboo grove, below your beacon.'], ['Toma', 'Kuga Masanari. He gave me the order to stay at the fire.']] },
         ],
       },

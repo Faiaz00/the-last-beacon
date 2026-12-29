@@ -109,6 +109,21 @@ describe('the story', () => {
     }
     expect(last).toBe(NIGHTS);
   });
+  it('loses nobody\'s scene to a word spoken too early', () => {
+    const meets = LINE.flatMap(({ step: { test: t } }, i) => ('meet' in t ? [{ i, person: PLACES[t.at].people.find((p) => p.who === t.meet)!, at: t.at }] : []));
+    const said = (j: Journey, k: number) => meets[k]!.person.talk.find((t) => !t.when || t.when(j))!;
+    const upTo = (n: number): Journey => { const j = new Journey(null); for (const { step } of LINE.slice(0, n)) act(j, step.test); return j; };
+    meets.forEach(({ i, person, at }, k) => {
+      const due = said(upTo(i), k);
+      expect(due.passing, person.name).toBeFalsy();
+      for (let n = 0; n < i; n++) {
+        const j = upTo(n);
+        if (!opened(j).has(at) || (person.held && !j.worked(at, person.held.work))) continue;
+        const now = said(j, k);
+        if (!now.passing) expect(now.lines, `${person.name} at step ${n}`).toBe(due.lines);
+      }
+    });
+  });
   it('lets nobody start with something whose turn has not come', () => {
     const j = new Journey(null);
     const ship = (t: Test): boolean => 'work' in t && t.work === 'harbour' && t.kind === 'burn';
