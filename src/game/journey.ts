@@ -122,14 +122,14 @@ export class Journey implements Facts {
     return plain.length ? plain[this.visits % plain.length]! : null;
   }
 
-  /** The paths to a place, first one first. */
-  way(from: PlaceId, to: PlaceId): PlaceId[] {
+  /** The paths to a place, first one first. Round closed places where there is a way round them. */
+  way(from: PlaceId, to: PlaceId, open?: ReadonlySet<PlaceId>): PlaceId[] {
     const back = new Map<PlaceId, PlaceId>();
     const line: PlaceId[] = [from];
-    for (const p of line) for (const e of PLACES[p].exits) if (e.to !== from && !back.has(e.to)) back.set(e.to, p), line.push(e.to);
+    for (const p of line) for (const e of PLACES[p].exits) if (e.to !== from && !back.has(e.to) && (!open || open.has(e.to) || e.to === to)) back.set(e.to, p), line.push(e.to);
     const out: PlaceId[] = [];
     for (let p: PlaceId | undefined = to; p && p !== from; p = back.get(p)) out.unshift(p);
-    return out;
+    return open && !back.has(to) ? this.way(from, to) : out;
   }
 
   /** Something he did there that was not a fight: a cage, a ship, a bell. */

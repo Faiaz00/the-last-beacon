@@ -124,6 +124,15 @@ describe('the story', () => {
       }
     });
   });
+  it('leads over open roads only, wherever he stands', () => {
+    const j = new Journey(null);
+    for (const { step } of LINE) {
+      const open = opened(j);
+      const to = placeOf(step.test);
+      if (to) for (const from of open) for (const p of j.way(from, to, open)) expect(open.has(p), `${from} to ${to} over ${p}`).toBe(true);
+      act(j, step.test);
+    }
+  });
   it('lets nobody start with something whose turn has not come', () => {
     const j = new Journey(null);
     const ship = (t: Test): boolean => 'work' in t && t.work === 'harbour' && t.kind === 'burn';

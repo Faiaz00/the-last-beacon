@@ -178,7 +178,7 @@ export class Scroll {
     const step = LINE[turn(j)]?.step;
     const next = step ? placeOf(step.test) : null;
     const to = j.ping ?? next;
-    const route = to ? [here.place, ...j.way(here.place, to)] : [];
+    const route = to ? [here.place, ...j.way(here.place, to, open)] : [];
     for (const [a, b] of PATHS) {
       const both = j.visited.has(a) && j.visited.has(b) && open.has(a) && open.has(b);
       const shut = !open.has(a) || !open.has(b);

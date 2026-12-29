@@ -210,7 +210,7 @@ export class Roam {
     if (!t) return null;
     const { place } = this;
     const to = placeOf(t);
-    if (to && to !== place.id) return place.exits.find((e) => e.to === this.journey.way(place.id, to)[0]) ?? null;
+    if (to && to !== place.id) return place.exits.find((e) => e.to === this.journey.way(place.id, to, this.open)[0]) ?? null;
     if ('beat' in t) {
       const m = this.me.mover;
       const those = this.fight.fighters.filter((f) => f.team === 1 && !f.dead && !f.away && (t.camp === undefined || place.camps[t.camp]!.who.some((w) => this.fight.fighters[w.enemy + 1] === f)));
@@ -574,7 +574,7 @@ export class Roam {
   private get onward(): PlaceId | null {
     // His own mark comes first, then the next step of the story.
     const ping = this.journey.ping ?? (this.goal?.step ? placeOf(this.goal.step.test) : null);
-    return ping && ping !== this.place.id ? this.journey.way(this.place.id, ping)[0] ?? null : null;
+    return ping && ping !== this.place.id ? this.journey.way(this.place.id, ping, this.open)[0] ?? null : null;
   }
 
   /** Where the names of the paths are written in the view. */
