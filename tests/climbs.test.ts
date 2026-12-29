@@ -39,6 +39,12 @@ describe.each(PLACE_IDS)('%s', (id) => {
     });
     expect(bad.map((f) => `${f.x.toFixed(1)}, ${f.z.toFixed(1)}, ${(f.y - h(f.x, f.z)).toFixed(1)} above the ground`)).toEqual([]);
   });
+  it('lets nobody stand in a fire', () => {
+    for (const f of fires) {
+      const y = h(f.x, f.z);
+      if (f.work === undefined && f.y - y < 0.35) expect(s.push({ x: f.x + 0.1, y, z: f.z }, 0.3, 1.75, 0.42), `${f.x}, ${f.z}`).toBe(true);
+    }
+  });
   it('has room around everybody and everything', () => {
     const bad: string[] = [];
     const see = (what: string, x: number, z: number, up = 0): void => {

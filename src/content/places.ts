@@ -524,6 +524,7 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
   const base = towers.length ? { ...wet, terrain: { ...wet.terrain, height: level(towers, wet.terrain.height), splat: trodden(towers, wet.terrain.splat) } } : wet;
   const at = entrance(place, o.from ?? null);
   const lights = dress?.fires || towers.length ? (h: (x: number, z: number) => number) => [...(dress?.fires?.(h) ?? []), ...towers.flatMap((t) => lamps(t, h))] : null;
+  const burning = (h: (x: number, z: number) => number) => [...(base.fires?.(h) ?? []), ...(lights?.(h) ?? [])];
   const room = [...(dress?.room ?? []), ...towers.map((t) => [t.x, t.z, t.half * 1.42 + 2] as const), ...roomFor(perches)];
   const { trees } = base;
   return {
@@ -535,7 +536,7 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
     ...(place.fire ? { igniteAt: o.lit ? 0 : Infinity } : {}),
     ...(trees && room.length ? { trees: { ...trees, spots: (h, rng) => trees.spots(h, rng).filter((t) => !room.some(([x, z, r]) => Math.hypot(t.x - x, t.z - z) < r)) } } : {}),
     ...(dress ? { flora: { patches: dress.flora, bounds: place.bounds }, life: dress.life, wheels: dress.wheels, falls: [...(dress.falls ?? []), ...(spring?.falls ?? [])] } : {}),
-    ...(lights ? { fires: (h) => [...(base.fires?.(h) ?? []), ...lights(h)] } : {}),
+    ...(lights ? { fires: burning } : {}),
     ...(base.cloth || dress?.cloth ? { cloth: (b, h) => {
       base.cloth?.(b, h);
       dress?.cloth?.(b, h, new Rng(base.seed + 511));
@@ -545,6 +546,11 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
       dress?.props?.(b, h, new Rng(base.seed + 313), solids);
       for (const t of towers) furnish(b, solids, t, h, new Rng(base.seed + 911));
       if (perches) climbs(b, solids, perches, h, new Rng(base.seed + 1201));
+      // Nobody stands or fights in the middle of a fire.
+      for (const f of burning(h)) {
+        const y = h(f.x, f.z);
+        if (f.work === undefined && f.y - y < 0.35 && !solids.covers(f.x, f.z, y, 0)) solids.add({ kind: 'round', x: f.x, z: f.z, r: f.radius + 0.12, y0: y - 0.5, y1: y + 0.6, thin: true });
+      }
     } } : {}),
     ...(towers.length ? { towers } : {}),
     props: (b, h, rng, solids) => {
