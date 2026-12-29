@@ -86,6 +86,20 @@ describe.each(all)('the tower in %s', (id, t) => {
     const [tx, tz] = inside(t, 0.2, 0.5);
     expect(walk(m, t, { x: tx, y: floorOf(top), z: tz }, 0.5)).toBeLessThan(60);
   });
+  it('lets him up every flight, close to the wall as well as in the middle', () => {
+    for (let l = 0; l < t.rooms.length - 1; l++) for (const out of [0, 0.5]) {
+      const m = new Mover(build(t), () => -1e4);
+      const side = l % 2 ? 1 : -1;
+      const [x, z] = inside(t, side * (t.half - 0.75), 2.7);
+      m.place(x, z, t.turn + Math.PI, 1);
+      m.y = floorOf(l) + 0.05;
+      const [ax, az] = inside({ x: 0, z: 0, turn: t.turn }, side * out, -1);
+      step(m, 200, press({ x: ax, z: az }));
+      expect(m.y, `floor ${l}, leaning ${out}`).toBeCloseTo(floorOf(l + 1), 1);
+      const [dx, dz] = [m.x - t.x, m.z - t.z];
+      expect(Math.max(Math.abs(dx * Math.cos(t.turn) - dz * Math.sin(t.turn)), Math.abs(dx * Math.sin(t.turn) + dz * Math.cos(t.turn)))).toBeLessThan(t.half);
+    }
+  });
   it('has its straw where he can get to', () => {
     if (!t.straw) return;
     const { bounds } = PLACES[id];

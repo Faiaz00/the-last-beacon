@@ -427,7 +427,8 @@ export function furnish(b: MeshBuilder, solids: Solids, t: Tower, h: H, rng: Rng
       jar(b, solids, ...at(s * (W - 0.55), front - 0.1), 0.7);
     } else if (room === 'arms') {
       spearRack(b, solids, ...rack(0.2), 2.2, true);
-      spearRack(b, solids, ...at(s * (W - 0.45), 0.2), t.turn + (s > 0 ? -Math.PI / 2 : Math.PI / 2), 1.9, false);
+      // Upstairs that wall belongs to whoever comes up the stairs.
+      if (!l) spearRack(b, solids, ...at(s * (W - 0.45), 0.2), t.turn + (s > 0 ? -Math.PI / 2 : Math.PI / 2), 1.9, false);
       crate(b, solids, ...at(s * (W - 0.7), front - 0.1), t.turn - 0.15, 0.45, 0.8);
     } else if (room === 'shrine') {
       const [px, py, pz] = l ? at(0, front) : at(0, back + 0.1);
