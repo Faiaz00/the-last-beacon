@@ -331,10 +331,12 @@ export function tower(b: MeshBuilder, solids: Solids, t: Tower, h: H, rng: Rng):
           hold(2, u, 0.27, f + up + 0.03, half, 0.16);
         };
         const next = -lean;
+        // Beside the window, not across it.
+        const past = lean + (lean > 0 ? -1.42 : 1.42);
         // Past this floor's window on one side, then across above it to the next one.
         // The first is long, so nobody has to look for it.
-        rod(l ? lean + (lean > 0 ? -1 : 1) : next * 0.5, l ? 2.0 : 2.15, l ? 0.7 : 1.7);
-        rod(lerp(l ? lean + (lean > 0 ? -1 : 1) : next, next, 0.6), 3.08, 0.65);
+        rod(l ? past : next * 0.5, l ? 2.0 : 2.15, l ? 0.7 : 1.7);
+        rod(lerp(l ? past : next, next, 0.6), 3.08, 0.65);
       }
       // A small roof runs round the tower at every floor, except where the rods are.
       if (side !== 2) {
