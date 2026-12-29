@@ -84,3 +84,4 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - Muscles and folds are painted darker than the light alone would make them, because soft shading disappears between letters.
 - Toma in the first approved pictures looks slightly different now (mask, folds). The user asked for more detailed characters.
 - Bag and upgrades: symbols alone were not understood in a playtest, so each bar has a single word beside it.
+- Several men take turns: a second man cannot hurt Toma right after a hit. The user asked for the usual way of the genre.
