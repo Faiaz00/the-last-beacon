@@ -163,7 +163,7 @@ export class Brain implements Command {
       if (p && act.kind === 'attack' && !me.order && p.next < p.plan.moves.length) {
         const { windup, active } = act.move!;
         if (act.frame > windup + active) {
-          const near = d < p.plan.to + 1.3 && !foe.dead;
+          const near = d < p.plan.to + 1.3 && !foe.dead && !fight.clash(me, p.plan.moves[p.next]!);
           if (near) me.order = { move: p.plan.moves[p.next]!, wait: p.plan.delay ? Math.round(rng.range(...p.plan.delay)) : 0 };
           p.next = near ? p.next + 1 : 99;
         }
@@ -252,7 +252,8 @@ export class Brain implements Command {
       if (this.patience > 0) this.patience--;
       if (this.patience <= 0 && fight.mayAttack(me)) {
         const plan = this.choose(d);
-        if (plan) {
+        if (plan && fight.clash(me, plan.moves[0]!)) this.patience = 8;
+        else if (plan) {
           this.plan = { plan, next: 1, age: 0 };
           me.order = { move: plan.moves[0]!, wait: 0 };
           return;
@@ -282,7 +283,8 @@ export class Brain implements Command {
     const close = d < 2.9 && level;
     if (this.clear && this.patience <= 0 && d < far + 10 && (close ? fight.mayAttack(me) : fight.mayShoot(me))) {
       const plan = this.choose(Math.hypot(d, foe.mover.y - me.mover.y));
-      if (plan) {
+      if (plan && fight.clash(me, plan.moves[0]!)) this.patience = 8;
+      else if (plan) {
         this.plan = { plan, next: 1, age: 0 };
         me.order = { move: plan.moves[0]!, wait: 0 };
         return true;

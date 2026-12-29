@@ -218,7 +218,7 @@ export const KINDS: Record<KindName, Kind> = {
 };
 
 /** How hard the world is. Attackers is how many may strike at the same time. */
-export const DIFFICULTY = { attackers: 2, gap: 50, damage: 1, /** Frames between one shot and the next, whoever shoots. */ shots: 58 } as const;
+export const DIFFICULTY = { attackers: 2, gap: 50, damage: 1, /** Frames between one shot and the next, whoever shoots. */ shots: 120, /** Frames without a new shot once he was hit. */ breath: 40, /** Frames between an arrow and any other blow. */ apart: 32 } as const;
 
 /** What a man who has not noticed him can see and hear, in metres. */
 export const SENSES = {

@@ -6,7 +6,8 @@ import type { ItemName } from '../content/items';
 import type { Arms } from '../content/weapons';
 import { GUARD } from '../content/gear';
 import { DIFFICULTY, KINDS, type KindName } from '../content/fighters';
-import { COMBAT, type Move, type Tell } from '../content/moves';
+import { SHOTS } from '../content/bow';
+import { COMBAT, MOVES, type Move, type Tell } from '../content/moves';
 import { Events } from '../core/events';
 import { Rng } from '../core/rng';
 import { Arrows, type Missile } from './arrows';
@@ -150,6 +151,29 @@ export class Fight {
     return sum >= 6 && t[top!] > sum * 0.6 ? top! : null;
   }
 
+  /** Frames until this move, begun now or some frames ago, gets to the player. */
+  private lands(f: Fighter, move: Move, frame = 0): number {
+    const shot = move.shoot ? SHOTS[move.shoot] : null;
+    return move.windup - frame + (shot ? 60 * (shot.lob ?? f.reach(this.player) / shot.speed[1]) : 0);
+  }
+  /** An arrow and another blow must not arrive together, because nobody can answer both. */
+  clash(me: Fighter, name: string): boolean {
+    const move = MOVES[name]!;
+    const at = this.lands(me, move);
+    const p = this.player;
+    const near = (t: number): boolean => Math.abs(t - at) < DIFFICULTY.apart;
+    const by = this.fighters.some((f) => {
+      if (f === me || f.team !== 1 || f.dead || f.away) return false;
+      // What he has made up his mind to do counts like what he does.
+      const next = f.order && MOVES[f.order.move];
+      if (next && (move.shoot || next.shoot) && near(this.lands(f, next, -f.order!.wait))) return true;
+      const own = f.attacking ? f.act!.move! : null;
+      return !!own && !!(move.shoot || own.shoot) && f.act!.frame <= own.windup && near(this.lands(f, own, f.act!.frame));
+    });
+    return by
+      || this.arrows.all.some((m) => m.state === 'fly' && m.from.team === 1 && !m.struck.has(p) && near(60 * (m.land ? m.flight - m.age : Math.hypot(p.x - m.at.x, p.z - m.at.z) / Math.max(1, Math.hypot(m.v.x, m.v.z)))));
+  }
+
   /** Whether an enemy may start an attack now, so there is always a gap to answer. */
   mayAttack(me: Fighter): boolean {
     const p = this.player;
@@ -164,10 +188,12 @@ export class Fight {
     const p = this.player;
     if (p.dead || p.bound || p.act?.name === 'finisher' || p.act?.name === 'firstCut') return false;
     if (p.act?.kind === 'knock' && p.act.frame < 24) return false;
-    if (this.sinceShot < DIFFICULTY.shots) return false;
+    // After a hit he gets a moment to stand up straight.
+    if (this.sinceShot < DIFFICULTY.shots || p.sinceHurt < DIFFICULTY.breath) return false;
     // One string at a time, so that every arrow can be seen coming.
     const busy = this.fighters.filter((f) => f !== me && f.team === 1 && f.attacking && f.act!.frame <= f.act!.move!.windup);
-    return busy.length < DIFFICULTY.attackers && !busy.some((f) => f.act!.move!.shoot);
+    const about = this.fighters.some((f) => f !== me && f.team === 1 && !f.dead && !!f.order && !!MOVES[f.order.move]?.shoot);
+    return !about && busy.length < DIFFICULTY.attackers && !busy.some((f) => f.act!.move!.shoot);
   }
 
   step(dt: number, time: number): void {

@@ -137,6 +137,36 @@ describe('a man behind a screen', () => {
   });
 });
 
+describe('several at once', () => {
+  it.each([[['toma', 'archer', 'thrower', 'swordsman', 'spearman']], [['toma', 'marksman', 'archer', 'swordsman']]] as [KindName[]][])('no arrow lands together with another blow: %s', (kinds) => {
+    let together = 0;
+    let shots = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      const a = arena(kinds, seed);
+      a.fight.fighters.slice(1).forEach((f, i) => {
+        f.mover.place(i * 2 - 3, f.kind.range ? 10 : 4, Math.PI);
+        f.aware = true;
+        const b = new Brain(f, a.fight);
+        a.fight.steer(b);
+        b.release();
+      });
+      const me = a.fight.player;
+      const at: [number, boolean][] = [];
+      let t = 0;
+      a.fight.events.on('blow', (b) => void (b.to === me && at.push([t, a.fight.arrows.all.some((m) => m.struck.has(me)) && !!SHOTS[b.move as keyof typeof SHOTS]])));
+      a.run(1500, () => {
+        t++;
+        me.health = 1e4;
+      });
+      shots += at.filter(([, s]) => s).length;
+      for (const [i, [x, s]] of at.entries()) if (i && (s || at[i - 1]![1]) && x - at[i - 1]![0] < 12) together++;
+    }
+    expect(shots).toBeGreaterThan(8);
+    // A man may still be pushed into the way of something. It must stay rare.
+    expect(together).toBeLessThanOrEqual(1);
+  });
+});
+
 describe('arrows that come at him', () => {
   const at = (move: string, answer: (r: Range, left: number) => void, far = 14): Range => {
     const r = range('archer', far, { bow: false });
