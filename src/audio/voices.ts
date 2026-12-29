@@ -21,10 +21,47 @@ export const whoosh = (arms: Arms | 'spear' | 'club', heavy: boolean): Voice => 
   if (arms === 'nunchucks') for (let i = 0; i < 4; i++) k.tone('triangle', t + i * 0.024, 2600 * vary(k, 0.2), 0.03, k.env(t + i * 0.024, 0.001, 0.07, 0.02, out));
 };
 
+/** A string let go: a dry snap, the hum after it, and the arrow leaving. */
+export const twang = (pull: number): Voice => (k, out, t) => {
+  const v = vary(k);
+  k.hiss('bandpass', t, 2600 * v, 1.2, 0.04, k.env(t, 0.001, 0.5 * (0.5 + pull), 0.03, out));
+  k.tone('triangle', t, (150 + 70 * pull) * v, 0.24, k.env(t, 0.001, 0.55, 0.16, out), 96, 0.2);
+  k.tone('sine', t, 420 * v, 0.1, k.env(t, 0.001, 0.22, 0.06, out), 250, 0.08);
+  k.hiss('bandpass', t + 0.02, 1700, 1.6, 0.24, k.env(t + 0.02, 0.02, 0.2 + 0.24 * pull, 0.18, out), [[0.22, 5200]]);
+};
+/** Something with feathers comes closer. */
+export const whistle = (seconds: number): Voice => (k, out, t) => {
+  const g = k.ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.4, t + seconds * 0.85);
+  g.gain.linearRampToValueAtTime(0, t + seconds + 0.05);
+  g.connect(out);
+  k.hiss('bandpass', t, 2300, 7, seconds + 0.06, g, [[seconds, 3900]]);
+};
+/** An arrow head going into wood or earth. */
+export const thud = (hard: number): Voice => (k, out, t) => {
+  const v = vary(k, 0.12);
+  k.tone('triangle', t, 260 * v, 0.1, k.env(t, 0.001, 0.7 * hard, 0.05, out), 120, 0.05);
+  k.hiss('lowpass', t, 1500, 0.8, 0.06, k.env(t, 0.001, 0.5 * hard, 0.03, out));
+  // The shaft still trembles.
+  k.tone('sine', t + 0.01, 74 * v, 0.2, k.env(t + 0.01, 0.004, 0.26 * hard, 0.16, out), 66, 0.18);
+};
+/** Wood under strain, at the end of the pull. */
+export const creak: Voice = (k, out, t) => {
+  for (let i = 0; i < 3; i++) k.tone('sawtooth', t + i * 0.035, 190 * vary(k, 0.15), 0.03, k.env(t + i * 0.035, 0.002, 0.05, 0.02, out), 150, 0.03);
+};
+/** Burning oil that spreads out all at once. */
+export const burst: Voice = (k, out, t) => {
+  k.metal(t, 2600, 0.12, 0.2, out, 0.7, 5);
+  k.hiss('highpass', t, 2400, 0.7, 0.12, k.env(t, 0.001, 0.5, 0.09, out));
+  k.tone('sine', t, 92, 0.5, k.env(t, 0.004, 1.2, 0.4, out), 34, 0.34);
+  k.hiss('lowpass', t + 0.02, 320, 0.8, 1.2, k.env(t + 0.02, 0.05, 0.95, 0.9, out), [[0.18, 1500], [1.1, 260]]);
+};
+
 /** Steel or wood reaching a body. */
 export const strike = (arms: Arms | 'spear' | 'club', heavy: boolean): Voice => (k, out, t) => {
   const v = vary(k);
-  const blunt = arms === 'nunchucks' || arms === 'club';
+  const blunt = arms === 'nunchucks' || arms === 'club' || arms === 'bow';
   k.tone('sine', t, (heavy ? 170 : 210) * v, 0.3, k.env(t, 0.002, heavy ? 1.1 : 0.75, heavy ? 0.26 : 0.15, out), heavy ? 38 : 58, 0.14);
   k.hiss('lowpass', t, blunt ? 900 : 1500, 0.8, 0.12, k.env(t, 0.001, blunt ? 0.95 : 0.6, 0.07, out));
   if (blunt) k.tone('triangle', t, 430 * v, 0.1, k.env(t, 0.001, 0.5, 0.05, out), 210, 0.06);
@@ -133,6 +170,13 @@ export const fall: Voice = (k, out, t) => {
 };
 
 export const draw = (arms: Arms): Voice => (k, out, t) => {
+  if (arms === 'bow') {
+    // Off the back: cloth, a knock of wood, and the string touched once.
+    k.hiss('bandpass', t, 1300, 1, 0.24, k.env(t, 0.06, 0.24, 0.14, out), [[0.2, 2400]]);
+    k.tone('triangle', t + 0.2, 340, 0.08, k.env(t + 0.2, 0.001, 0.4, 0.05, out), 230, 0.05);
+    k.tone('triangle', t + 0.23, 176, 0.2, k.env(t + 0.23, 0.001, 0.2, 0.16, out), 168, 0.18);
+    return;
+  }
   if (arms === 'nunchucks') {
     for (let i = 0; i < 9; i++) {
       const at = t + i * 0.021 * vary(k, 0.4);

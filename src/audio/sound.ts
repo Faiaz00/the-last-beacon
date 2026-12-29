@@ -2,6 +2,7 @@ import type { Hold } from '../world/solids';
 import type * as THREE from 'three';
 import type { Actor } from '../actors/actor';
 import type { Fighter } from '../combat/fighter';
+import { SHOTS } from '../content/bow';
 import { RARITIES, type Rarity } from '../content/chests';
 import { smooth } from '../core/math';
 import type { Play } from '../game/play';
@@ -79,10 +80,11 @@ export class Sound {
     this.was.clear();
     this.play = play;
     const { events } = play.fight;
-    const weapon = (f: Fighter): Parameters<typeof V.whoosh>[0] => (f.team === 0 ? f.arms : f.kind.edges.length > 1 ? 'spear' : f.kind.name === 'Brute' ? 'club' : 'sword');
+    const weapon = (f: Fighter): Parameters<typeof V.whoosh>[0] => (f.team === 0 ? f.arms : f.kind.range ? 'bow' : f.kind.edges.length > 1 ? 'spear' : f.kind.name === 'Brute' ? 'club' : 'sword');
     const deep = (f: Fighter): number => (f.team === 0 ? 1.08 : 1.12 - 0.22 * (f.figure.manner.wide ?? 1));
     this.offs = [
       events.on('swing', ({ who }) => {
+        if (who.act?.move?.shoot) return;
         const heavy = !!who.act?.move?.heavy;
         this.from(who, V.whoosh(weapon(who), heavy));
         if (heavy || this.luck(who.team ? 0.5 : 0.28)) this.from(who, V.effort(deep(who), heavy), 1.4);
@@ -91,7 +93,8 @@ export class Sound {
       events.on('blow', (b) => {
         const w = weapon(b.from);
         if (b.outcome === 'hit') {
-          this.from(b.to, V.strike(w, b.heavy || b.crit), 1.1);
+          if (b.far) this.from(b.to, V.thud(1), 1.1);
+          this.from(b.to, V.strike(b.far ? 'sword' : w, b.heavy || b.crit), 1.1);
           if (b.unseen) this.from(b.to, V.quietKill);
           else if (this.luck(0.6)) this.from(b.to, V.effort(deep(b.to), b.heavy), 1.3);
         } else if (b.outcome === 'block') this.from(b.to, V.block(b.heavy));
@@ -102,6 +105,20 @@ export class Sound {
         } else this.from(b.to, V.dash, 1.2);
       }),
       events.on('broken', ({ who }) => this.from(who, V.broken)),
+      events.on('loose', ({ who, missile: m }) => {
+        const lob = SHOTS[m.kind].lob;
+        if (lob) return this.from(who, V.effort(deep(who), true), 1.2);
+        if (m.kind !== 'rain') this.at(m.at.x, m.at.y, m.at.z, V.twang(m.pull), who.team ? 1.3 : 1);
+        // What comes at him can be heard before it is seen.
+        const me = play.fight.player;
+        if (who.team) this.from(me, V.whistle(Math.min(0.9, me.reach(who) / SHOTS[m.kind].speed[1])), 0.8);
+      }),
+      events.on('stuck', ({ missile: m, body }) => void (!body && this.at(m.at.x, m.at.y, m.at.z, V.thud(m.kind === 'rain' ? 0.6 : 1), 1.4))),
+      events.on('burst', ({ at }) => this.at(at.x, at.y, at.z, V.burst, 1.7)),
+      events.on('burn', ({ who }) => this.from(who, V.effort(deep(who), false), 0.8)),
+      events.on('gather', () => this.ui(V.take, 0, 0.5)),
+      events.on('full', ({ who }) => this.from(who, V.creak, 0.9)),
+      events.on('empty', () => this.ui(V.tick, 0, 0.6)),
       events.on('shattered', ({ who }) => {
         this.from(who, V.broken, 1.2);
         this.from(who, V.block(true), 1, 0.05);
