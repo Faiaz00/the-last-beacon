@@ -4,6 +4,7 @@ import { Mat } from '../materials/table';
 import type { SceneDef } from '../world/scene';
 import type { TreeSpot } from '../world/trees';
 import { riverAt, smoothRiver, type Obstacle, type RiverPoint } from '../world/water';
+import { bluff } from './details';
 import { beacon, fence, FIELD_GRASS, house, landNoise, MAPLE, PAMPAS, PINE, rock } from './kit';
 
 /** Shot 1: the ridge above the coast at sunset. The camera looks along -z, into the sun. */
@@ -186,7 +187,7 @@ export function riverBend(): SceneDef {
     const bed = r.y - 0.55 - 0.35 * smooth(0, 1, 1 - r.d / r.w) + n(x, z, 3, 2) * 0.12;
     const land = r.y + 0.38 + n(x, z, 15, 3) * 0.7 * smooth(0.5, 6, bank) + smooth(4, 60, bank) * (13 + 10 * n(x, z, 40, 3)) * (x < 6 || z < -12 ? 1 : 0.55);
     const far = smooth(110, 420, Math.hypot(x, z)) * 150 * Math.max(0, n(x, z, 330, 5) + 0.2);
-    return lerp(bed, land, smooth(-0.55, 0.45, bank)) + far;
+    return lerp(bed, land, smooth(-0.55, 0.45, bank)) + far + bluff(x, z, 6.5, -34.2, 0.72, 10, 8.4) * smooth(0, 1.2, bank);
   };
   return {
     title: 'River bend, autumn', seed: 11, mood: 'autumn', sun: { height: 31, azimuth: 226 }, clouds: { cover: 0.5, shadow: 0.42 },
@@ -212,7 +213,7 @@ export function riverBend(): SceneDef {
         const out: TreeSpot[] = [
           { x: -8.8, z: -6.5, kind: 'maple', scale: 1.0 }, { x: 3.6, z: -11.5, kind: 'maple', scale: 1.05 }, { x: -9.8, z: -15, kind: 'maple', scale: 1.15 },
           { x: 8.6, z: -9, kind: 'maple', scale: 0.95 }, { x: 4.4, z: -18, kind: 'pine', scale: 1.05 }, { x: -11, z: -24, kind: 'maple', scale: 1.1 }, { x: 14, z: -16, kind: 'maple', scale: 1.1 },
-          { x: -14, z: -11, kind: 'pine', scale: 1.1 }, { x: 13.5, z: -23, kind: 'maple' }, { x: 0.5, z: -33, kind: 'maple', scale: 1.1 }, { x: -9.5, z: 4, kind: 'maple' }, { x: 9, z: 9.5, kind: 'maple' },
+          { x: -14, z: -11, kind: 'pine', scale: 1.1 }, { x: 13.5, z: -23, kind: 'maple' }, { x: -4.5, z: -30, kind: 'maple', scale: 1.1 }, { x: -9.5, z: 4, kind: 'maple' }, { x: 9, z: 9.5, kind: 'maple' },
         ];
         for (let i = 0; i < 90 && out.length < 74; i++) {
           const a = rng.range(0, TAU);

@@ -20,6 +20,7 @@ function walk(id: PlaceId) {
   const height = def.terrain.height;
   const solids = new Solids({ height } as never);
   def.props?.(new MeshBuilder(), height, new Rng(def.seed), solids);
+  def.things?.(new MeshBuilder(), height, new Rng(def.seed), solids);
   const cell = 0.7;
   const { x: cx, z: cz, r } = place.bounds;
   const n = Math.ceil(r / cell);

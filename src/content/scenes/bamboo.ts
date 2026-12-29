@@ -1,18 +1,28 @@
-import { smooth, TAU } from '../../core/math';
+import { lerp, smooth, TAU } from '../../core/math';
 import type { SceneDef } from '../../world/scene';
 import type { TreeSpot } from '../../world/trees';
+import { riverAt, smoothRiver } from '../../world/water';
+import { bluff } from '../details';
 import { BAMBOO, FIELD_GRASS, gate, landNoise, lantern, rock, steps } from '../kit';
 
 const bend = (z: number): number => Math.sin(z * 0.13) * 3.2 * smooth(3, 12, Math.abs(z));
 /** Distance to anything that is kept clear: the path and the clearing in the middle. */
 const clear = (x: number, z: number): number => Math.min(Math.abs(x - bend(z)) - 1.7 + 8 * smooth(27, 36, Math.abs(z)), Math.hypot(x, z) - 9.6);
 
+/** Water from the rock on the west side. It keeps away from the path. */
+const BROOK = smoothRiver([{ x: -18.6, z: -9.4, y: 2.8, w: 2.1 }, { x: -16.6, z: -7, y: 2.75, w: 2.4 }, { x: -14.8, z: -1, y: 2.45, w: 1.25 }, { x: -15.2, z: 8, y: 2.0, w: 1.1 }, { x: -17.4, z: 20, y: 1.35, w: 1.25 }, { x: -22, z: 34, y: 0.5, w: 1.4 }, { x: -28, z: 52, y: -0.6, w: 1.6 }], 6);
+
 /** A bamboo grove with one clearing. Somebody sweeps it every morning. */
 export function bamboo(): SceneDef {
   const n = landNoise(163);
   const height = (x: number, z: number): number => {
     const off = clear(x, z);
-    return 3 - z * 0.055 + n(x, z, 13, 3) * 1.3 * smooth(0, 7, off) + smooth(3, 44, off) * (7 + 9 * n(x, z, 38, 3)) + smooth(100, 400, Math.hypot(x, z)) * 130 * Math.max(0, n(x, z, 320, 5) + 0.2);
+    const r = riverAt(BROOK, x, z);
+    const bank = r.d - r.w;
+    const land = 3 - z * 0.055 + n(x, z, 13, 3) * 1.3 * smooth(0, 7, off) + smooth(3, 44, off) * (7 + 9 * n(x, z, 38, 3)) + smooth(100, 400, Math.hypot(x, z)) * 130 * Math.max(0, n(x, z, 320, 5) + 0.2);
+    if (bank > 6) return land + bluff(x, z, -19.3, -8, Math.PI / 2, 6.5, 6.4);
+    const near = lerp(Math.max(r.y + 0.22, Math.min(land, r.y + 0.8)), land, smooth(0.6, 6, bank));
+    return lerp(r.y - 0.4 - 0.3 * smooth(0, 1, 1 - r.d / r.w), near, smooth(-0.4, 0.5, bank)) + bluff(x, z, -19.3, -8, Math.PI / 2, 6.5, 6.4) * smooth(0, 1.1, bank);
   };
   return {
     title: 'The bamboo grove', seed: 27, mood: 'day', sun: { height: 47, azimuth: 206 }, clouds: { cover: 0.42, shadow: 0.3 },
@@ -30,11 +40,12 @@ export function bamboo(): SceneDef {
       { spacing: 0.32, count: 84, from: 0, to: 18, height: 1.0, width: 0.075, segments: 4, letters: ['|!||l|!|', '|/|\\||/|', "'/|\\'|/i", 'YVvYVvyY'], root: 0x2e3a1c, tip: 0x9fb45e, cover: 'tall', shadow: 1, stiffness: 0.8 },
       ...FIELD_GRASS(0x2f3c1c, 0x86a050, 0.26),
     ],
+    water: { river: BROOK, speed: 1.2, obstacles: [{ x: -15.4, z: -3.6, r: 0.4 }, { x: -14.9, z: 4, r: 0.35 }], shallow: 0x4a6a58, deep: 0x16302c, streaks: 170, ripple: 0.7 },
     trees: {
       kinds: { bamboo: BAMBOO },
       spots: (_, rng) => {
         const out: TreeSpot[] = [];
-        const free = (x: number, z: number, gap: number): boolean => clear(x, z) > 0.8 && out.every((o) => Math.hypot(o.x - x, o.z - z) > gap);
+        const free = (x: number, z: number, gap: number): boolean => clear(x, z) > 0.8 && riverAt(BROOK, x, z).d > 3.1 && out.every((o) => Math.hypot(o.x - x, o.z - z) > gap);
         for (let i = 0; i < 900 && out.length < 62; i++) {
           const z = rng.range(-30, 30);
           const x = bend(z) + rng.range(-17, 17);

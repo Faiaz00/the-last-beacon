@@ -205,7 +205,7 @@ export class Hud {
       text.write(x, y, s, ink, 2, 0.74);
       // A stroke runs through what is done.
       if (l.done && !old) for (let c = 0; c < l.text.length * 2 * smooth(0, 0.35, age); c++) text.write(x + 10 + c, y + 1, '-', 'green', 1, 0.5);
-      if (l.now && show.lead && !over && k >= l.text.length) needle = { x: x + s.length * 2 + 5, y: y + 1, at: show.lead };
+      if (l.now && show.lead && !over && k >= l.text.length) needle = { x: x + Math.max(...show.lines.map((o) => o.text.length + 6)) * 2 + 5, y: y + 1, at: show.lead };
       y += row;
     });
     if (needle) this.lead(needle.x, needle.y, needle.at, camera);

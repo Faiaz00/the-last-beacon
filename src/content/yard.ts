@@ -4,6 +4,7 @@ import { Mat } from '../materials/table';
 import type { SceneDef } from '../world/scene';
 import type { TreeSpot } from '../world/trees';
 import { riverAt, smoothRiver } from '../world/water';
+import { bluff } from './details';
 import { bannerCloth, bannerPole, block, crate, drumTower, fence, FIELD_GRASS, house, landNoise, MAPLE, PINE, rock, steps, trainingPost, wall } from './kit';
 
 const FLOOR = 2;
@@ -22,7 +23,7 @@ export function drillYard(): SceneDef {
     const bed = r.y - 0.42 - 0.3 * smooth(0, 1, 1 - r.d / r.w) + n(x, z, 3, 2) * 0.1;
     const wild = r.y + 0.5 + n(x, z, 17, 3) * 1.1 + smooth(5, 70, bank) * (12 + 14 * n(x, z, 44, 3)) + smooth(110, 420, Math.hypot(x, z)) * 170 * Math.max(0, n(x, z, 340, 5) + 0.18);
     const land = lerp(wild, FLOOR + n(x, z, 6, 2) * 0.05, yard(x, z));
-    return lerp(bed, land, smooth(-0.5, 0.7, bank));
+    return lerp(bed, land, smooth(-0.5, 0.7, bank)) + bluff(x, z, -26, 18.7, Math.PI, 8, 7) * smooth(0, 1.2, bank);
   };
   return {
     title: 'The drill yard', seed: 21, mood: 'autumn', sun: { height: 34, azimuth: 232 }, clouds: { cover: 0.47, shadow: 0.4 },

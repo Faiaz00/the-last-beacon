@@ -2,6 +2,8 @@ import type { Who } from '../actors/cast';
 import type { Camp } from '../combat/bout';
 import type { SceneDef } from '../world/scene';
 import type { CharmName, ItemName } from './items';
+import { DRESSING } from './dressing';
+import { Rng } from '../core/rng';
 import { signpost } from './kit';
 import { bamboo } from './scenes/bamboo';
 import { cape } from './scenes/cape';
@@ -212,13 +214,25 @@ export function entrance(place: Place, from: PlaceId | null): { x: number; z: nu
 export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null } = {}): SceneDef {
   const base = place.scene();
   const at = entrance(place, o.from ?? null);
+  const dress = DRESSING[place.id];
+  const lights = dress?.fires;
+  const { trees } = base;
   return {
     ...base,
     title: place.name,
     ...(base.water && place.tide ? { water: { ...base.water, tide: place.tide } } : {}),
     ...(place.fire ? { igniteAt: o.lit ? 0 : Infinity } : {}),
+    ...(trees && dress?.room ? { trees: { ...trees, spots: (h, rng) => trees.spots(h, rng).filter((t) => !dress.room!.some(([x, z, r]) => Math.hypot(t.x - x, t.z - z) < r)) } } : {}),
+    ...(dress ? { flora: { patches: dress.flora, bounds: place.bounds }, life: dress.life, falls: dress.falls ?? [] } : {}),
+    ...(lights ? { fires: (h) => [...(base.fires?.(h) ?? []), ...lights(h)] } : {}),
+    ...(base.cloth || dress?.cloth ? { cloth: (b, h) => {
+      base.cloth?.(b, h);
+      dress?.cloth?.(b, h, new Rng(base.seed + 511));
+    } } : {}),
+    ...(dress?.props ? { things: (b, h, _, solids) => dress.props!(b, h, new Rng(base.seed + 313), solids) } : {}),
     props: (b, h, rng, solids) => {
       base.props?.(b, h, rng, solids);
+
       for (const e of place.exits) {
         const [x, z] = [e.x + Math.cos(e.heading) * 1.9, e.z - Math.sin(e.heading) * 1.9];
         signpost(b, solids, x, h(x, z), z, e.heading + Math.PI);

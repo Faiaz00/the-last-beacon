@@ -72,6 +72,11 @@ export class Solids {
     return s.y1 + (s.rise ?? 0) * (clamp(lz / s.hz, -1, 1) * 0.5 + 0.5);
   }
 
+  /** Something stands on the ground here. */
+  covers(x: number, z: number, y: number, grow: number): boolean {
+    return this.list.some((s) => s.y0 < y + 0.5 && s.y1 > y + 0.05 && this.top(s, x, z, grow) !== null);
+  }
+
   /** The highest thing to stand on that is no higher than `reach` above y. */
   floor(x: number, z: number, y: number, reach: number, grow = 0): Floor {
     const best: Floor = { y: this.ground.height(x, z), solid: null };

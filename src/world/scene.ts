@@ -12,6 +12,10 @@ import { G } from '../render/globals';
 import type { Pipeline } from '../render/pipeline';
 import { Shed } from '../actors/shed';
 import { DriftingLeaves } from './drift';
+import { addFall, type FallDef } from './falls';
+import { Flora } from './flora';
+import { addLife, type LifeDef } from './life';
+import type { FloraPatch } from '../content/flora';
 import { Grass, type GrassLayer } from './grass';
 import { addBirds, addFireflies, Fire, setLamp, Weather, type FireDef, type WeatherKind } from './particles';
 import { Sky } from './sky';
@@ -53,6 +57,8 @@ export interface SceneDef {
   trees?: { kinds: Record<string, TreeKind>; spots: (height: (x: number, z: number) => number, rng: Rng) => TreeSpot[] };
   leaves?: { count: number; size: number };
   props?: (b: MeshBuilder, height: (x: number, z: number) => number, rng: Rng, solids: Solids) => void;
+  /** What people left lying about. Casts no shadow from fires. */
+  things?: SceneDef['props'];
   /** Hanging cloth that moves with the wind. */
   cloth?: (b: MeshBuilder, height: (x: number, z: number) => number) => void;
   /** Burning props: emissive meshes inside flames. */
@@ -62,6 +68,10 @@ export interface SceneDef {
   birds?: { x: number; y: number; z: number; count: number }[];
   fireflies?: { x: number; z: number; radius: number; count: number }[];
   weather?: WeatherKind;
+  /** What grows and lives here besides grass and trees, and where water comes down. Bounds: where to plant. */
+  flora?: { patches: readonly FloraPatch[]; bounds: { x: number; z: number; r: number } };
+  life?: readonly LifeDef[];
+  falls?: readonly FallDef[];
   /** The first one is the player. Without a pose they stand in their own way. */
   actors: { who: Who; x: number; z: number; heading: number; pose?: PoseName; worn?: number }[];
   camera: { yaw: number; pitch: number; distance: number; fov: number; side: number; up: number };
@@ -114,10 +124,15 @@ export class World {
       def.props(b, height, rng, this.solids);
       if (b.triangles) list.add({ mesh: new THREE.Mesh(b.build()), ...surfaceMaterials({ doubleSided: true }) });
     }
+    if (def.things) {
+      const b = new MeshBuilder();
+      def.things(b, height, rng, this.solids);
+      if (b.triangles) list.add({ mesh: new THREE.Mesh(b.build()), ...surfaceMaterials({ doubleSided: true }), lamps: false, cascades: 3 });
+    }
     if (def.cloth) {
       const b = new MeshBuilder();
       def.cloth(b, height);
-      list.add({ mesh: new THREE.Mesh(b.build()), ...surfaceMaterials({ doubleSided: true, sway: true }) });
+      list.add({ mesh: new THREE.Mesh(b.build()), ...surfaceMaterials({ doubleSided: true, sway: true }), lamps: false });
     }
     this.water = def.water ? new Water(def.water, this.terrain, rng, big, list) : null;
     this.grass = new Grass(def.grass, this.terrain, big, list);
@@ -144,6 +159,7 @@ export class World {
     this.fires = (def.fires?.(height) ?? []).map((d) => ({ fire: new Fire(d, rng, big, list), def: d }));
     for (const b of def.birds ?? []) addBirds(b.x, b.y, b.z, b.count, rng, big, list);
     for (const f of def.fireflies ?? []) addFireflies(f.x, height(f.x, f.z) + 1, f.z, f.radius, f.count, rng, big, list);
+    this.grow(new Rng(def.seed + 977), spots, big);
     this.weather = new Weather(rng, this.terrain, def.water?.level ?? -1e4, big, list);
     if (def.weather) this.weather.set(def.weather, true);
 
@@ -157,6 +173,24 @@ export class World {
     L.shadowTint.value.set(...(def.look?.shadowTint ?? [0.94, 0.98, 1.08]));
     L.lightTint.value.set(...(def.look?.lightTint ?? [1.03, 1.0, 0.95]));
     this.step(0);
+  }
+
+  /** Undergrowth, small animals and falling water. */
+  private grow(rng: Rng, spots: readonly TreeSpot[], big: THREE.Texture): void {
+    const { def, list, terrain, water } = this;
+    const levelAt = (x: number, z: number): number => water?.levelAt(x, z) ?? -1e4;
+    if (def.flora) {
+      const height = (x: number, z: number): number => terrain.height(x, z);
+      const mass = new MeshBuilder();
+      new Flora(def.flora.patches, {
+        height, splat: def.terrain.splat, water: levelAt, bounds: def.flora.bounds,
+        taken: (x, z) => this.solids.covers(x, z, height(x, z), 0.12),
+        trees: spots.filter((s) => !s.far).map((s) => ({ x: s.x, z: s.z, colors: def.trees!.kinds[s.kind]!.leaves })),
+      }, rng, mass, big, list);
+      if (mass.triangles) list.add({ mesh: new THREE.Mesh(mass.build()), ...surfaceMaterials({ sway: true }), cascades: 3, lamps: false });
+    }
+    for (const l of def.life ?? []) addLife(l, l.kind === 'fish' || def.water?.level !== undefined ? levelAt(l.x, l.z) : -1e4, terrain, rng, big, list);
+    for (const f of def.falls ?? []) addFall(f, rng, big, list);
   }
 
   /** Puts his armour on him as good as it is by now. */

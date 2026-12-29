@@ -1,0 +1,360 @@
+import type { MeshBuilder } from '../actors/builder';
+import type { Rng } from '../core/rng';
+import type { FallDef } from '../world/falls';
+import type { LifeDef } from '../world/life';
+import type { SceneDef } from '../world/scene';
+import type { Solids } from '../world/solids';
+import { arrows, bale, barrel, barricade, basket, beds, bell, bucket, cairn, cart, cliff, clothLine, felt, grave, guardian, jar, jetty, lampPost, log, rag, sheaf, ship, slabs, spearRack, stump, table, target, tent, warDrum, wayside, woodpile, wreck } from './details';
+import type { FloraPatch } from './flora';
+import { bannerPole, boat, crate, fence, rock } from './kit';
+
+type H = (x: number, z: number) => number;
+/** Everything that fills a place without being part of its fights: what people left, what grows, and what lives there. */
+export interface Dressing {
+  props?: (b: MeshBuilder, h: H, rng: Rng, solids: Solids) => void;
+  cloth?: (b: MeshBuilder, h: H, rng: Rng) => void;
+  fires?: NonNullable<SceneDef['fires']>;
+  flora: readonly FloraPatch[];
+  life: readonly LifeDef[];
+  falls?: readonly FallDef[];
+  /** No tree stands inside these circles. */
+  room?: readonly (readonly [x: number, z: number, r: number])[];
+}
+
+const pole = (b: MeshBuilder, solids: Solids, x: number, y: number, z: number): void => bannerPole(b, solids, x, y - 1.7, z);
+/** Small camp fire with stones round it. */
+const camp = (x: number, z: number, h: H, tall = 0.95): ReturnType<NonNullable<SceneDef['fires']>>[number] => ({
+  x, y: h(x, z) + 0.1, z, radius: 0.28, height: tall, letter: 0.17, flames: 90, smoke: 26, embers: 26,
+  light: { power: 4.6, reach: 13, falloff: 0.22, color: [1, 0.45, 0.14], lift: 0.5 },
+});
+const hearth = (b: MeshBuilder, x: number, z: number, h: H, rng: Rng): void => {
+  for (let i = 0; i < 9; i++) rock(b, x + Math.cos(i * 0.698) * 0.46, h(x, z) + 0.05, z + Math.sin(i * 0.698) * 0.46, 0.14, rng, 0x6a6660, 0.1);
+};
+
+const crest = (z: number): number => Math.sin(z * 0.021) * 11 + Math.sin(z * 0.05 + 1) * 3;
+const bend = (z: number): number => Math.sin(z * 0.13) * 3.2;
+const LANTERN = [0xffb860, 0xff9a4a, 0xffc878];
+
+export const DRESSING: Record<string, Dressing> = {
+  yard: {
+    room: [[-26, 17.5, 9]],
+    falls: [{ x: -26, z: 18.6, top: 8.4, foot: 1.15, half: 1.9, turn: Math.PI, count: 900, ledges: [0.36, 0.7] }],
+    props: (b, h, rng, solids) => {
+      cliff(b, solids, -26, 18.9, Math.PI, 9, 1.2, 7.2, { at: 0, half: 1.9 }, rng);
+      for (const z of [-9.4, -12.2]) target(b, solids, -12.4, h(-12.4, z), z, Math.PI / 2, rng);
+      arrows(b, -10.8, -10.8, 1.5, 9, h, rng, Math.PI / 2);
+      arrows(b, 2.4, -8.6, 2.4, 7, h, rng, 0.4);
+      for (const [x, z, t] of [[-12.5, 2.4, 0.1], [-12.4, 3.2, -0.05], [-12.2, 6.2, 1.5]] as const) bale(b, solids, x, h(x, z), z, t);
+      bale(b, solids, -12.45, h(-12.45, 2.8) + 0.52, 2.8, 0.05);
+      for (const [x, z, s] of [[7.1, -2.9, 1], [7.4, -2.1, 0.9]] as const) barrel(b, solids, x, h(x, z), z, { open: s === 1, scale: s });
+      barrel(b, solids, 12.9, h(12.9, 5.3), 5.3, { lying: 0.7 });
+      woodpile(b, solids, 10.4, h(10.4, -2.8), -2.8, 0, 2.2, 5, rng);
+      stump(b, solids, 12.2, h(12.2, -0.6), -0.6, 0.3, true);
+      for (const [x, z] of [[12.9, -0.2], [11.6, -1.3], [12.6, -1.5]] as const) rock(b, x, h(x, z) + 0.02, z, 0.09, rng, 0xc9a274, 0);
+      cart(b, solids, 10.8, h(10.8, 3), 3, 0.5, { load: 'straw' });
+      for (const [x, z, s] of [[12.6, 3.4, 1.15], [12.9, 2.2, 1], [12.2, 4.4, 0.95]] as const) sheaf(b, x, h(x, z), z, s);
+      for (const s of [-1, 1]) lampPost(b, solids, s * 2.9, h(s * 2.9, -15.4), -15.4, s > 0 ? 0 : Math.PI);
+      for (const [x, z, k] of [[-10.8, 6.6, 1], [-9.8, 7.1, 0], [-8.7, 6.7, 1], [-7.6, 7.2, 0]] as const) grave(b, x, h(x, z), z, 0.2 + x, { helmet: !!k });
+      jar(b, solids, 8.3, h(8.3, 1.6), 1.6, 0.9);
+      jar(b, solids, 8.1, h(8.1, 2.2), 2.2, 0.7, 0x7a5a44);
+      bucket(b, 6.6, h(6.6, -2.2), -2.2);
+      // On the terrace.
+      warDrum(b, solids, 2.4, 4, -23.4, 0.3);
+      table(b, solids, -8.6, 4, -23.2, 0.2);
+      spearRack(b, solids, -11.6, 4, -26.5, Math.PI / 2, 2.4, true);
+      barrel(b, solids, 11.4, 4, -23, {});
+      barrel(b, solids, 12.1, 4, -23.6, { scale: 0.9 });
+      slabs(b, (t) => [Math.sin(t * 5) * 0.5, 7.6 - t * 22.6], 30, h, rng);
+      slabs(b, (t) => [-1 - t * 12.4, -1.2 + Math.sin(t * 4) * 0.4], 15, h, rng);
+      // Along the stream.
+      log(b, solids, -5.4, h(-5.4, 19.4), 19.4, 0.5, 3.2, 0.26, rng);
+      wayside(b, solids, 2.4, h(2.4, 21.6), 21.6, -1.2);
+      for (const [x, z, s] of [[1.6, 23.4, 1], [2.1, 24, 0.8], [1.5, 24.6, 0.9]] as const) guardian(b, solids, x, h(x, z), z, -1.5, s);
+      cairn(b, -3.6, h(-3.6, 11), 11, rng);
+      cairn(b, 8, h(8, 18.4), 18.4, rng, 4, 0.8);
+      stump(b, solids, -18.5, h(-18.5, -4.8), -4.8, 0.34);
+      fence(b, -23, 1.2, -16, 0.9, h, rng, solids);
+      fence(b, -23, -4.2, -16, -4, h, rng, solids);
+      for (const [x, z] of [[7.4, 5.4], [12.4, 6.2]] as const) pole(b, solids, x, h(x, z), z);
+    },
+    cloth: (b, h, rng) => {
+      clothLine(b, 7.4, h(7.4, 5.4) + 2.3, 5.4, 12.4, h(12.4, 6.2) + 2.3, 6.2, 'washing', rng, [0xe4dcc8, 0x3a4a7a, 0x8a3a2c, 0xc8b890]);
+      clothLine(b, -14, 4.1, -3.4, -14, 4.1, 0.4, 'strips', rng, [0xf0ead8]);
+      clothLine(b, -13.6, 5.9, -20.6, -2.6, 5.9, -20.6, 'flags', rng, [0x2f4488, 0xe2dccb, 0xa9281f]);
+      rag(b, -19, h(-19, -6), -6, 0.6, 0x2f4488);
+    },
+    flora: [
+      { kind: 'litter', count: 620, on: 'trees' }, { kind: 'litter', count: 160, on: 'open', colors: [0xc8401c, 0xd9701f, 0xe0a02c] },
+      { kind: 'autumnShrub', count: 26, on: 'grass' }, { kind: 'shrub', count: 16, on: 'grass' }, { kind: 'lily', count: 130, on: 'grass', group: 9 },
+      { kind: 'daisy', count: 90, on: 'edge', group: 5 }, { kind: 'fern', count: 45, on: 'trees' }, { kind: 'reed', count: 70, on: 'shore', group: 5 }, { kind: 'butterbur', count: 26, on: 'shore', group: 3 },
+    ],
+    life: [{ kind: 'sparrow', x: -4, z: 4.6, r: 3.4, count: 9 }, { kind: 'butterfly', x: -9, z: 9, r: 9, count: 9 }, { kind: 'dragonfly', x: 0, z: 15, r: 11, count: 10 }, { kind: 'crow', x: 5, z: -23, r: 5, count: 4 }, { kind: 'sparrow', x: 11, z: 1, r: 2.4, count: 5 }],
+  },
+
+  village: {
+    props: (b, h, rng, solids) => {
+      for (const [x, z, s] of [[-6.9, 5.7, 1], [-6.2, 5.5, 0.9], [4.9, 6.2, 1], [9.2, 5.2, 0.95], [-16.1, 4.6, 1]] as const) barrel(b, solids, x, h(x, z), z, { scale: s, open: x < -6.5 });
+      for (const [x, z, s, c] of [[-12.3, 5.6, 1, 0x6a4a3a], [-11.7, 5.4, 0.8, 0x7a5a44], [-12.6, 6.3, 0.7, 0x5a4a42], [14.6, 5, 1, 0x6a4a3a], [15.3, 5.2, 0.75, 0x7a5a44], [-1.4, 6.4, 0.9, 0x5a4a42]] as const) jar(b, solids, x, h(x, z), z, s, c);
+      woodpile(b, solids, 1.4, h(1.4, 6.3), 6.3, 0, 2.2, 5, rng);
+      woodpile(b, solids, -18.6, h(-18.6, 4.7), 4.7, 0.1, 2, 4, rng);
+      for (const [x, z, f] of [[-7.1, -4.6, 0xb8c4cc], [-9.9, -4.4, 0xb8c4cc], [3.6, -5.6, 0xb8c4cc], [1.1, -5.7, 0xe0d4c0], [-7, -11.6, 0xe0d4c0], [-3.4, -11.9, 0xb8c4cc], [8.4, -8.4, 0x8a6a50]] as const) basket(b, x, h(x, z), z, rng, f);
+      cart(b, solids, 9.6, h(9.6, -3.2), -3.2, 2.2, { broken: true });
+      cart(b, solids, -22.6, h(-22.6, 5.6), 5.6, 1.5, { load: 'crates' });
+      table(b, solids, -0.6, h(-0.6, -2.9), -2.9, 0.3);
+      tent(b, solids, 22.8, h(22.8, -7.4), -7.4, 0.3, 3, 0x7a6a58);
+      spearRack(b, solids, 19.6, h(19.6, -4.6), -4.6, 0.1, 1.9, true);
+      barricade(b, solids, 24.8, h(24.8, 4.6), 4.6, 0.3, 2.6, rng);
+      barricade(b, solids, 25.2, h(25.2, -2.6), -2.6, -0.2, 2.8, rng);
+      bucket(b, -5.4, h(-5.4, 2.2), 2.2);
+      bucket(b, -5.6, h(-5.6, 3.4), 3.4, 1.4);
+      wayside(b, solids, -25.6, h(-25.6, 3.7), 3.7, 2.6);
+      for (const [x, z, s] of [[28.2, 4.2, 1], [28.9, 4.5, 0.8], [29.7, 4.3, 0.9]] as const) guardian(b, solids, x, h(x, z), z, Math.PI, s);
+      beds(b, 20.8, 10.2, 0.08, 4.4, 3, h);
+      beds(b, -26.8, 9.4, 0.1, 3.6, 3, h);
+      slabs(b, (t) => [19 - t * 38, 1.5 + Math.sin(t * 9) * 0.5], 46, h, rng, 0.8);
+      slabs(b, (t) => [-3.6 - t * 1.4, -1 - t * 10], 13, h, rng, 0.8);
+      jetty(b, solids, 2.6, 0.72, -17.6, Math.PI, 13, 0.85, rng);
+      boat(b, solids, 5, -0.28, -25.5, 0.1, 4.4, 0.02);
+      boat(b, solids, -14.6, -0.3, -27, 1.2, 4.2, -0.03);
+      barrel(b, solids, 3.1, 0.72, -28.6, { scale: 0.8 });
+      ship(b, -34, -0.6, -62, 0.9, 24, null);
+      ship(b, 24, -0.6, -66, -0.9, 26, null);
+      ship(b, -4, -0.6, -82, 1.3, 28, null);
+      grave(b, -20.6, h(-20.6, -5), -5, 0.4);
+      grave(b, -21.4, h(-21.4, -4.4), -4.4, 1.2, { helmet: true });
+      for (const [x, z] of [[-9.2, -1.7], [-9, 4.5], [6.4, -9.8], [11, -9.6], [-13.7, 5.2], [-15.2, 5], [6.9, 4.7], [7.4, -1.8]] as const) pole(b, solids, x, h(x, z) + 0.6, z);
+      crate(b, solids, 17.6, h(17.6, 4.8), 4.8, 0.3, 0.4, 0.7);
+    },
+    cloth: (b, h, rng) => {
+      clothLine(b, -9.2, h(-9.2, -1.7) + 3, -1.7, -9, h(-9, 4.5) + 3, 4.5, 'lanterns', rng, LANTERN);
+      clothLine(b, 6.9, h(6.9, 4.7) + 3, 4.7, 7.4, h(7.4, -1.8) + 3, -1.8, 'lanterns', rng, LANTERN);
+      clothLine(b, 6.4, h(6.4, -9.8) + 2.1, -9.8, 11, h(11, -9.6) + 2.1, -9.6, 'net', rng);
+      clothLine(b, -21, h(-21, -8) + 2.2, -9.2, -18.2, h(-18, -8) + 2.2, -9, 'washing', rng, [0xc8c0b0, 0x4a5a7a, 0x7a5a4a]);
+      rag(b, 25.8, h(25.8, -3.6), -3.6, 0.3, 0x7a1f1a);
+    },
+    flora: [
+      { kind: 'cabbage', count: 26, on: 'grass', at: [20.8, 10.2, 2.4] }, { kind: 'cabbage', count: 18, on: 'grass', at: [-26.8, 9.4, 2] }, { kind: 'shrub', count: 34, on: 'grass' }, { kind: 'pineShrub', count: 12, on: 'grass' },
+      { kind: 'daisy', count: 110, on: 'edge', group: 6 }, { kind: 'bell', count: 90, on: 'grass', group: 7 }, { kind: 'fern', count: 40, on: 'trees' }, { kind: 'butterbur', count: 40, on: 'grass', group: 4 },
+      { kind: 'reed', count: 70, on: 'shore', group: 6 }, { kind: 'litter', count: 130, on: 'open', colors: [0x7a6a4a, 0x5a5a3a, 0x8a7a5a] },
+    ],
+    life: [{ kind: 'gull', x: -4, z: -16.5, r: 7, count: 9 }, { kind: 'gull', x: 9, z: -13, r: 4, count: 5 }, { kind: 'sparrow', x: -10, z: 2, r: 4, count: 7 }, { kind: 'crow', x: 22, z: 8.5, r: 3, count: 4 }, { kind: 'fish', x: 2, z: -34, r: 9, count: 8 }],
+  },
+
+  river: {
+    room: [[7, -33, 8], [16.8, -6.4, 2.4], [6.4, 13.9, 2]],
+    falls: [{ x: 6.6, z: -34, top: 10.4, foot: 1.55, half: 2.6, turn: 0.72, count: 1300, ledges: [0.3, 0.62] }],
+    props: (b, h, rng, solids) => {
+      cliff(b, solids, 6.4, -34.3, 0.72, 11, 1.6, 8.6, { at: 0, half: 2.6 }, rng, 0x757069);
+      bucket(b, -5.2, h(-5.2, 0.6), 0.6);
+      bucket(b, -7, h(-7, 0.2), 0.2, 1.4);
+      bucket(b, -6.4, h(-6.4, 2.6), 2.6);
+      tent(b, solids, 16.8, h(16.8, -6.4), -6.4, 2.5, 2.9, 0x8a6a48);
+      hearth(b, 13.6, -8.2, h, rng);
+      log(b, solids, 14.6, h(14.6, -6.6), -6.6, 0.6, 1.7, 0.2, rng, false);
+      spearRack(b, solids, 18.6, h(18.6, -9.4), -9.4, 1.2, 1.7, false);
+      barrel(b, solids, 18.4, h(18.4, -7.4), -7.4, { scale: 0.9 });
+      log(b, solids, -4.9, h(-4.9, 8.8), 8.8, 0.7, 3.4, 0.27, rng);
+      log(b, solids, 11.4, h(11.4, 7.2), 7.2, -0.5, 2.8, 0.24, rng);
+      log(b, solids, -14.6, h(-14.6, -15.4), -15.4, 1.1, 3, 0.25, rng);
+      stump(b, solids, -12.4, h(-12.4, 8.4), 8.4, 0.36);
+      stump(b, solids, -10.9, h(-10.9, 9.3), 9.3, 0.28, true);
+      woodpile(b, solids, -13.8, h(-13.8, 10.2), 10.2, 0.8, 2, 4, rng);
+      wayside(b, solids, 2.2, h(2.2, 17.4), 17.4, -1.3);
+      for (const [x, z, s] of [[-4.9, 17.9, 1], [-5.1, 17.2, 0.85], [-5.4, 16.5, 0.95]] as const) guardian(b, solids, x, h(x, z), z, 1.4, s);
+      cart(b, solids, 6.4, h(6.4, 13.9), 13.9, 0.9, { broken: true });
+      jar(b, solids, 4.9, h(4.9, 14.9), 14.9, 0.8);
+      for (const [x, z, n] of [[1.4, 1.9, 5], [-8.4, -11.4, 4], [8.2, 3.4, 4], [2.2, -14.2, 5]] as const) cairn(b, x, h(x, z), z, rng, n, 0.85);
+      grave(b, 10.6, h(10.6, -13.8), -13.8, 0.4, { helmet: true });
+      grave(b, 9.7, h(9.7, -14.3), -14.3, 1);
+      arrows(b, 9, -12, 1.8, 8, h, rng, 2.4);
+      fence(b, -21.5, -15.4, -17.5, -12.2, h, rng, solids);
+    },
+    cloth: (b, h, rng) => {
+      rag(b, 19.4, h(19.4, -8.4), -8.4, 0.4, 0x7a1f1a, 2.6);
+      clothLine(b, 0.4, h(0.4, 18.6) + 1.9, 18.4, 3.4, h(3.4, 18.6) + 1.9, 18.9, 'strips', rng, [0xf0ead8]);
+    },
+    fires: (h) => [camp(13.6, -8.2, h)],
+    flora: [
+      { kind: 'litter', count: 1000, on: 'trees' }, { kind: 'autumnShrub', count: 34, on: 'grass' }, { kind: 'shrub', count: 18, on: 'grass' }, { kind: 'fern', count: 95, on: 'trees' }, { kind: 'lily', count: 170, on: 'grass', group: 10 },
+      { kind: 'reed', count: 110, on: 'shore', group: 6 }, { kind: 'butterbur', count: 55, on: 'shore', group: 4 }, { kind: 'daisy', count: 70, on: 'grass', group: 6 }, { kind: 'bell', count: 60, on: 'grass', group: 6 },
+    ],
+    life: [{ kind: 'dragonfly', x: -3, z: -11, r: 7, count: 11 }, { kind: 'butterfly', x: 0, z: 9, r: 9, count: 12 }, { kind: 'fish', x: -4.2, z: -14.5, r: 2.3, count: 6 }, { kind: 'fish', x: 15, z: 3.4, r: 2.6, count: 5 }, { kind: 'sparrow', x: 2, z: 11, r: 5, count: 8 }, { kind: 'crow', x: 11, z: -15.5, r: 3, count: 4 }],
+  },
+
+  ridge: {
+    room: [[crest(-37) + 5.4, -37, 3]],
+    props: (b, h, rng, solids) => {
+      const at = (off: number, z: number): [number, number, number] => [crest(z) + off, h(crest(z) + off, z), z];
+      for (const [o, z, n] of [[1.8, 12, 6], [-1.9, 3, 5], [1.9, -11, 5], [-2, -27, 6], [1.9, -45, 5], [-1.8, -61, 6]] as const) cairn(b, ...at(o, z), rng, n);
+      wayside(b, solids, ...at(2.7, 17.5), -1.6);
+      for (const [o, z, s] of [[-2.2, 15.4, 1], [-2.4, 14.6, 0.8], [-2.2, 13.9, 0.9]] as const) guardian(b, solids, ...at(o, z), 1.5, s);
+      cart(b, solids, ...at(-3.6, -9), 0.6, { broken: true });
+      barrel(b, solids, ...at(-4.6, -6.9), { lying: 0.4 });
+      crate(b, solids, ...at(-3.1, -6.6), 0.5, 0.36, 0.6);
+      for (let i = 0; i < 7; i++) grave(b, ...at(3.2 + (i % 2) * 1.5, -21.4 - i * 0.95), 0.3 + i, { helmet: i % 3 === 0 });
+      arrows(b, crest(-23) - 2.6, -23, 2.4, 12, h, rng, 0.2);
+      tent(b, solids, ...at(5.4, -37), -0.5, 3, 0x8a5a3a);
+      spearRack(b, solids, ...at(3.4, -40.2), 0.4, 1.9, true);
+      hearth(b, crest(-35.4) + 3, -35.4, h, rng);
+      barrel(b, solids, ...at(3.3, -38.6), { scale: 0.9 });
+      warDrum(b, solids, ...at(-3.8, -39.8), 0.9);
+      barricade(b, solids, ...at(-3.4, -46.4), 0.25, 3, rng);
+      barricade(b, solids, ...at(3.6, -46.8), -0.2, 3, rng);
+      log(b, solids, ...at(4.4, -1.6), 1.1, 2.6, 0.24, rng);
+      for (const z of [6, -30, -58]) for (const s of [-1.75, 1.75]) pole(b, solids, crest(z) + s, h(crest(z) + s, z) + 0.7, z);
+    },
+    cloth: (b, h, rng) => {
+      for (const z of [6, -30, -58]) clothLine(b, crest(z) - 1.75, h(crest(z) - 1.75, z) + 3.1, z, crest(z) + 1.75, h(crest(z) + 1.75, z) + 3.1, z, z === 6 ? 'strips' : 'flags', rng, z === 6 ? [0xfff4dc] : [0xa9281f, 0xe8dcc0, 0x3a2c30]);
+      for (const [o, z, c] of [[-2.6, -20, 0x7a1f1a], [4.2, -27.6, 0x2f4488], [-3, -49, 0x7a1f1a], [3.4, -63, 0x7a1f1a]] as const) rag(b, crest(z) + o, h(crest(z) + o, z), z, 0.35, c, 2.7);
+    },
+    fires: (h) => [camp(crest(-35.4) + 3, -35.4, h, 1.1)],
+    flora: [
+      { kind: 'thistle', count: 170, on: 'grass', group: 5 }, { kind: 'heather', count: 150, on: 'edge', group: 6 }, { kind: 'daisy', count: 110, on: 'edge', group: 6 }, { kind: 'pineShrub', count: 34, on: 'grass' }, { kind: 'autumnShrub', count: 22, on: 'grass' },
+      { kind: 'litter', count: 120, on: 'open', colors: [0xc8a060, 0x9a7a4a] },
+    ],
+    life: [{ kind: 'dragonfly', x: crest(-6), z: -6, r: 10, count: 14 }, { kind: 'crow', x: crest(-24) + 3.5, z: -24, r: 3.4, count: 8 }, { kind: 'butterfly', x: crest(8), z: 8, r: 7, count: 7 }, { kind: 'sparrow', x: crest(-54), z: -54, r: 4, count: 7 }],
+  },
+
+  shallows: {
+    props: (b, h, rng, solids) => {
+      wreck(b, solids, -18.5, -0.5, 4, 0.75, 12, rng);
+      wreck(b, solids, 21, -0.9, 9.5, -0.9, 9, rng);
+      ship(b, 34, -0.7, 74, 1.9, 34, 0x9aa0a8);
+      ship(b, -46, -0.7, 92, 1.2, 36, 0x6a3a3a);
+      ship(b, -4, -0.7, 128, 1.6, 38, 0x9aa0a8);
+      boat(b, solids, -20.8, h(-20.8, -14.2) + 0.05, -14.2, 0.5, 4.4, 0.22);
+      boat(b, solids, 20.6, h(20.6, -13) + 0.05, -13, -0.6, 4.6, -0.12);
+      jetty(b, solids, 14.8, 0.62, -15.8, 0.1, 9, 0.8, rng);
+      for (const [x, z, l] of [[11.6, -15.6, 0.4], [-12.6, -13.8, 1.8], [9.8, 4.2, 0.9]] as const) barrel(b, solids, x, h(x, z) - 0.06, z, { lying: l });
+      crate(b, solids, 16.9, h(16.9, -17.6), -17.6, 0.4, 0.42, 0.7);
+      crate(b, solids, 17.7, h(17.7, -18.3), -18.3, -0.2, 0.36, 0.6);
+      tent(b, solids, -12.8, h(-12.8, -20.8), -20.8, 0.5, 2.8, 0x6a7a86);
+      lampPost(b, solids, -8, h(-8, -19), -19, 0.4);
+      lampPost(b, solids, 13.6, h(13.6, -16.6), -16.6, 0);
+      lampPost(b, solids, 26.4, h(26.4, -18.6), -18.6, 2.6);
+      table(b, solids, -10.6, h(-10.6, -20.2), -20.2, 0.3);
+      for (const [x, z, k] of [[-3.8, -18.2, 1], [-2.6, -18.6, 0], [-1.2, -18.1, 1], [0.4, -18.7, 0], [2, -18.2, 0], [3.4, -18.6, 1]] as const) grave(b, x, h(x, z), z, 0.2 * x, { helmet: !!k });
+      for (const [x, z] of [[-14, 8], [-11.6, 9.4], [12.6, 8.6], [15, 6], [16.2, 3]] as const) rock(b, x, h(x, z) + 0.1, z, rng.range(0.5, 1), rng, 0x5e6470, 0.3, solids);
+      for (const [x, z] of [[-24.6, -18.2], [-21.4, -17]] as const) pole(b, solids, x, h(x, z) + 0.2, z);
+      wayside(b, solids, -26, h(-26, -21.6), -21.6, 0.6);
+      cairn(b, 9.4, h(9.4, -17.4), -17.4, rng);
+      arrows(b, 0, -16.4, 5, 16, h, rng, 3);
+    },
+    cloth: (b, h, rng) => {
+      clothLine(b, -24.6, h(-24.6, -18.2) + 2.5, -18.2, -21.4, h(-21.4, -17) + 2.5, -17, 'net', rng);
+      rag(b, -6.4, h(-6.4, -18.4), -18.4, 0.4, 0x3a4a6a, 2.8);
+      rag(b, 6, h(6, -18), -18, 0.5, 0x6a2a2a, 2.4);
+      rag(b, -16.4, 0, 2.6, 0.4, 0x9aa0a8, 4.6);
+    },
+    flora: [{ kind: 'reed', count: 190, on: 'shore', group: 8 }, { kind: 'shrub', count: 22, on: 'grass' }, { kind: 'pineShrub', count: 20, on: 'grass' }, { kind: 'bell', count: 120, on: 'grass', group: 7 }, { kind: 'daisy', count: 90, on: 'grass', group: 6 }, { kind: 'fern', count: 40, on: 'trees' }],
+    life: [{ kind: 'moth', x: 13.8, z: -16.6, r: 2.2, count: 8 }, { kind: 'moth', x: -8, z: -19, r: 2.2, count: 8 }, { kind: 'fish', x: 4, z: 14, r: 9, count: 9 }, { kind: 'fish', x: -12, z: 10, r: 6, count: 6 }, { kind: 'gull', x: 11, z: -13.6, r: 3.6, count: 6 }],
+  },
+
+  bamboo: {
+    room: [[-17.4, -8, 5.4], [11.8, 3, 3], [-6, 14.2, 1.6], [bend(18), 18, 3.6], [bend(-19), -19, 3.6]],
+    falls: [{ x: -19.2, z: -8, top: 9.6, foot: 2.75, half: 1.7, turn: Math.PI / 2, count: 850, ledges: [0.4, 0.74] }],
+    props: (b, h, rng, solids) => {
+      cliff(b, solids, -19.4, -8, Math.PI / 2, 7.5, 2.9, 6.6, { at: 0, half: 1.7 }, rng, 0x6a7068);
+      bell(b, solids, 11.8, h(11.8, 3), 3, 1.35, 0.8);
+      wayside(b, solids, -3.7, h(-3.7, -11), -11, 0.3);
+      wayside(b, solids, 3.4, h(3.4, -11.2), -11.2, -0.3);
+      for (let i = 0; i < 9; i++) {
+        const z = 24.4 - i * 0.95;
+        guardian(b, solids, bend(z) - 2.5, h(bend(z) - 2.5, z), z, Math.PI / 2, 0.75 + (i % 3) * 0.12);
+      }
+      for (let i = 0; i < 6; i++) {
+        const z = -16 - i * 1.1;
+        guardian(b, solids, bend(z) + 2.5, h(bend(z) + 2.5, z), z, -Math.PI / 2, 0.75 + (i % 3) * 0.12);
+      }
+      slabs(b, (t) => [bend(26 - t * 13), 26 - t * 13], 18, h, rng);
+      slabs(b, (t) => [bend(-11 - t * 12), -11 - t * 12], 15, h, rng);
+      slabs(b, (t) => [Math.cos(t * 6.28) * 6.4, Math.sin(t * 6.28) * 6.4], 40, h, rng, 0.62);
+      jar(b, solids, 6.9, h(6.9, 7.2), 7.2, 1.1, 0x6a7068);
+      bucket(b, 6.2, h(6.2, 7.7), 7.7);
+      woodpile(b, solids, -6, h(-6, 14.2), 14.2, 0.5, 2.4, 4, rng);
+      table(b, solids, -8.3, h(-8.3, -2.4), -2.4, 1.4);
+      for (const [x, z, n] of [[8.8, -3.6, 5], [-8.9, 3.4, 6], [3.9, 14.4, 4], [-4.2, -14, 5]] as const) cairn(b, x, h(x, z), z, rng, n);
+      log(b, solids, 9.6, h(9.6, 12), 12, 0.8, 2.6, 0.22, rng);
+      for (const z of [18, -19]) for (const s of [-2.1, 2.1]) pole(b, solids, bend(z) + s, h(bend(z) + s, z) + 0.6, z);
+      for (const [x, z] of [[-14.2, -5.4], [-15, -11], [-13.4, 1.6], [-15.6, 6.8]] as const) rock(b, x, h(x, z) + 0.1, z, rng.range(0.4, 0.8), rng, 0x6a7068, 0.9, solids);
+      fence(b, bend(23) + 2.4, 23, bend(17) + 2.6, 17, h, rng, solids);
+      fence(b, bend(-15) - 2.6, -15, bend(-22) - 2.4, -22, h, rng, solids);
+    },
+    cloth: (b, h, rng) => {
+      for (const z of [18, -19]) clothLine(b, bend(z) - 2.1, h(bend(z) - 2.1, z) + 3.05, z, bend(z) + 2.1, h(bend(z) + 2.1, z) + 3.05, z, 'lanterns', rng, LANTERN);
+      clothLine(b, bend(12.5) - 1.7, h(bend(12.5), 12.5) + 2.75, 12.5, bend(12.5) + 1.7, h(bend(12.5), 12.5) + 2.75, 12.5, 'strips', rng, [0xf6f0e0]);
+      clothLine(b, bend(-12.5) - 1.7, h(bend(-12.5), -12.5) + 2.75, -12.5, bend(-12.5) + 1.7, h(bend(-12.5), -12.5) + 2.75, -12.5, 'strips', rng, [0xf6f0e0]);
+    },
+    flora: [
+      { kind: 'fern', count: 170, on: 'grass', group: 4 }, { kind: 'sprout', count: 90, on: 'trees' }, { kind: 'litter', count: 520, on: 'trees', colors: [0xc8b45a, 0x9aa04a, 0xa88a4a] }, { kind: 'shrub', count: 36, on: 'grass' },
+      { kind: 'bell', count: 110, on: 'edge', group: 6 }, { kind: 'butterbur', count: 60, on: 'shore', group: 4 }, { kind: 'reed', count: 34, on: 'shore', group: 4 }, { kind: 'daisy', count: 50, on: 'edge', group: 5 },
+    ],
+    life: [{ kind: 'butterfly', x: -5, z: 6, r: 8, count: 12 }, { kind: 'dragonfly', x: -14.6, z: -3, r: 4, count: 8 }, { kind: 'sparrow', x: 2, z: 20, r: 3.4, count: 7 }, { kind: 'moth', x: 4, z: -18, r: 5, count: 8 }],
+  },
+
+  cape: {
+    room: [[-17.4, 14.6, 4], [-9, 16.2, 4], [13.4, 15.8, 4]],
+    props: (b, h, rng, solids) => {
+      felt(b, solids, -17.4, h(-17.4, 14.6), 14.6, 2.7, 2.3);
+      felt(b, solids, -9, h(-9, 16.2), 16.2, 3.1, 2.5, 0xb8a890);
+      felt(b, solids, 13.4, h(13.4, 15.8), 15.8, -2.8, 2.6);
+      spearRack(b, solids, -4.4, h(-4.4, 12.6), 12.6, 3.1, 2.4, true);
+      spearRack(b, solids, 17.4, h(17.4, 12), 12, 2.6, 1.9, false);
+      warDrum(b, solids, 8.8, h(8.8, 11.8), 11.8, 0.3, 1.25);
+      warDrum(b, solids, -12.8, h(-12.8, 12.4), 12.4, -0.3);
+      table(b, solids, 0.4, h(0.4, 13.2), 13.2, 0.1);
+      cart(b, solids, 20.6, h(20.6, 13), 13, 1.1, { load: 'crates' });
+      for (const [x, z, t, l] of [[-22.4, 4.2, 0.4, 3.2], [-22.8, 11.6, -0.3, 3], [22.4, 5.4, -0.5, 3], [-18.6, 1.6, 0.9, 2.8], [17.8, -6, 0.6, 3]] as const) barricade(b, solids, x, h(x, z), z, t, l, rng);
+      for (const [x, z] of [[-14.6, 11.4], [-14, 10.9], [10.8, 13], [2.2, 12.4]] as const) barrel(b, solids, x, h(x, z), z, { scale: 0.95 });
+      for (const [x, z] of [[21.8, 11.2], [22.4, 11.8]] as const) crate(b, solids, x, h(x, z), z, x, 0.42, 0.75);
+      for (const [x, z, k] of [[-12.4, -8, 1], [-11.2, -9.2, 0], [9.6, -12.4, 1], [11, -6.6, 0], [-10.6, 2.8, 0]] as const) grave(b, x, h(x, z), z, x, { helmet: !!k });
+      arrows(b, -9, -7, 4, 14, h, rng, 0.8);
+      arrows(b, 9, -8, 4, 14, h, rng, -0.6);
+      for (const [x, z, t, s, c] of [[-44, -58, 0.7, 28, 0x7a2a26], [6, -82, 1.9, 34, 0xc8b0a0], [52, -56, 2.6, 28, 0x7a2a26], [92, -14, 3, 32, 0xc8b0a0], [-86, -34, 0.2, 32, 0x7a2a26], [36, -122, 1.4, 36, 0x7a2a26]] as const) ship(b, x, -0.7, z, t, s, c);
+      log(b, solids, 14.8, h(14.8, 4.6), 4.6, 0.4, 2.8, 0.24, rng, false);
+    },
+    cloth: (b, h, rng) => {
+      for (const [x, z, c] of [[-20.4, 6.2, 0x2a1d2c], [-14.8, 5.6, 0x7a1f1a], [15.6, 6.4, 0x2a1d2c], [20.6, 7.2, 0x7a1f1a], [-6.4, -17.4, 0x7a1f1a], [11.4, -15, 0x2a1d2c]] as const) rag(b, x, h(x, z), z, 0.4 + x, c, 2.9);
+      clothLine(b, -14.9, h(-14.9, 13) + 2.5, 13.4, -11.4, h(-11.4, 14) + 2.5, 14.4, 'flags', rng, [0x7a1f1a, 0xcfa23e, 0x2a1d2c]);
+    },
+    flora: [{ kind: 'charred', count: 170, on: 'open', group: 6 }, { kind: 'charred', count: 90, on: 'edge', group: 5 }, { kind: 'thistle', count: 130, on: 'grass', group: 5 }, { kind: 'heather', count: 90, on: 'edge', group: 6 }, { kind: 'pineShrub', count: 24, on: 'grass' }, { kind: 'litter', count: 160, on: 'open', colors: [0x3a2c30, 0x5a4038, 0x8a5a3a] }],
+    life: [{ kind: 'crow', x: -11, z: -6, r: 5, count: 7 }, { kind: 'crow', x: 11, z: -8, r: 5, count: 7 }, { kind: 'gull', x: 0, z: -19, r: 6, count: 7 }, { kind: 'moth', x: 2, z: 13, r: 5, count: 8 }],
+  },
+
+  beacon: {
+    room: [[8.4, -3.6, 3]],
+    props: (b, h, rng, solids) => {
+      woodpile(b, solids, -5.9, h(-5.9, -8.2), -8.2, 0.5, 2.8, 6, rng);
+      woodpile(b, solids, 5.4, h(5.4, -8.6), -8.6, -0.4, 2.8, 6, rng);
+      woodpile(b, solids, -7.2, h(-7.2, -5.6), -5.6, 1.4, 2, 4, rng);
+      tent(b, solids, 8.4, h(8.4, -3.6), -3.6, -1.2, 3, 0x5a6a5a);
+      stump(b, solids, -6.6, h(-6.6, 2.4), 2.4, 0.34, true);
+      for (const [x, z] of [[-7.2, 1.7], [-5.9, 3.1], [-7.4, 3]] as const) rock(b, x, h(x, z) + 0.02, z, 0.1, rng, 0xc9a274, 0);
+      barrel(b, solids, 6.6, h(6.6, -6.2), -6.2, { open: true });
+      barrel(b, solids, 7.3, h(7.3, -6.7), -6.7, { open: true, scale: 0.9 });
+      bucket(b, 5.9, h(5.9, -5.6), -5.6);
+      bucket(b, 6.2, h(6.2, -7.1), -7.1, 1.4);
+      cart(b, solids, 8, h(8, 2.4), 2.4, 0.7, { load: 'straw' });
+      for (const [x, z] of [[6.7, 4.2], [7.4, 4.9], [-8.4, -2.6]] as const) sheaf(b, x, h(x, z), z, 1.05);
+      warDrum(b, solids, -7.6, h(-7.6, -0.8), -0.8, 0.8);
+      table(b, solids, 5.6, h(5.6, -1.6), -1.6, 0.4);
+      const path = (z: number): number => -Math.sin(z * 0.4) * 0.5;
+      for (const z of [5.5, 10.5, 15.5, 20.5]) for (const s of [-1.9, 1.9]) lampPost(b, solids, path(z) + s, h(path(z) + s, z), z, s > 0 ? Math.PI : 0);
+      for (const z of [8, 18]) for (const s of [-1.8, 1.8]) pole(b, solids, path(z) + s, h(path(z) + s, z) + 0.7, z);
+      wayside(b, solids, 2.9, h(2.9, 22.6), 22.6, -1.9);
+      for (const [x, z, s] of [[-2.8, 22.8, 1], [-3, 22, 0.8], [-3.1, 21.2, 0.9], [-3, 13, 0.8], [3.1, 13.2, 0.9]] as const) guardian(b, solids, x, h(x, z), z, x < 0 ? 1.5 : -1.5, s);
+      for (const [x, z, k] of [[-9.4, -7, 1], [-10, -5.8, 0], [-9.8, -4.6, 1]] as const) grave(b, x, h(x, z), z, 0.8, { helmet: !!k });
+      cairn(b, 4.4, h(4.4, 6.6), 6.6, rng, 6);
+      fence(b, -20, 6.4, -12, 5, h, rng, solids);
+      arrows(b, -2, 1, 5, 12, h, rng, 0.2);
+    },
+    cloth: (b, h, rng) => {
+      const path = (z: number): number => -Math.sin(z * 0.4) * 0.5;
+      for (const z of [8, 18]) clothLine(b, path(z) - 1.8, h(path(z) - 1.8, z) + 3.1, z, path(z) + 1.8, h(path(z) + 1.8, z) + 3.1, z, z === 8 ? 'lanterns' : 'strips', rng, z === 8 ? LANTERN : [0xf0ead8]);
+      rag(b, -8.8, h(-8.8, 1.4), 1.4, 0.4, 0x2f4488, 3);
+      rag(b, 9.6, h(9.6, 0), 0, 0.4, 0x7a1f1a, 2.7);
+    },
+    flora: [{ kind: 'bell', count: 150, on: 'grass', group: 7 }, { kind: 'daisy', count: 150, on: 'edge', group: 6 }, { kind: 'daisy', count: 80, on: 'grass', group: 7 }, { kind: 'shrub', count: 26, on: 'grass' }, { kind: 'pineShrub', count: 22, on: 'grass' }, { kind: 'thistle', count: 60, on: 'grass', group: 5 }, { kind: 'litter', count: 140, on: 'open', colors: [0xc9a274, 0x8a6a48] }],
+    life: [{ kind: 'moth', x: 0, z: 10, r: 4, count: 14 }, { kind: 'moth', x: 0, z: 19, r: 4, count: 10 }, { kind: 'crow', x: -8, z: -4, r: 3, count: 4 }],
+  },
+};
