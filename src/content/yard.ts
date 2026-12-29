@@ -113,7 +113,7 @@ export function drillYard(): SceneDef {
       camps: [
         { title: 'The first scout', who: [{ enemy: 0, x: 0.4, z: -14 }], line: 'You there. Why are you not dead?', farewell: 'One.' },
         { title: 'The long spear', who: [{ enemy: 1, x: -1, z: -14 }], line: 'He has a sword. Good. I have a tree.', farewell: 'The spear wants room. Do not give it any.' },
-        { title: 'Two at once', who: [{ enemy: 0, x: -3, z: -14 }, { enemy: 1, x: 3.4, z: -14.6 }], line: 'Go round him. Go round!', farewell: 'The road to the river is open.' },
+        { title: 'Two at once', who: [{ enemy: 0, x: -3, z: -14 }, { enemy: 1, x: 3.4, z: -14.6 }], line: 'Go round him. Go round!', farewell: 'Keep one of them in front of the other.' },
         { title: 'The last of the patrol', who: [{ enemy: 0, x: -4, z: -13.5 }, { enemy: 2, x: 0, z: -14.8 }, { enemy: 1, x: 4, z: -14 }], farewell: 'Nobody left to tell them. Not from here.' },
       ],
     },

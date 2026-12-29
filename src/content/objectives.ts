@@ -60,7 +60,7 @@ export const CHAPTERS: readonly Chapter[] = [
     { text: 'a bow lies up in the tower', test: { own: 'bow', at: 'harbour' }, extra: true },
   ] },
   { title: 'The spear on the shore', night: 3, steps: [
-    { text: 'go to the shallows', test: { go: 'shallows' } },
+    { text: 'find Naidan in the shallows', test: { go: 'shallows' } },
     { text: 'beat Naidan', test: { beat: 'shallows', camp: 0 } },
     { text: 'speak to Seo-yun', test: { meet: 'seoyun', at: 'shallows' } },
   ] },
@@ -124,7 +124,7 @@ export const CHAPTERS: readonly Chapter[] = [
 
 /** Why a road is still closed, said by him when he stands in front of it. */
 export const CLOSED: Partial<Record<PlaceId, string>> = {
-  village: 'Not with that patrol behind me.',
+  village: 'Tatsu first. He knows what is still standing.',
   harbour: 'The village first.',
   shallows: 'A whole camp behind this one. The ships are what they would run back for.',
   ridge: 'Naidan holds this road. There is no way around him.',

@@ -263,7 +263,7 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'seoyun', name: 'Seo-yun', x: -9.4, z: -17.4, heading: 0.4, gift: 'gourd', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Seo-yun', 'I built forty of those ships. I hope the wind is unkind to every plank.']] },
-          { lines: [['Seo-yun', 'Do not draw. I build their ships. I did not ask to.'], ['Toma', 'When do they sail for Iki?'], ['Seo-yun', 'On the eighth night. Burning three ships cost them their head start, not more.'], ['Toma', 'Five nights left, then.'], ['Seo-yun', 'Take the ridge. From up there you can see your beacon.']] },
+          { lines: [['Seo-yun', 'Do not draw. I build their ships. I did not ask to.'], ['Toma', 'When do they sail for Iki?'], ['Seo-yun', 'On the eighth night. Burning three ships cost them their head start, not more.'], ['Toma', 'Six nights, and this is one of them.'], ['Seo-yun', 'Take the ridge. From up there you can see your beacon.']] },
         ],
       },
     ],
@@ -320,7 +320,7 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'heizo', name: 'Heizo', x: CAPE_CAGES[0][0], z: CAPE_CAGES[0][1], heading: 1.2, gift: 'riceBall', held: { work: 0, pose: 'stand', to: [-0.6, 15] },
         talk: [
           { when: (f) => f.lit, lines: [['Heizo', 'So that is what we were kept away from.']] },
-          { lines: [['Heizo', 'Thirty-one, and nobody is missing. Where is the captain?'], ['Toma', 'He is dead. He showed them the paths so that they kept you alive.'], ['Heizo', 'Then he shall have something for it. We hold the hill. You light the fire.']] },
+          { lines: [['Heizo', 'Thirty-one, and nobody is missing. The others are on their way up. Where is the captain?'], ['Toma', 'He is dead. He showed them the paths so that they kept you alive.'], ['Heizo', 'Then he shall have something for it. We hold the hill. You light the fire.']] },
         ],
       },
       {
@@ -383,7 +383,7 @@ export const PLACES: Record<PlaceId, Place> = {
       { title: 'The quay guard', who: [{ enemy: 0, x: 3.4, z: 3.6, heading: 2.6 }, { enemy: 1, x: -5.6, z: 1.6, heading: 0.9, walk: [[-5.6, 1.6], [8.4, 0.6]] }], line: 'No boats go out tonight.', farewell: 'Three will. A short way.' },
       { title: 'The first alarm', waits: true, who: [{ enemy: 2, x: -23.6, z: 8.2, heading: 1.6 }, { enemy: 3, x: -22, z: 5.4, heading: 1.4 }], line: 'Fire! Fire on the water!', farewell: 'It is on the water. Let it stay there.' },
       { title: 'The second alarm', waits: true, who: [{ enemy: 4, x: 7.4, z: 15.4, heading: 3 }, { enemy: 5, x: 9.6, z: 16, heading: 3 }], line: 'He is on the planks! Cut him off!', farewell: 'I can swim. They could not.' },
-      { title: 'The whole harbour', waits: true, who: [{ enemy: 6, x: -4.6, z: 17.2, heading: 3 }, { enemy: 7, x: -2, z: 18, heading: 3 }, { enemy: 8, x: 0.4, z: 17.2, heading: 3 }], line: 'All of them. Wake all of them!', farewell: 'Three ships less. Somebody will have seen that.', fakes: 1 },
+      { title: 'The whole harbour', waits: true, who: [{ enemy: 6, x: -4.6, z: 17.2, heading: 3 }, { enemy: 7, x: -2, z: 18, heading: 3 }, { enemy: 8, x: 0.4, z: 17.2, heading: 3 }], line: 'All of them. Wake all of them!', farewell: 'Three ships less. Naidan can see that from the shallows. Let him.', fakes: 1 },
       { title: 'The armoury', tower: true, who: [{ enemy: 9, ...on(TOWERS.harbour, 0, 0.6, 0.6, 0.2) }], line: 'Those spears are counted!', farewell: 'One short.' },
       { title: 'The tally room', tower: true, who: [{ enemy: 10, ...on(TOWERS.harbour, 1, -0.5, -2, 0) }, { enemy: 11, ...on(TOWERS.harbour, 1, 1.6, 1.8, 0.5) }], line: 'He is inside. How is he inside?', farewell: 'Through the window, like the rain.' },
       { title: 'The late watch', key: 'bronzeKey', tower: true, who: [{ enemy: 12, ...on(TOWERS.harbour, 2, 0.5, -2, 0) }], line: 'I only just lay down.', farewell: 'Lie down, then.' },
