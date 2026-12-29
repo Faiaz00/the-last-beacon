@@ -35,7 +35,7 @@ export const GEAR: Record<GearName, Gear> = {
 };
 
 /** Places are not equally dangerous. Every step up makes the men there harder to kill and harder to stand up to. */
-export const DANGER = { health: 0.36, damage: 0.27 } as const;
+export const DANGER = { health: 0.36, damage: 0.22 } as const;
 export const foeHealth = (danger: number): number => 1 + DANGER.health * (danger - 1);
 export const foeDamage = (danger: number): number => 1 + DANGER.damage * (danger - 1);
 

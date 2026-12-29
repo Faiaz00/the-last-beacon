@@ -119,6 +119,8 @@ export const MOVES: Record<string, Move> = {
   spearThrust: cut(29, 4, 26, 22, 20, { warn: 15, step: 0.9, ideal: 2.1, push: 0.5 }),
   spearSecond: cut(19, 4, 32, 20, 20, { warn: 13, step: 0.8, ideal: 2.1, push: 0.5 }),
   spearLunge: cut(44, 5, 40, 28, 32, { warn: 30, tell: 'gold', push: 1.1, step: 2.5, ideal: 2.05 }),
+  spearDrive: cut(39, 5, 36, 25, 28, { warn: 27, tell: 'gold', push: 0.8, step: 1.2, ideal: 2.05, shape: 'spearThrust' }),
+  spearHook: cut(36, 5, 32, 22, 26, { warn: 26, tell: 'gold', push: 1.2, step: 0.7, ideal: 0.95, blades: [1], shape: 'spearButt' }),
   spearSweep: cut(42, 7, 38, 32, 36, { warn: 34, tell: 'red', heavy: true, push: 0.7, step: 0.8, ideal: 1.85 }),
   spearWheel: cut(34, 18, 34, 26, 36, { warn: 28, tell: 'red', heavy: true, push: 1.3, step: 0, radius: 2.9, spin: true }),
   spearFall: cut(50, 6, 44, 42, 46, { leap: 4.3, warn: 38, tell: 'red', heavy: true, push: 1.4, step: 4.4, ideal: 1.9 }),

@@ -53,28 +53,29 @@ const main = (from: number, to: number): Edge => ({ bone: Bone.weapon, from, to 
 export const KINDS: Record<KindName, Kind> = {
   toma: { name: 'Toma', health: 100, posture: 100, weak: null, edges: [main(0.16, 0.96)], ring: [0, 0], plans: [], patience: [0, 0], cover: 0, back: 0, rush: 'running', riposte: 0 },
   swordsman: {
-    name: 'Swordsman', health: 52, posture: 96, weak: 'middle', edges: [main(0.14, 0.9)], ring: [2.5, 3.4],
+    name: 'Swordsman', health: 58, posture: 100, weak: 'middle', edges: [main(0.14, 0.9)], ring: [2.5, 3.4],
     plans: [
       { moves: ['sabreSlash', 'sabreReturn'], from: 0, to: 2.5, weight: 5, delay: [6, 24] },
       { moves: ['sabreSlash'], from: 0, to: 2.5, weight: 2 },
-      { moves: ['sabreChop'], from: 0, to: 2.6, weight: 2.6 },
-      { moves: ['sabreLeap'], from: 1.2, to: 2.6, weight: 3 },
+      { moves: ['sabreChop'], from: 0, to: 2.6, weight: 3.6 },
+      { moves: ['sabreLeap'], from: 1.2, to: 2.6, weight: 2.6 },
       { moves: ['sabreSlash', 'sabreReturn', 'sabreChop'], from: 0, to: 2.4, weight: 1.2, delay: [4, 14] },
-      { moves: ['sabreLeap'], from: 2.6, to: 4.4, weight: 3 },
-      { moves: ['sabreLeap', 'sabreReturn'], from: 2.6, to: 4.2, weight: 1.6, delay: [4, 18] },
+      { moves: ['sabreLeap'], from: 2.6, to: 4.4, weight: 2 },
+      { moves: ['sabreLeap', 'sabreReturn'], from: 2.6, to: 4.2, weight: 2.4, delay: [4, 18] },
     ],
     patience: [26, 80], cover: 0.66, back: 0.16, rush: 'sabreLeap', riposte: 0.62,
   },
   spearman: {
-    name: 'Spearman', health: 48, posture: 84, weak: 'low', edges: [main(1.0, 1.69), main(-1.05, -0.5)], ring: [3.3, 4.3],
+    name: 'Spearman', health: 54, posture: 88, weak: 'low', edges: [main(1.0, 1.69), main(-1.05, -0.5)], ring: [3.3, 4.3],
     plans: [
       { moves: ['spearThrust', 'spearSecond'], from: 1.7, to: 3.6, weight: 5, delay: [2, 18] },
-      { moves: ['spearThrust'], from: 1.7, to: 3.6, weight: 2.4 },
+      { moves: ['spearDrive'], from: 1.7, to: 3.6, weight: 4 },
       { moves: ['spearThrust', 'spearSecond', 'spearSweep'], from: 1.7, to: 3.4, weight: 1.2, delay: [2, 12] },
       { moves: ['spearSweep'], from: 0, to: 3.1, weight: 2.4 },
       { moves: ['spearLunge'], from: 2.2, to: 5, weight: 3.4 },
-      { moves: ['spearButt'], from: 0, to: 1.75, weight: 9 },
-      { moves: ['spearButt', 'spearThrust'], from: 0, to: 1.75, weight: 5, delay: [4, 10] },
+      { moves: ['spearButt'], from: 0, to: 1.75, weight: 4 },
+      { moves: ['spearHook'], from: 0, to: 1.75, weight: 5 },
+      { moves: ['spearButt', 'spearDrive'], from: 0, to: 1.75, weight: 4, delay: [4, 10] },
     ],
     patience: [34, 92], cover: 0.46, back: 0.4, rush: 'spearLunge', riposte: 0.55,
   },
@@ -84,85 +85,94 @@ export const KINDS: Record<KindName, Kind> = {
       { moves: ['sabreSlash', 'sabreReturn', 'sabreSlash', 'sabreReturn'], from: 0, to: 2.4, weight: 3, delay: [0, 26] },
       { moves: ['sabreReturn', 'sabreChop'], from: 0, to: 2.5, weight: 3, delay: [2, 22] },
       { moves: ['sabreLeap', 'sabreReturn', 'sabreSpin'], from: 2.4, to: 4.4, weight: 3, delay: [2, 14] },
-      { moves: ['sabreSpin'], from: 0, to: 2.4, weight: 2 },
+      { moves: ['sabreSpin'], from: 0, to: 2.4, weight: 1.4 },
+      { moves: ['sabreSweep'], from: 0, to: 2.5, weight: 2 },
     ],
-    patience: [20, 62], cover: 0.78, back: 0.14, rush: 'sabreLeap', riposte: 0.75, steady: 0.35, learns: true,
+    patience: [24, 70], cover: 0.78, back: 0.14, rush: 'sabreLeap', riposte: 0.75, steady: 0.35, learns: true,
   },
   brute: {
     name: 'Brute', health: 96, posture: 190, weak: 'high', edges: [main(0.3, 1.02)], ring: [2.6, 3.6],
     plans: [
-      { moves: ['clubSlam'], from: 0, to: 2.9, weight: 2.4 },
-      { moves: ['clubSwipe', 'clubSlam'], from: 0, to: 2.6, weight: 2.4, delay: [0, 16] },
-      { moves: ['clubSwipe', 'clubSweep'], from: 0, to: 2.6, weight: 3, delay: [0, 14] },
+      { moves: ['clubSlam'], from: 0, to: 2.9, weight: 1.8 },
+      { moves: ['clubSwipe', 'clubSlam'], from: 0, to: 2.6, weight: 2.2, delay: [0, 16] },
+      { moves: ['clubSwipe', 'clubSweep'], from: 0, to: 2.6, weight: 4, delay: [0, 14] },
+      { moves: ['clubSwipe', 'clubSwipe'], from: 0, to: 2.6, weight: 1.6, delay: [0, 18] },
       { moves: ['clubSweep'], from: 0, to: 2.6, weight: 2.4 },
       { moves: ['clubCharge'], from: 2.8, to: 5.4, weight: 3 },
     ],
     patience: [48, 110], cover: 0, back: 0.05, rush: 'clubCharge', riposte: 0, steady: 0.9,
   },
   naidan: {
-    name: 'Naidan', title: 'the Spear on the Shore', health: 270, posture: 210, weak: 'low', edges: [main(1.0, 2.05), main(-1.05, -0.5)], ring: [3.4, 4.6],
+    name: 'Naidan', title: 'the Spear on the Shore', health: 680, posture: 260, weak: 'low', edges: [main(1.0, 2.05), main(-1.05, -0.5)], ring: [3.4, 4.6],
     plans: [
-      { moves: ['spearThrust', 'spearSecond'], from: 1.7, to: 4, weight: 5, delay: [0, 20] },
-      { moves: ['spearSweep'], from: 0, to: 3.4, weight: 3 },
-      { moves: ['spearLunge'], from: 3, to: 5.6, weight: 3 },
-      { moves: ['spearButt', 'spearSweep'], from: 0, to: 1.8, weight: 7, delay: [0, 8] },
+      { moves: ['spearThrust', 'spearSecond'], from: 1.7, to: 4, weight: 4, delay: [0, 20] },
+      { moves: ['spearThrust', 'spearDrive'], from: 1.7, to: 4, weight: 4, delay: [0, 14] },
+      { moves: ['spearSweep'], from: 0, to: 3.4, weight: 3.6 },
+      { moves: ['spearLunge'], from: 2.8, to: 5.6, weight: 4 },
+      { moves: ['spearButt', 'spearSweep'], from: 0, to: 1.8, weight: 3, delay: [0, 8] },
+      { moves: ['spearHook'], from: 0, to: 1.8, weight: 6 },
     ],
     patience: [34, 80], cover: 0.42, back: 0.24, rush: 'spearLunge', riposte: 0.7, steady: 0.8,
     phases: [
-      { at: 0.66, line: 'The tide is on my side, little lord.', patience: [22, 60], plans: [
-        { moves: ['spearThrust', 'spearSecond', 'spearSecond'], from: 1.7, to: 4, weight: 4, delay: [0, 22] },
+      { at: 0.66, line: 'The tide is on my side, little lord.', patience: [20, 54], plans: [
+        { moves: ['spearThrust', 'spearSecond', 'spearDrive'], from: 1.7, to: 4, weight: 5, delay: [0, 22] },
         { moves: ['spearWheel', 'spearThrust'], from: 0, to: 3.6, weight: 4, delay: [0, 12] },
-        { moves: ['spearLunge', 'spearSweep'], from: 2.8, to: 5.6, weight: 4, delay: [0, 14] },
-        { moves: ['spearButt', 'spearWheel'], from: 0, to: 1.8, weight: 7, delay: [0, 6] },
+        { moves: ['spearLunge', 'spearSweep'], from: 2.6, to: 5.6, weight: 4, delay: [0, 14] },
+        { moves: ['spearButt', 'spearWheel'], from: 0, to: 1.8, weight: 3, delay: [0, 6] },
+        { moves: ['spearHook', 'spearThrust'], from: 0, to: 2, weight: 6, delay: [0, 12] },
       ] },
       { at: 0.33, line: 'Good. Now we both stand in it.', patience: [12, 44], plans: [
-        { moves: ['spearFall', 'spearSweep'], from: 2.4, to: 6, weight: 5, delay: [0, 10] },
-        { moves: ['spearThrust', 'spearSecond', 'spearSecond', 'spearWheel'], from: 1.7, to: 4, weight: 4, delay: [0, 16] },
-        { moves: ['spearWheel', 'spearWheel'], from: 0, to: 3.6, weight: 3, delay: [0, 8] },
-        { moves: ['spearButt', 'spearThrust', 'spearSecond'], from: 0, to: 1.8, weight: 7, delay: [0, 6] },
+        { moves: ['spearFall', 'spearDrive'], from: 2.2, to: 6, weight: 4, delay: [0, 10] },
+        { moves: ['spearThrust', 'spearSecond', 'spearDrive', 'spearWheel'], from: 1.7, to: 4, weight: 5, delay: [0, 16] },
+        { moves: ['spearLunge', 'spearSecond'], from: 2.2, to: 5.6, weight: 4, delay: [0, 10] },
+        { moves: ['spearWheel', 'spearThrust'], from: 0, to: 3.6, weight: 3.4, delay: [0, 8] },
+        { moves: ['spearButt', 'spearHook', 'spearSecond'], from: 0, to: 1.8, weight: 7, delay: [0, 6] },
       ] },
     ],
   },
   masanari: {
-    name: 'Kuga Masanari', title: 'the Captain who Lived', health: 350, posture: 240, weak: 'middle', edges: [main(0.16, 1.0)], ring: [2.4, 3.4],
+    name: 'Kuga Masanari', title: 'the Captain who Lived', health: 520, posture: 270, weak: 'middle', edges: [main(0.16, 1.0)], ring: [2.4, 3.4],
     plans: [
-      { moves: ['captainOne', 'captainTwo'], from: 0, to: 2.6, weight: 5, delay: [0, 26] },
-      { moves: ['captainOne', 'captainTwo', 'captainThree'], from: 0, to: 2.6, weight: 3, delay: [0, 18] },
-      { moves: ['captainHeavy'], from: 0, to: 2.8, weight: 2 },
-      { moves: ['captainCross'], from: 3, to: 6, weight: 3 },
+      { moves: ['captainOne', 'captainTwo'], from: 0, to: 2.6, weight: 4, delay: [0, 26] },
+      { moves: ['captainOne', 'captainTwo', 'captainRise'], from: 0, to: 2.6, weight: 4, delay: [0, 18] },
+      { moves: ['captainRise'], from: 0, to: 2.6, weight: 2.4 },
+      { moves: ['captainHeavy'], from: 0, to: 2.8, weight: 2.6 },
+      { moves: ['captainCross'], from: 2.4, to: 6, weight: 3 },
     ],
-    patience: [28, 74], cover: 0.8, back: 0.14, rush: 'captainCross', riposte: 0.75, steady: 0.75,
+    patience: [36, 90], cover: 0.8, back: 0.14, rush: 'captainCross', riposte: 0.75, steady: 0.75,
     phases: [
-      { at: 0.66, line: 'I taught you that one. Watch the rest of it.', patience: [20, 56], plans: [
-        { moves: ['captainOne', 'captainTwo', 'captainThree'], from: 0, to: 2.6, weight: 4, delay: [0, 24] },
-        { moves: ['captainLeaf'], from: 1.6, to: 4.6, weight: 4 },
-        { moves: ['captainCross', 'captainTwo'], from: 2.6, to: 6, weight: 4, delay: [0, 14] },
+      { at: 0.66, line: 'I taught you that one. Watch the rest of it.', patience: [28, 70], plans: [
+        { moves: ['captainOne', 'captainTwo', 'captainThree'], from: 0, to: 2.6, weight: 3, delay: [0, 24] },
+        { moves: ['captainLeaf'], from: 1.6, to: 4.6, weight: 2.4 },
+        { moves: ['captainCross', 'captainTwo'], from: 1.7, to: 6, weight: 5, delay: [0, 14] },
         { moves: ['captainRise', 'captainHeavy'], from: 0, to: 2.6, weight: 3, delay: [0, 20] },
+        { moves: ['captainTwo', 'captainRise'], from: 0, to: 2.6, weight: 3, delay: [0, 22] },
       ] },
-      { at: 0.33, line: 'Thirty-one men, Toma. Count them.', patience: [10, 40], plans: [
-        { moves: ['captainWinds', 'captainThree'], from: 0, to: 2.8, weight: 4, delay: [0, 12] },
-        { moves: ['captainCross', 'captainCross'], from: 2.2, to: 6.5, weight: 4, delay: [0, 12] },
+      { at: 0.33, line: 'Thirty-one men, Toma. Count them.', patience: [20, 56], plans: [
+        { moves: ['captainWinds', 'captainThree'], from: 0, to: 2.8, weight: 3, delay: [0, 12] },
+        { moves: ['captainCross', 'captainCross'], from: 1.7, to: 6.5, weight: 4, delay: [0, 12] },
         { moves: ['captainOne', 'captainTwo', 'captainRise', 'captainThree'], from: 0, to: 2.6, weight: 4, delay: [0, 18] },
-        { moves: ['captainLeaf', 'captainTwo'], from: 1.6, to: 4.6, weight: 4, delay: [0, 10] },
+        { moves: ['captainLeaf', 'captainTwo'], from: 1.6, to: 4.6, weight: 3, delay: [0, 10] },
       ] },
     ],
   },
   arslan: {
-    name: 'Arslan Noyan', title: 'Commander of the Vanguard', health: 430, posture: 270, weak: 'high', edges: [main(0.14, 0.96)], ring: [2.6, 3.8], learns: true,
+    name: 'Arslan Noyan', title: 'Commander of the Vanguard', health: 620, posture: 300, weak: 'high', edges: [main(0.14, 0.96)], ring: [2.6, 3.8], learns: true,
     plans: [
       { moves: ['sabreSlash', 'sabreReturn', 'sabreChop'], from: 0, to: 2.6, weight: 4, delay: [0, 26] },
       { moves: ['sabreSpin', 'sabreReturn'], from: 0, to: 2.6, weight: 3, delay: [0, 14] },
       { moves: ['sabreLeap', 'sabreReturn'], from: 2.6, to: 4.8, weight: 4, delay: [0, 16] },
+      { moves: ['sabreSweep'], from: 0, to: 2.6, weight: 2.4 },
     ],
-    patience: [24, 66], cover: 0.72, back: 0.2, rush: 'sabreLeap', riposte: 0.8, steady: 0.8,
+    patience: [30, 78], cover: 0.72, back: 0.2, rush: 'sabreLeap', riposte: 0.8, steady: 0.8,
     phases: [
-      { at: 0.66, line: 'You favour that hand. I will take it from you.', patience: [18, 50], plans: [
+      { at: 0.66, line: 'You favour that hand. I will take it from you.', patience: [24, 62], plans: [
         { moves: ['sabreSlash', 'sabreReturn', 'sabreSpin'], from: 0, to: 2.6, weight: 4, delay: [0, 24] },
         { moves: ['sabreLeap', 'sabreChop'], from: 2.4, to: 4.8, weight: 4, delay: [0, 18] },
         { moves: ['sabreSweep', 'sabreReturn'], from: 0, to: 2.6, weight: 3, delay: [0, 12] },
         { moves: ['captainCross'], from: 3.2, to: 6.4, weight: 3 },
       ] },
-      { at: 0.33, line: 'Light it, then. If you can still stand.', patience: [8, 34], plans: [
+      { at: 0.33, line: 'Light it, then. If you can still stand.', patience: [16, 48], plans: [
         { moves: ['sabreSpin', 'sabreSpin', 'sabreChop'], from: 0, to: 2.7, weight: 4, delay: [0, 12] },
         { moves: ['captainCross', 'sabreSweep'], from: 2.6, to: 6.4, weight: 4, delay: [0, 10] },
         { moves: ['sabreSlash', 'sabreReturn', 'sabreSlash', 'sabreReturn', 'sabreChop'], from: 0, to: 2.6, weight: 4, delay: [0, 14] },
@@ -173,7 +183,7 @@ export const KINDS: Record<KindName, Kind> = {
 };
 
 /** How hard the world is. Attackers is how many may strike at the same time. */
-export const DIFFICULTY = { attackers: 2, gap: 40, damage: 1 } as const;
+export const DIFFICULTY = { attackers: 2, gap: 50, damage: 1 } as const;
 
 /** What a man who has not noticed him can see and hear, in metres. */
 export const SENSES = {

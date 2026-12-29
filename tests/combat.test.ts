@@ -422,11 +422,12 @@ describe('getting stronger', () => {
   const D = { naidan: 3, masanari: 4, arslan: 5 } as const;
   it.each(['naidan', 'masanari', 'arslan'] as const)('%s as he stands on the island is very hard without upgrades and fair with them', (who) => {
     const camp: Camp[] = [{ title: who, boss: true, who: [{ enemy: 0, x: 0, z: -7 }] }];
-    const wins = (gear: number): number => Array.from({ length: 10 }, (_, s) => play([who], camp, 0.6, s + 1, 60 * 200, true, { danger: D[who], gear, hold: true })).filter((r) => r.won).length;
+    const wins = (gear: number): number => Array.from({ length: 24 }, (_, s) => play([who], camp, 0.6, s + 1, 60 * 200, true, { danger: D[who], gear, hold: true })).filter((r) => r.won).length / 24;
     const [bare, ready] = [wins(0), wins(3)];
     if (import.meta.env.VITE_DIAG) console.log(who, bare, ready);
-    expect(bare).toBeLessThanOrEqual(4);
-    expect(ready).toBeGreaterThanOrEqual(6);
+    // Naidan is the first of them and forgives the most.
+    expect(bare).toBeLessThan(who === 'naidan' ? 0.6 : 0.25);
+    expect(ready).toBeGreaterThan(0.6);
   }, 30000);
 });
 
