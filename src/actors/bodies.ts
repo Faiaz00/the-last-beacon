@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TAU } from '../core/math';
+import { smooth, TAU } from '../core/math';
 import { Mat } from '../materials/table';
 import type { Manner } from './animator';
 import { MeshBuilder, type Paint, type Ring, type Skin } from './builder';
@@ -208,6 +208,110 @@ export function face(b: MeshBuilder, skin: Paint, o: Features = {}): void {
     else if (o.paint.how === 'claws') for (const s of [1, -1]) for (let i = 0; i < 3; i++) line([[(0.028 + i * 0.012) * s, 1.655 - i * 0.002], [(0.031 + i * 0.012) * s, 1.63], [(0.029 + i * 0.01) * s, 1.603 + i * 0.006]], 0.0032, ink, 0.0008);
     else line([[0, 1.592], [0, 1.578], [0.0, 1.558]], 0.0055, ink, 0.001);
   }
+}
+
+/**
+ * Lacquered half mask: covers nose, cheeks and chin and leaves the eyes free.
+ * The mouth is open and bares its teeth, the cheeks are creased as if it were shouting,
+ * and laced plates hang from the chin over the throat.
+ */
+function halfMask(b: MeshBuilder, worn: number): void {
+  const lacquer: Paint = { color: worn >= 3 ? 0x8e130d : 0x6e130e, mat: Mat.wood, gloss: 0.6 };
+  const dark: Paint = { color: 0x1c0d0e, mat: Mat.skin, gloss: 0.1 };
+  const ridge: Paint = { color: 0xa81c10, mat: Mat.wood, gloss: 0.8 };
+  const gold: Paint = { color: 0xd2a64c, mat: Mat.steel, gloss: 0.7 };
+  const bone: Paint = { color: 0xeee4c8, mat: Mat.snow, gloss: 0.4 };
+  const cord: Paint = { color: 0xc92a20, mat: Mat.cloth };
+  b.bind(Bone.head);
+  // Upper edge: high on the nose, dipping under the eyes, up again before the ears.
+  const top = (k: number): number => 1.6505 + 0.014 * Math.exp(-((k / 0.13) ** 2)) + 0.012 * smooth(0.55, 1, Math.abs(k));
+  const low = (k: number): number => 1.522 + 0.05 * Math.abs(k) ** 2;
+  // Its own form, clear of the skin: wide at the cheekbones, in under them, and a jutting chin.
+  const hump = (y: number, at: number, wide: number): number => Math.exp(-(((y - at) / wide) ** 2));
+  const shell = (k: number, v: number, lift = 0): THREE.Vector3 => {
+    const y = low(k) + (top(k) - low(k)) * v;
+    const a = k * 1.32;
+    const wide = 0.05 + 0.037 * smooth(1.515, 1.625, y) + lift;
+    const deep = 0.103 + 0.012 * hump(y, 1.545, 0.02) + 0.004 * smooth(1.6, 1.64, y) + lift;
+    const cheek = 0.007 * hump(Math.abs(k), 0.52, 0.2) * hump(y, 1.632, 0.018);
+    return V(Math.sin(a) * (wide + cheek), y, Math.cos(a) ** 0.85 * (deep + cheek) + 0.004);
+  };
+  b.sheet(34, 16, 0.2, 0.11, (u, v) => shell((u - 0.5) * 2, v), lacquer);
+  // The chin is a cup of its own, closed underneath.
+  b.sheet(20, 4, 0.12, 0.04, (u, v) => {
+    const k = (u - 0.5) * 1.5;
+    return shell(k, 0).lerp(V(Math.sin(k * 1.2) * 0.045, 1.53 + 0.03 * k * k, 0.045), 1 - v);
+  }, lacquer);
+  const seam = (points: readonly (readonly [number, number])[], wide: number, paint: Paint, lift: number): void => void b.tube(points.map(([k, v], i) => {
+    const thin = i === 0 || i === points.length - 1 ? 0.4 : 1;
+    return { c: shell(k, v, lift), rx: wide * thin, rz: wide * thin };
+  }), paint, { sides: 6, side: V(0.2, 1, 0.1) });
+  seam(Array.from({ length: 25 }, (_, i) => [(i / 24 - 0.5) * 2, 1] as const), 0.0032, gold, 0.001);
+  seam(Array.from({ length: 21 }, (_, i) => [(i / 20 - 0.5) * 2, 0] as const), 0.0032, gold, 0.001);
+  // A strong nose with flared wings.
+  b.tube([{ c: V(0, 1.672, 0.112), rx: 0.009, rz: 0.008 }, { c: V(0, 1.655, 0.1235), rx: 0.0125, rz: 0.0125 }, { c: V(0, 1.6385, 0.1315), rx: 0.0155, rz: 0.0155 }, { c: V(0, 1.625, 0.122), rx: 0.0125, rz: 0.011 }], lacquer, { sides: 11, capStart: true, capEnd: true });
+  seam([[0, 1.02], [0, 0.86]], 0.003, ridge, 0.014);
+  for (const s of [1, -1]) {
+    b.blob(V(0.0165 * s, 1.6345, 0.12), V(0.0095, 0.009, 0.011), lacquer, 8);
+    b.blob(V(0.0085 * s, 1.6245, 0.128), V(0.0048, 0.003, 0.005), dark, 5);
+    // Creases that run from the nose round the open mouth, each with a shadow under it.
+    for (const [i, line] of ([[[0.2, 0.86], [0.36, 0.74], [0.45, 0.5], [0.4, 0.24]], [[0.32, 0.92], [0.5, 0.78], [0.6, 0.5], [0.54, 0.2]], [[0.48, 0.9], [0.66, 0.74], [0.74, 0.46]]] as const).entries()) {
+      seam(line.map(([k, v]) => [k * s, v] as const), 0.0056 - i * 0.0006, ridge, 0.003);
+      seam(line.map(([k, v]) => [(k + 0.045) * s, v - 0.02] as const), 0.0036, dark, 0.0008);
+    }
+    // Side hooks with the cord that holds it on.
+    b.blob(shell(0.93 * s, 0.6, 0.003), V(0.005, 0.005, 0.005), gold, 6);
+    b.tube([{ c: shell(0.93 * s, 0.6, 0.004), rx: 0.0042, rz: 0.0042 }, { c: V(0.092 * s, 1.662, -0.02), rx: 0.0045, rz: 0.0045 }, { c: V(0.079 * s, 1.672, -0.082), rx: 0.0045, rz: 0.0045 }, { c: V(0.018 * s, 1.678, -0.12), rx: 0.0042, rz: 0.0042 }], cord, { sides: 6, side: V(0, 1, 0) });
+    b.tube([{ c: shell(0.8 * s, 0.12, 0.003), rx: 0.0038, rz: 0.0038 }, { c: V(0.07 * s, 1.575, -0.01), rx: 0.004, rz: 0.004 }, { c: V(0.052 * s, 1.6, -0.075), rx: 0.004, rz: 0.004 }], cord, { sides: 6, side: V(0, 1, 0) });
+    // Whiskers of pale horsehair, swept outward.
+    for (let i = 0; i < 6; i++) {
+      const from = shell((0.05 + i * 0.032) * s, 0.7 - i * 0.012, 0.003);
+      b.tube([{ c: from, rx: 0.0034, rz: 0.0034 }, { c: from.clone().add(V((0.011 + i * 0.002) * s, -0.002 - i * 0.0012, 0.006)), rx: 0.003, rz: 0.003 }, { c: from.clone().add(V((0.026 + i * 0.0035) * s, -0.012 - (i % 3) * 0.004, 0.003)), rx: 0.0006, rz: 0.0006 }], { color: i % 2 ? 0xe6ddca : 0xbdb09a, mat: Mat.hair }, { sides: 5 });
+    }
+  }
+  // The mouth: a dark opening with a raised lip, drawn down at the corners.
+  const lip = (a: number): readonly [number, number] => {
+    const [c, s] = [Math.cos(a), Math.sin(a)];
+    return [c * 0.3, 0.47 + s * 0.125 - 0.075 * Math.abs(c) ** 2.2];
+  };
+  b.sheet(14, 6, 0.05, 0.025, (u, v) => {
+    const k = (u - 0.5) * 2;
+    const half = Math.sqrt(Math.max(0, 1 - k * k));
+    return shell(k * 0.3, 0.47 - 0.075 * Math.abs(k) ** 2.2 + (v - 0.5) * 2 * half * 0.125, 0.0014);
+  }, dark);
+  b.tube(Array.from({ length: 25 }, (_, i) => {
+    const [k, v] = lip((i / 24) * TAU);
+    return { c: shell(k, v, 0.003), rx: 0.0036, rz: 0.0036 };
+  }), ridge, { sides: 6, side: V(0, 0, 1) });
+  for (const row of [1, -1]) for (let i = 0; i < 8; i++) {
+    const k = (i - 3.5) / 3.5;
+    const fang = i === 1 || i === 6;
+    const p = shell(k * 0.24, 0.47 - 0.06 * k * k + row * 0.078 * (1 - 0.3 * k * k), 0.0045);
+    const h = (fang ? 0.0078 : 0.0045) * (row < 0 ? 0.85 : 1);
+    b.tube([{ c: p.clone().add(V(0, row * 0.003, 0)), rx: 0.0029, rz: 0.0026 }, { c: p.clone().add(V(0, -row * h * 0.6, 0.0008)), rx: 0.0026, rz: 0.0024 }, { c: p.clone().add(V(0, -row * h, 0)), rx: fang ? 0.0004 : 0.002, rz: fang ? 0.0004 : 0.0016 }], fang ? gold : bone, { sides: 6, capEnd: true });
+  }
+  // A tuft on the chin.
+  for (let i = 0; i < 5; i++) {
+    const k = (i - 2) / 2;
+    const from = shell(k * 0.09, 0.06, 0);
+    b.tube([{ c: from, rx: 0.0034, rz: 0.0034 }, { c: from.clone().add(V(k * 0.002, -0.013, 0.007)), rx: 0.0034, rz: 0.0034 }, { c: from.clone().add(V(-k * 0.004, -0.028 + 0.006 * k * k, 0.005)), rx: 0.0005, rz: 0.0005 }], { color: i % 2 ? 0xd8ccb4 : 0xa89c88, mat: Mat.hair }, { sides: 5 });
+  }
+  // Three laced plates over the throat. They follow the head halfway.
+  for (let r = 0; r < 3; r++) {
+    const y = 1.532 - r * 0.0265;
+    const wide = 0.074 + r * 0.0125;
+    b.sheet(20, 3, 0.18, 0.031, (u, v) => {
+      const a = (u - 0.5) * 2.5;
+      const flare = wide + 0.007 * (1 - v);
+      return V(Math.sin(a) * flare, y - 0.031 * (1 - v) + 0.014 * (1 - Math.cos(a)), Math.cos(a) * flare * 0.98 + 0.008);
+    }, { color: r % 2 ? 0x2a1a1c : 0x3a2022, mat: Mat.armour, gloss: 0.5 }, () => mix(Bone.head, Bone.neck, 0.3 + r * 0.25));
+    for (let i = 0; i < 7; i++) {
+      const a = ((i + 0.5) / 7 - 0.5) * 2.3;
+      b.bind(...(mix(Bone.head, Bone.neck, 0.3 + r * 0.25).bones));
+      b.tube([0.002, -0.026].map((d) => ({ c: V(Math.sin(a) * (wide + 0.006), y + d + 0.014 * (1 - Math.cos(a)), Math.cos(a) * (wide + 0.006) * 0.98 + 0.008), rx: 0.0024, rz: 0.0018 })), { color: 0xc92a20, mat: Mat.cloth }, { sides: 5, capEnd: true });
+    }
+  }
+  b.bind(Bone.head);
 }
 
 export function fist(b: MeshBuilder, s: number, paint: Paint): void {
@@ -487,6 +591,7 @@ export function buildToma(worn = 0): Body {
 
   // Head: hair, loosened topknot, headband, a few days of beard and a cut on the cheek.
   face(b, SKIN, { age: 0.45, stern: 0.55, stubble: 0x7a5742, iris: 0x4a2c18, scars: [[[0.04, 1.66], [0.051, 1.641], [0.053, 1.618]], [[-0.018, 1.7], [-0.021, 1.69], [-0.022, 1.683]]] });
+  halfMask(b, worn);
   b.bind(Bone.head);
   b.blob(V(0, 1.69, -0.012), V(0.089, 0.093, 0.1), hair, 14, (n) => (n.z > 0.35 && n.y < 0.45 ? 0.82 : 1) * (1 + 0.035 * Math.sin(n.x * 22 + n.z * 13)));
   for (let i = 0; i < 17; i++) {
