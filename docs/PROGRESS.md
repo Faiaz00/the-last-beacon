@@ -33,7 +33,7 @@
   - Fights balanced around the yellow and red attacks, checked by `tests/balance.test.ts` and `tools/boss.mjs`.
   - Surroundings: props, cloth, undergrowth, animals and waterfalls per place in `src/content/dressing.ts`.
   - Springs (rock, falls, pool, brook, worn path) as data: `src/content/springs.ts`. A place can hold a brook and the sea. Water wheel: `src/world/wheel.ts`.
-  - Playtester: an agent that plays with real keys after every change (`.claude/agents/playtester.md`) through `tools/tester.mjs`, which keeps a game open and freezes it between commands.
+  - The playtest team: seven specialists (`.claude/agents/play-*.md`, rules in `docs/PLAYTEST.md`) play through `tools/tester.mjs` with real keys and write bugs on the workshop board.
   - Toma wears a lacquered half mask. Eleven islanders in `src/actors/folk.ts`.
   - Three large places in `src/content/scenes/`: `harbour` (free the rower, burn three ships), `temple` (ring the bell, hold three waves), `falls` (three cages). Work to do in a place is `works` in `places.ts`, its moving parts are `src/world/works.ts`. A camp with `waits` stays away until work calls it, `then` names the wave after it.
 
@@ -87,6 +87,10 @@
   - `Held` in `src/core/input.ts` believes no key for longer than there is a sign of it: Command, lost releases, two fingers on a trackpad.
   - No turning at the window edge, no drift with mouse and keys, a pause when the keyboard goes elsewhere, a small mouse on screen while the pointer is loose.
   - `node tools/hands.mjs` replays all of this with real keys through the browser (`tools/tester.mjs` only sends events into the page and cannot see such faults). Run it after every change to input, camera or pages.
+
+- **The workshop, a page beside the game** (`npm run studio`, http://localhost:5180)
+  - Shows who plays where on the island right now and what they see, every bug from found to checked, the tasks and the pushes. No packages; `studio/` is not part of the game's build.
+  - `node studio/note.mjs` writes: `bug`, `move`, `doing`, `task`, `list`. History is `studio/log.jsonl`; pictures and the live state stay on this computer.
 
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |

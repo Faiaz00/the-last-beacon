@@ -14,7 +14,8 @@ Third-person 3D samurai game drawn entirely in coloured ASCII. TypeScript, Vite,
 6. No placeholder text, stub functions or TODOs in finished milestones. Dialogue, levels and enemies are real content.
 7. If something in the spec does not work in practice, choose the better option, add one line to `docs/DECISIONS.md` and continue.
 8. If scope must shrink, cut side content first. Never cut the 3D look, shadows, moving world, third-person camera, combat feel or the ending.
-9. After every change to the game, send in the playtester (`.claude/agents/playtester.md`, tool `tools/tester.mjs`) with a line on what changed. The user asked for this. Check its findings yourself, fix what is real, and send it in again when the fixes touched how the game plays. Tell the user what it found and what was done about it.
+9. After every change to the game, send in the playtesters whose area it touches (`.claude/agents/play-*.md`, shared rules in `docs/PLAYTEST.md`, tool `tools/tester.mjs`), with a line on what changed. The user asked for one specialist per area. Give each a frozen built copy and its own port from 5191, three at a time at most, `play-performance` alone. They write bugs on the board (`node studio/note.mjs`). Check their findings yourself, fix what is real, move the bugs along the board, and send them in again when the fixes touched how the game plays. Tell the user what they found and what was done about it.
+10. The workshop (`npm run studio`, http://localhost:5180) is where the user watches the work. Keep it true: say what you do (`node studio/note.mjs doing director "..."`), keep its tasks and bugs current, and commit `studio/log.jsonl` with each push.
 
 ## Never break these
 

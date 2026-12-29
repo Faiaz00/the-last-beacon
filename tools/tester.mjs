@@ -1,7 +1,9 @@
 // A game that stays open and is played a few seconds at a time, for a tester who needs time to think.
-// Between commands the world stands still. Everything goes through the same keys and mouse a player has.
+// Between commands the world stands still. hold, tap, down, up, mouse, click, wheel and monkey are real keys and a real mouse,
+// sent through the browser. go, fight, turn and face are helpers that press keys inside the page.
 //
-//   node tools/tester.mjs open 5191 'new&at=village'      starts a game (run it in the background; it closes after 15 quiet minutes)
+//   node tools/tester.mjs open 5191 'new&at=village' combat      starts a game (run it in the background; it closes after 15 quiet minutes);
+//                                                         the last word is who plays, for the workshop page (studio/crew.json)
 //   node tools/tester.mjs 5191 'hold w+Shift 1500; shot a' plays it and prints what happened
 //   node tools/tester.mjs 5191 close
 //
@@ -10,6 +12,11 @@
 //   tap q                one press          down w / up w     until told otherwise
 //   turn 90              look so many degrees to the right      tilt 10    down      face x z    toward a spot
 //   wheel 1              one notch down, -1 up                  wait 500
+//   mouse 200 0          moves the real mouse so many pixels    click 640 360    clicks there, in pixels of 1600 x 900
+//   say climbs the tower tells the workshop what you are doing; do this whenever it changes
+//   monkey 20 [seed]     presses everything at random for so many seconds, loses releases and the window on the way, then lets go
+//                        and checks that he stands, the view rests, and W, the mouse and the left button work again
+//   lose                 the window loses the keyboard and gets it back, as when another window is clicked
 //   go x z [run|walk]    walks there like someone who looks where he is going; says so when he gets stuck
 //   fight 20 [good|poor|none]   fights whoever is awake for so many seconds; how well he answers the yellow and red signs
 //   shot name            picture, captures/tester/<port>-name.png
@@ -22,14 +29,17 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { CREW, LIVE, live } from '../studio/log.mjs';
 
-const [first, second = '', query = 'new'] = process.argv.slice(2);
+const [first, second = '', query = 'new', who = ''] = process.argv.slice(2);
 if (first !== 'open') {
   const r = await fetch(`http://127.0.0.1:${first}/`, { method: 'POST', body: second }).catch(() => null);
   console.log(r ? await r.text() : `Nothing is open on ${first}.`);
   process.exit(r?.ok ? 0 : 1);
 }
 
+if (who && !CREW.some((c) => c.id === who)) throw new Error(`Nobody is called ${who}`);
 mkdirSync('captures/tester', { recursive: true });
 const base = process.env.BASE ?? 'http://localhost:5173/';
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
@@ -43,9 +53,11 @@ function hands() {
   const CODES = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', Shift: 'ShiftLeft', left: 'Mouse0', middle: 'Mouse1', right: 'Mouse2', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3', 4: 'Digit4' };
   const code = (k) => CODES[k] ?? (k.length === 1 ? `Key${k.toUpperCase()}` : k);
   const canvas = document.querySelector('canvas');
+  let mask = 0;
   const key = (k, on) => {
     const c = code(k);
-    if (c.startsWith('Mouse')) (on ? canvas : window).dispatchEvent(new MouseEvent(on ? 'mousedown' : 'mouseup', { button: +c[5], clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true, cancelable: true }));
+    if (c.startsWith('Mouse')) mask = on ? mask | [1, 4, 2][+c[5]] : mask & ~[1, 4, 2][+c[5]];
+    if (c.startsWith('Mouse')) (on ? canvas : window).dispatchEvent(new MouseEvent(on ? 'mousedown' : 'mouseup', { button: +c[5], buttons: mask, clientX: innerWidth / 2, clientY: innerHeight / 2, bubbles: true, cancelable: true }));
     else window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, bubbles: true, cancelable: true }));
   };
   const play = () => window.beacon.play;
@@ -58,7 +70,6 @@ function hands() {
     const p = play();
     if (!p?.fight || known.has(p)) return;
     known.add(p);
-    p.input.capture = () => {};
     const e = p.fight.events;
     e.on('tell', ({ who, tell }) => say(`${name(who)} shows ${tell}`));
     e.on('blow', (b) => say(`${name(b.from)} ${b.move} -> ${name(b.to)}: ${b.outcome}${b.crit ? ' CRIT' : ''} (${name(b.to)} ${Math.round(b.to.health)})`));
@@ -195,6 +206,77 @@ async function load(q) {
   await page.evaluate(hands);
   await page.waitForTimeout(700);
 }
+
+const NAMES = { Shift: 'ShiftLeft', space: 'Space' };
+const BUTTONS = ['left', 'middle', 'right'];
+/** A real key or button, as the browser gets it from the keyboard. */
+async function real(k, on) {
+  if (BUTTONS.includes(k)) return page.mouse[on ? 'down' : 'up']({ button: k });
+  return page.keyboard[on ? 'down' : 'up'](NAMES[k] ?? (/^[a-z]$/.test(k) ? `Key${k.toUpperCase()}` : /^\d$/.test(k) ? `Digit${k}` : k));
+}
+const spot = { x: 800, y: 450 };
+async function shove(dx, dy) {
+  // Held or not, the pointer stays well inside the window.
+  if (spot.x + dx < 40 || spot.x + dx > 1560) spot.x = 800;
+  if (spot.y + dy < 40 || spot.y + dy > 860) spot.y = 450;
+  await page.mouse.move((spot.x += dx), (spot.y += dy), { steps: 6 });
+}
+async function lose() {
+  await page.evaluate(() => { document.hasFocus = () => false; window.dispatchEvent(new Event('blur')); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { delete document.hasFocus; window.dispatchEvent(new Event('focus')); });
+}
+const look = () => page.evaluate(() => { const p = window.beacon.play; const m = p.fight.player.mover; return { x: m.x, z: m.z, yaw: p.rig.yaw, block: p.pilot.block, dead: p.fight.player.dead, still: p.still, menu: !!p.menu?.open, book: !!p.book?.open, act: !!p.fight.player.act }; });
+/** Closes whatever is open, as a player would. */
+async function shut() {
+  for (let i = 0; i < 6; i++) { const s = await look(); if (!s.still && !s.menu && !s.book) return true; await page.keyboard.press('Escape'); await page.waitForTimeout(350); }
+  return false;
+}
+async function monkey(seconds, seed) {
+  let n = seed || 1;
+  const chance = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+  const pick = (a) => a[Math.floor(chance() * a.length)];
+  const KEYS = ['w', 'a', 's', 'd', 'w', 'Shift', 'Space', 'q', 'e', 'f', 'c', 't', 'r', 'g', '1', '2', '3', '4', 'z', 'x', 'v', 'Tab', 'j', 'k', 'l', 'ArrowLeft', 'ArrowRight', 'm', 'i', 'Escape', 'Control', 'Alt', ...BUTTONS];
+  const down = new Set(), done = [];
+  const until = Date.now() + seconds * 1000;
+  while (Date.now() < until) {
+    const d = chance();
+    if (d < 0.12) { await shove(Math.round((chance() - 0.5) * 700), Math.round((chance() - 0.5) * 120)); continue; }
+    if (d < 0.14) { await lose(); down.clear(); done.push('lose'); continue; }
+    const k = pick(KEYS);
+    done.push(k);
+    if (down.has(k)) { down.delete(k); await real(k, false); } else { down.add(k); await real(k, true); if (chance() < 0.6) { await page.waitForTimeout(chance() * 160); down.delete(k); await real(k, false); } }
+  }
+  for (const k of ['w', 'a', 's', 'd', 'Shift', 'Space', 'c', 'Tab', 'q', 'e', 'f', 'j', 'k', 'l', 'ArrowLeft', 'ArrowRight', 'Control', 'Alt', ...down]) await real(k, false);
+  for (const k of BUTTONS) await real(k, false);
+  const out = [];
+  if (!(await shut())) out.push(`WRONG no way back into the game: ${JSON.stringify(await look())}`);
+  // Nobody disturbs the check, and he starts alive on open ground.
+  await page.evaluate(() => { const p = window.beacon.play; for (const f of p.fight.fighters) if (f.team === 1) f.away = true; });
+  await page.waitForTimeout(1600);
+  const turned = (a, b) => Math.abs(Math.atan2(Math.sin(a.yaw - b.yaw), Math.cos(a.yaw - b.yaw)));
+  const went = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const a = await look();
+  if (a.dead) return ['he died on the way, nothing to check'];
+  await page.waitForTimeout(900);
+  const b = await look();
+  if (went(a, b) > 0.08) out.push(`WRONG he walks by himself, ${went(a, b).toFixed(2)} m`);
+  if (turned(a, b) > 0.03) out.push(`WRONG the view turns by itself, ${turned(a, b).toFixed(2)}`);
+  if (b.block) out.push('WRONG he blocks by himself');
+  let far = 0;
+  for (const k of ['w', 's', 'a', 'd']) { const c = await look(); await real(k, true); await page.waitForTimeout(600); await real(k, false); far = Math.max(far, went(c, await look())); }
+  if (far < 0.6) out.push(`WRONG the walking keys do nothing, ${far.toFixed(2)} m`);
+  const c = await look();
+  await shove(220, 0); await page.waitForTimeout(200);
+  if (turned(c, await look()) < 0.1) out.push('WRONG the mouse does not turn the view');
+  await real('1', true); await real('1', false); await page.waitForTimeout(900);
+  await real('left', true); await page.waitForTimeout(60); await real('left', false);
+  let struck = false;
+  for (let i = 0; i < 12 && !struck; i++) { await page.waitForTimeout(25); struck = (await look()).act; }
+  if (!struck) out.push('WRONG the left button does not strike');
+  return out.length ? [...out, `seed ${seed || 1}, the last presses: ${done.slice(-40).join(' ')}`] : [`monkey ${seconds} s, seed ${seed || 1}: ${done.length} presses, everything obeys`];
+}
+
 await load(query);
 await page.evaluate(() => window.hands.freeze());
 
@@ -203,9 +285,13 @@ const num = (a) => a.map((v) => (Number.isNaN(Number(v)) ? v : Number(v)));
 async function run(line, said) {
   const [what, ...a] = line.split(/\s+/);
   const keys = (a[0] ?? '').split('+');
-  if (what === 'hold') await call('hold', keys, Number(a[1] ?? 300));
-  else if (what === 'tap') await call('hold', keys, 60);
-  else if (what === 'down' || what === 'up') for (const k of keys) await call('key', k, what === 'down');
+  if (what === 'hold' || what === 'tap') { for (const k of keys) await real(k, true); await page.waitForTimeout(what === 'tap' ? 60 : Number(a[1] ?? 300)); for (const k of keys) await real(k, false); }
+  else if (what === 'down' || what === 'up') for (const k of keys) await real(k, what === 'down');
+  else if (what === 'mouse') await shove(Number(a[0] ?? 0), Number(a[1] ?? 0));
+  else if (what === 'click') await page.mouse.click((spot.x = Number(a[0])), (spot.y = Number(a[1])));
+  else if (what === 'lose') await lose();
+  else if (what === 'monkey') said.push(...(await monkey(Number(a[0] ?? 15), Number(a[1] ?? 1))));
+  else if (what === 'say') { if (who) live(who, { doing: a.join(' '), state: 'working' }); }
   else if (what === 'turn') await call('turn', Number(a[0]));
   else if (what === 'tilt') await call('turn', 0, Number(a[0]));
   else if (what === 'give') await call(what, a[0]);
@@ -240,8 +326,18 @@ async function run(line, said) {
   } else said.push(`? ${line}`);
 }
 
+/** What the workshop page shows of this game. */
+async function tell() {
+  if (!who) return;
+  const place = await page.evaluate(() => window.beacon.play?.roam?.place.id);
+  live(who, { state: 'working', ...(place && { place }) });
+  await page.screenshot({ path: join(LIVE, `${who}.jpg`), type: 'jpeg', quality: 60 });
+}
+const leave = () => { if (who) live(who, { state: 'resting' }); process.exit(0); };
+await tell();
+
 let idle;
-const rest = () => { clearTimeout(idle); idle = setTimeout(() => process.exit(0), 15 * 60e3); };
+const rest = () => { clearTimeout(idle); idle = setTimeout(leave, 15 * 60e3); };
 rest();
 let queue = Promise.resolve();
 createServer((req, res) => {
@@ -249,7 +345,7 @@ createServer((req, res) => {
   req.on('data', (d) => (body += d));
   req.on('end', () => {
     rest();
-    if (body.trim() === 'close') { res.end('closed'); void browser.close().then(() => process.exit(0)); return; }
+    if (body.trim() === 'close') { res.end('closed'); void browser.close().then(leave); return; }
     queue = queue.then(async () => {
       const said = [];
       errors.length = 0;
@@ -259,6 +355,7 @@ createServer((req, res) => {
         const r = await call('report');
         said.push(...r.log, `moved ${r.path} m, top speed ${r.topSpeed}, ms per picture: ${r.pictureMs}`);
         await call('freeze');
+        await tell();
       } catch (e) { said.push(`FAILED: ${e.message.slice(0, 500)}`); res.statusCode = 500; }
       if (errors.length) said.push(`ERRORS IN THE GAME: ${[...new Set(errors)].join(' | ')}`);
       res.end(said.join('\n'));
