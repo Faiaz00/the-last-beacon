@@ -1,4 +1,4 @@
-// Milliseconds per frame, simulation and picture together, with everybody in the place awake and fighting. Usage: node tools/pace.mjs [place,place]
+// Milliseconds per frame, simulation and picture together, with everybody in the place awake and fighting. Usage: [BOW=1] node tools/pace.mjs [place,place]   BOW: he owns it, so the archers are there too.
 import { chromium } from '@playwright/test';
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
@@ -6,8 +6,12 @@ page.on('pageerror', (e) => console.log(e.stack));
 for (const id of process.argv[2]?.split(',') ?? ['yard', 'village', 'river', 'ridge', 'shallows', 'bamboo', 'cape', 'beacon', 'harbour', 'temple', 'falls']) {
   await page.goto(`${process.env.BASE ?? 'http://localhost:5173/'}?new&at=${id}`);
   await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 25000 });
-  const out = await page.evaluate(() => {
+  const out = await page.evaluate((bow) => {
     const { play, advance, frame, pipe } = window.beacon;
+    if (bow) {
+      play.fight.player.pack.found.add('bow');
+      play.bout.arm(true);
+    }
     play.still = true;
     const gl = pipe.renderer.getContext();
     const px = new Uint8Array(4);
@@ -21,7 +25,7 @@ for (const id of process.argv[2]?.split(',') ?? ['yard', 'village', 'river', 'ri
     frame(3); wait();
     t = performance.now(); frame(90); wait(); const pic = (performance.now() - t) / 90;
     return { sim, pic };
-  });
+  }, !!process.env.BOW);
   console.log(id.padEnd(9), `step ${out.sim.toFixed(2)} ms, picture ${out.pic.toFixed(2)} ms`);
 }
 await browser.close();

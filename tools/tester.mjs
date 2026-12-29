@@ -6,7 +6,7 @@
 //   node tools/tester.mjs 5191 close
 //
 // Commands, separated by ;
-//   hold w+Shift 800     keys for so many milliseconds (w a s d Shift Space c q e f r g t 1 2 3 z x v Tab m i Escape, left right middle)
+//   hold w+Shift 800     keys for so many milliseconds (w a s d Shift Space c q e f r g t 1 2 3 4 z x v Tab m i Escape, left right middle)
 //   tap q                one press          down w / up w     until told otherwise
 //   turn 90              look so many degrees to the right      tilt 10    down      face x z    toward a spot
 //   wheel 1              one notch down, -1 up                  wait 500
@@ -16,6 +16,8 @@
 //   film name 6 900      six small pictures over so many ms on one sheet, to judge a movement; keys set with `down` go on
 //   state                everything about where he stands        near       people, finds, chests, towers, exits, enemies, works close by
 //   put x z [degrees]    sets him down somewhere (not a move a player has)     quiet   nobody hunts him any more
+//   bow                  gives him the bow and 24 arrows, as the gold chest in the harbour tower does; archers then stand in their places (4 draws it)
+//   give bronzeKey       gives him a key (or goldKey)
 //   open ?query          loads another page of the game, for example  open new&at=cape
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -38,7 +40,7 @@ page.on('pageerror', (e) => errors.push(e.stack?.slice(0, 600) ?? e.message));
 
 /** Runs in the page: a pair of hands, and a notebook. */
 function hands() {
-  const CODES = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', Shift: 'ShiftLeft', left: 'Mouse0', middle: 'Mouse1', right: 'Mouse2', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3' };
+  const CODES = { w: 'KeyW', a: 'KeyA', s: 'KeyS', d: 'KeyD', Shift: 'ShiftLeft', left: 'Mouse0', middle: 'Mouse1', right: 'Mouse2', 1: 'Digit1', 2: 'Digit2', 3: 'Digit3', 4: 'Digit4' };
   const code = (k) => CODES[k] ?? (k.length === 1 ? `Key${k.toUpperCase()}` : k);
   const canvas = document.querySelector('canvas');
   const key = (k, on) => {
@@ -180,6 +182,8 @@ function hands() {
         enemies: p.fight.fighters.slice(1).filter((f) => !f.dead && !f.away).map((f) => ({ who: name(f), health: Math.round(f.health), aware: f.aware, ...how(f) })), falls: (p.world.def.falls ?? []).map(how),
       };
     },
+    bow() { const p = play(); const k = me().pack; k.found.add('bow'); k.arrows = 24; p.world.dress(k.gear.armour, true); p.bout.arm(true); },
+    give(k) { me().pack.keys[k]++; },
     put(x, z, deg) { const p = play(); const h = deg === undefined ? me().mover.heading : (deg * Math.PI) / 180; me().mover.place(x, z, h); p.rig.yaw = h; p.pilot.target = null; p.look(); last = null; },
     quiet() { const p = play(); p.roam?.place.camps.forEach((_, n) => (p.journey.clear(p.roam.place.id, n), p.bout.cleared.add(n))); for (const f of p.fight.fighters.slice(1)) f.away = true; p.bout.phase = 'over'; },
   };
@@ -204,7 +208,8 @@ async function run(line, said) {
   else if (what === 'down' || what === 'up') for (const k of keys) await call('key', k, what === 'down');
   else if (what === 'turn') await call('turn', Number(a[0]));
   else if (what === 'tilt') await call('turn', 0, Number(a[0]));
-  else if (['wait', 'go', 'fight', 'put', 'quiet', 'face'].includes(what)) await call(what, ...num(a));
+  else if (what === 'give') await call(what, a[0]);
+  else if (['wait', 'go', 'fight', 'put', 'quiet', 'bow', 'face'].includes(what)) await call(what, ...num(a));
   else if (what === 'wheel') { await page.mouse.wheel(0, 120 * Number(a[0] ?? 1)); await page.waitForTimeout(120); }
   else if (what === 'state' || what === 'near') said.push(`${what}: ${JSON.stringify(await call(what))}`);
   else if (what === 'open') await load(a[0] ?? 'new');
