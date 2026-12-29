@@ -88,3 +88,6 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - With mouse and keys only the hand turns the view, or the man he watches. The spec let it drift behind him; in play that felt like losing the camera. A stick keeps the drift.
 - The arrow keys look around instead of walking, and J, K, L strike, block and lock on, so the game can be played on a trackpad.
 - When the window loses the keyboard or the mouse, the game pauses.
+- The ending is a last stand: the wood is lit with E, and three groups have to be held off while the fire grows. Lighting it alone ended the story without a fight.
+- A red blow falls where he stood when he dashed. The ring turns white 12 frames before it lands: an earlier dash is safe, one on white also slows time.
+- Three levels of challenge (calm, even, fierce) and a second, harder journey after the ending. The spec had one level.

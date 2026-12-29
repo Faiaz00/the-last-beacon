@@ -1,3 +1,4 @@
+import { ROUND_DANGER } from './gear';
 import type { Who } from '../actors/cast';
 import type { PoseName } from '../actors/poses';
 import type { Camp } from '../combat/bout';
@@ -7,7 +8,7 @@ import type { CharmName, ItemName, KeyName } from './items';
 import { DRESSING } from './dressing';
 import { Rng } from '../core/rng';
 import { beside, CLIMBS, climbs, roomFor, type Stand } from './climbs';
-import { signpost } from './kit';
+import { boundary, signpost } from './kit';
 import { bamboo } from './scenes/bamboo';
 import { cape, CAPE_CAGES } from './scenes/cape';
 import { well } from './springs';
@@ -347,9 +348,12 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   beacon: {
     id: 'beacon', danger: 5, name: 'The last beacon', note: 'the only one they left standing', map: [272, 50], scene: beaconHill,
-    enemies: ['veteran', 'spearman', 'swordsman', 'archer', 'archer', 'marksman', 'thrower'],
+    enemies: ['veteran', 'spearman', 'swordsman', 'archer', 'archer', 'marksman', 'thrower', 'swordsman', 'spearman', 'swordsman', 'veteran', 'spearman', 'thrower', 'brute', 'veteran', 'swordsman'],
     camps: [{ title: 'The last watch', who: [{ enemy: 0, x: 1.6, z: -1.2, heading: 0.1 }, { enemy: 1, x: -3.2, z: -2.2, heading: -0.6 }, { enemy: 2, x: 4.6, z: 1.4, heading: 0.7, walk: [[4.6, 1.4], [-3.6, 2.6]] }], line: 'Nobody touches the wood! The Noyan wants it left as it is!', farewell: 'Why would he leave it standing?', fakes: 1 },
-      { title: 'The last bows', needs: 'bow', who: [{ enemy: 3, ...up('beacon', 0) }, { enemy: 4, ...up('beacon', 1) }, { enemy: 5, x: -1.6, z: -8.8, heading: 0 }, { enemy: 6, x: 8, z: 7.4, heading: 0.4 }], line: 'Keep him away from the wood!', farewell: 'The wood is dry. The hill is quiet.' }],
+      { title: 'The last bows', needs: 'bow', who: [{ enemy: 3, ...up('beacon', 0) }, { enemy: 4, ...up('beacon', 1) }, { enemy: 5, x: -1.6, z: -8.8, heading: 0 }, { enemy: 6, x: 8, z: 7.4, heading: 0.4 }], line: 'Keep him away from the wood!', farewell: 'The wood is dry. The hill is quiet.' },
+      { title: 'They have seen the smoke', stand: true, waits: true, then: 3, who: [{ enemy: 7, x: 11, z: 15.6, heading: -2.5 }, { enemy: 8, x: 13.4, z: 14.2, heading: -2.4 }, { enemy: 9, x: 15, z: 11.8, heading: -2.2 }], line: 'Smoke on the hill! Put it out!', farewell: 'Burn. Burn faster.' },
+      { title: 'From the cape', stand: true, waits: true, then: 4, who: [{ enemy: 10, x: -15.4, z: -6.6, heading: 1.4 }, { enemy: 11, x: -16.4, z: -9, heading: 1.3 }, { enemy: 12, x: -18, z: -7.4, heading: 1.3 }], line: 'It is one man! One!', farewell: 'One was enough.' },
+      { title: 'The last of them', stand: true, waits: true, who: [{ enemy: 13, x: 12, z: 14.6, heading: -2.4 }, { enemy: 14, x: -15.6, z: -7, heading: 1.4 }, { enemy: 15, x: 14.4, z: 12.6, heading: -2.3 }], line: 'Throw earth on it! Throw yourselves on it!', farewell: 'Now they can see it.', fakes: 1 }],
     exits: [{ to: 'bamboo', x: 0.6, z: 25, heading: Math.PI }, { to: 'cape', x: -24.5, z: 4, heading: E }],
     finds: [{ what: 'riceBall', x: -4.2, z: 0.8 }, { what: 'gourd', x: 5.2, z: -2 }],
     people: [
@@ -357,7 +361,7 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'heizo', name: 'Heizo', x: 2.6, z: 11.6, heading: 0.2, since: (f) => f.worked('cape', 0) && f.worked('cape', 1) && f.worked('cape', 2),
         talk: [
           { when: (f) => f.lit, lines: [['Heizo', 'So that is what we were kept away from.']] },
-          { lines: [['Heizo', 'Ten men on each path, and one of them is afraid. Go on up. Nobody gets past us.']] },
+          { lines: [['Heizo', 'Ten men on each path, and one of them is afraid. Light it, and we go down. Whoever gets past us is yours.']] },
         ],
       },
       {
@@ -517,7 +521,7 @@ export function entrance(place: Place, from: PlaceId | null): { x: number; z: nu
 /** The scene with everybody in it, ready to be played. */
 /** How far inside the end of a road its barrier stands. */
 const BLOCK = 1.7;
-export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; done?: readonly number[]; shut?: readonly PlaceId[] } = {}): SceneDef {
+export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; done?: readonly number[]; shut?: readonly PlaceId[]; round?: number } = {}): SceneDef {
   const dress = DRESSING[place.id];
   const bare = place.scene();
   // Springs belong to the island, not to the first pictures of a place.
@@ -564,6 +568,14 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
         const [x, z] = [e.x + Math.cos(e.heading) * 1.9, e.z - Math.sin(e.heading) * 1.9];
         signpost(b, solids, x, h(x, z), z, e.heading + Math.PI);
       }
+      const sea = base.water?.level ?? -Infinity;
+      const { bounds: o } = place;
+      boundary(b, h, o, new Rng(base.seed + 1409), (x, z) => {
+        const y = h(x, z);
+        // Nobody drives stakes into deep water, up a cliff, across a road or through a wall.
+        const steep = Math.hypot(h(x + 0.5, z) - h(x - 0.5, z), h(x, z + 0.5) - h(x, z - 0.5));
+        return y < sea - 0.7 || steep > 1.05 || place.exits.some((e) => Math.hypot(e.x - x, e.z - z) < 4.2) || solids.covers(x, z, y + 0.5, 0.3);
+      });
     },
     actors: [
       { who: 'toma', ...at },
@@ -573,6 +585,6 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
       }),
       ...place.people.map((p) => ({ who: p.who, x: p.x, z: p.z, heading: p.heading })),
     ],
-    fight: { camps: place.camps, inTurn: place.inTurn ?? false, delay: place.inTurn ? 420 : 200, danger: place.danger },
+    fight: { camps: place.camps, inTurn: place.inTurn ?? false, delay: place.inTurn ? 420 : 200, danger: place.danger + ROUND_DANGER * (o.round ?? 0) },
   };
 }

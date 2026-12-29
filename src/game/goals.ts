@@ -1,5 +1,6 @@
 import { CHAPTERS, NIGHTS, type Chapter, type Deed, type Step, type Test } from '../content/objectives';
 import { PLACE_IDS, PLACES, START, type PlaceId } from '../content/places';
+import { extra } from '../combat/bout';
 import type { Journey } from './journey';
 
 /** What he owns, as far as the goals care. */
@@ -17,6 +18,9 @@ export function placeOf(t: Test): PlaceId | null {
 /** The things a step wants done in its place, as numbers in that place's list. */
 export const worksOf = (t: Extract<Test, { work: PlaceId }>): number[] => (PLACES[t.work].works ?? []).flatMap((w, i) => ((!t.kind || w.kind === t.kind) && (t.nr === undefined || t.nr === i) ? [i] : []));
 
+/** Who comes for the fire, one group after the other. */
+export const standing = (p: PlaceId): number[] => PLACES[p].camps.flatMap((c, i) => (c.stand ? [i] : []));
+
 export function done(t: Test, j: Journey, own: Owns): boolean {
   if ('go' in t) return j.visited.has(t.go);
   if ('beat' in t) return t.camp === undefined ? j.beaten(t.beat) : !!j.cleared.get(t.beat)?.has(t.camp);
@@ -32,12 +36,16 @@ export function done(t: Test, j: Journey, own: Owns): boolean {
 /** How far along, where there is something to count. */
 function count(t: Test, j: Journey, own: Owns): string {
   if ('beat' in t && t.camp === undefined) {
-    const all = PLACES[t.beat].camps.flatMap((c, i) => (c.tower || c.needs ? [] : [i]));
+    const all = PLACES[t.beat].camps.flatMap((c, i) => (extra(c) ? [] : [i]));
     return all.length > 1 ? `  ${all.filter((i) => j.cleared.get(t.beat)?.has(i)).length}/${all.length}` : '';
   }
   if ('work' in t) {
     const all = worksOf(t);
     return all.length > 1 ? `  ${all.filter((i) => j.worked(t.work, i)).length}/${all.length}` : '';
+  }
+  if ('light' in t) {
+    const all = standing(t.light);
+    return `  ${all.filter((i) => j.cleared.get(t.light)?.has(i)).length}/${all.length}`;
   }
   return 'gear' in t && t.gear > 1 ? `  ${Math.min(own.upgrades, t.gear)}/${t.gear}` : '';
 }

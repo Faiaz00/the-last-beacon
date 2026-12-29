@@ -2,7 +2,7 @@ import { Figure } from '../src/actors/actor';
 import type { Manner } from '../src/actors/animator';
 import type { Command } from '../src/actors/mover';
 import type { Action } from '../src/content/controls';
-import { KINDS, type KindName } from '../src/content/fighters';
+import { KINDS, TRIALS, type KindName } from '../src/content/fighters';
 import type { ItemName } from '../src/content/items';
 import type { Tell } from '../src/content/moves';
 import { Rng } from '../src/core/rng';
@@ -197,9 +197,10 @@ export interface Spar {
 }
 
 /** One group of enemies against one player who sees what is on the screen and is as slow and wrong as people are. */
-export function spar(group: readonly KindName[], who: Player, seed: number, o: { danger?: number; gear?: number; bag?: Partial<Record<ItemName, number>>; most?: number } = {}): Spar {
+export function spar(group: readonly KindName[], who: Player, seed: number, o: { danger?: number; gear?: number; bag?: Partial<Record<ItemName, number>>; most?: number; trial?: number } = {}): Spar {
   const solids = new Solids(flat);
   const fight = new Fight(seed);
+  if (o.trial !== undefined) fight.trial = TRIALS[o.trial]!;
   const hands = new Hands();
   const danger = o.danger ?? 1;
   fight.add(figure('toma', solids), 'toma', 0).input = hands;

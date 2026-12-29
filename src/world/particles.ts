@@ -46,7 +46,8 @@ void letter() {
   float heat = (1.0 - t) * (1.0 - 0.45 * r.y);
   float size = uHeat.y * (0.6 + 0.8 * aSeed.w) * (1.0 - 0.45 * t);
   // Fire between the camera and him sinks, as a post opens up.
-  place(p, size * (1.0 - veil(p)), sin(uTime * 6.0 + aSeed.x * 30.0) * 0.3);
+  // Right at the eye it shrinks: one letter of a small lamp would fill the view.
+  place(p, size * (1.0 - veil(p)) * smoothstep(0.3, 1.6, distance(p, uCamPos)), sin(uTime * 6.0 + aSeed.x * 30.0) * 0.3);
   vCode = uCodes[int(clamp((1.0 - heat) * 5.0 + aSeed.y * 3.0, 0.0, 7.0))];
   vec3 c = mix(vec3(1.0, 0.10, 0.015), vec3(1.0, 0.42, 0.06), smoothstep(0.1, 0.5, heat));
   c = mix(c, vec3(1.0, 0.86, 0.45), smoothstep(0.5, 0.95, heat));

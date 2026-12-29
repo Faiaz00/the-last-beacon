@@ -18,8 +18,10 @@ export interface Stance {
   untouchable: boolean;
   /** Somebody else has just hit him. A second man's blow does him no harm yet, but he can still turn it. */
   spared: boolean;
+  /** Frames by which a parry may come earlier than usual. */
+  grace: number;
 }
-export const OPEN: Stance = { dodge: 0, rolling: false, safe: false, parryAge: 999, blocking: false, off: 0, helpless: false, untouchable: false, spared: false };
+export const OPEN: Stance = { dodge: 0, rolling: false, safe: false, parryAge: 999, blocking: false, off: 0, helpless: false, untouchable: false, spared: false, grace: 0 };
 
 export type Outcome = 'hit' | 'block' | 'parry' | 'perfect' | 'dodge' | 'perfectDodge' | 'none';
 
@@ -31,7 +33,7 @@ export function judge(tell: Tell, s: Stance): Outcome {
   if (s.helpless || tell === 'red') return hit;
   // A parry is a matter of time and nothing else.
   if (s.parryAge < COMBAT.parry.perfect) return 'perfect';
-  if (s.parryAge < (tell === 'gold' ? COMBAT.parry.marked : COMBAT.parry.window)) return 'parry';
+  if (s.parryAge < (tell === 'gold' ? COMBAT.parry.marked : COMBAT.parry.window) + s.grace) return 'parry';
   return s.blocking && Math.abs(s.off) <= COMBAT.block.angle ? 'block' : hit;
 }
 

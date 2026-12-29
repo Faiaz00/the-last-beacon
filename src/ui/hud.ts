@@ -125,6 +125,31 @@ export class Hud {
   pop(what: Emblem, o: { ink?: Ink; to?: 'food' | 'purse'; no?: boolean } = {}): void {
     this.pops = [...this.pops.filter((p) => p.what !== what), { what, ink: o.ink ?? (o.no ? 'red' : 'gold'), age: 0, to: o.to ?? null, no: o.no ?? false }].slice(-3);
   }
+  /** How well a fight went: a seal with one to four cuts through it. */
+  stamp(strokes: number): void {
+    this.seal = { strokes, age: 0 };
+  }
+  private seal: { strokes: number; age: number } | null = null;
+  private stamped(dt: number): void {
+    const { seal, sym, text, time } = this;
+    if (!seal || (seal.age += dt) > 2.9) return void (this.seal = null);
+    const { strokes, age } = seal;
+    // It comes down with weight, and leaves in pieces.
+    const r = 9 + 9 * (1 - smooth(0, 0.13, age));
+    const [x, y] = [Math.round(text.cols / 2), 24];
+    const gone = smooth(2.3, 2.9, age);
+    const all = strokes === 4;
+    sym.disc(x, y, r, 0.78 * (1 - gone));
+    for (const d of [0, 0.9]) sym.arc(x, y, r - d, gone, 1, (s) => (Math.sin(s * 40 + time * 3) > 0.6 ? '%' : '#'), all ? 'gold' : 'red', 0.78 * (1 - gone));
+    for (let i = 0; i < 4; i++) {
+      const cut = smooth(0.22 + i * 0.16, 0.34 + i * 0.16, age) * (1 - gone);
+      for (let k = -5; k <= -5 + 10 * (i < strokes ? cut : 1 - gone); k++) {
+        const at = Math.round(x - 8.5 + i * 5 - k * 0.5);
+        text.write(at, y + k, i < strokes ? '###' : ' .', i < strokes ? (all ? 'gold' : 'paper') : 'dim', 1, 0.78);
+      }
+    }
+  }
+
   earned(n: number): void {
     this.gain = { n: (this.gain.left > 0 ? this.gain.n : 0) + n, left: 2.6 };
   }
@@ -160,6 +185,7 @@ export class Hud {
     this.carried(dt);
     this.boss();
     if (!this.quiet) this.middle(dt);
+    if (!this.quiet) this.stamped(dt);
     this.grip(dt);
     if (!this.quiet) this.sight(camera);
     this.steps(dt, camera);
@@ -170,7 +196,7 @@ export class Hud {
     this.slack = this.input.loose ? this.slack + dt : 0;
     if (this.slack < 1.5) return;
     const { text, time } = this;
-    this.sym.mouse(text.cols / 2, 108, 'left', 'gold', time % 1.1 < 0.25);
+    this.sym.mouse(text.cols * 0.76, 108, 'left', 'gold', time % 1.1 < 0.25);
   }
   private slack = 0;
 
@@ -577,14 +603,14 @@ export class Hud {
     if (angry) for (let i = 0; i < w; i += 2) text.write(left + i, y - 1 - (Math.sin(i * 1.7 + time * 6) > 0.3 ? 1 : 0), Math.sin(i * 0.9 - time * 4) > 0 ? '^' : "'", 'scarlet', 1, 0.3);
   }
 
-  /** How far the ring still has to close, 1 to 0, and whether now is the moment for a parry. */
+  /** How far the ring still has to close, 1 to 0, and whether now is the moment. */
   private timing(told: Mark, f: Fighter): { left: number; cutting: boolean; ripe: boolean } {
     const move = told.act?.move;
     const due = move?.shoot ? this.due(told, f) : move && f.act === told.act ? move.windup - told.act!.frame : null;
     const left = due === null ? 0.4 : clamp(due / ((move!.warn ?? 30) + (move!.shoot ? 24 : 0)), 0, 1);
     // It opened a first cut, where letting go is the answer.
     const cutting = (told.cut ??= this.bout.phase === 'firstCut');
-    return { left, cutting, ripe: cutting || (told.tell === 'gold' && due !== null && due <= COMBAT.parry.marked) };
+    return { left, cutting, ripe: cutting || (due !== null && due <= (told.tell === 'gold' ? COMBAT.parry.marked : COMBAT.dodge.marked)) };
   }
 
   /** The great asterisk over a man who is about to strike: yellow can be turned, red has to be dodged. A ring closes on it as the blow comes. */
@@ -620,7 +646,7 @@ export class Hud {
     const close = Math.min(1, 0.8 / depth);
     p.sub(camera.position).multiplyScalar(close).add(camera.position);
     this.flare(p, told.tell, 0.2 * big * depth * close * Math.tan((camera.fov * Math.PI) / 360));
-    // The ring closes on the mark. It turns white while a parry counts.
+    // The ring closes on the mark. It turns white when the moment has come.
     const r = 5.6 * big + left * 9;
     for (const o of [0, 0.8, 1.6]) this.sym.arc(cx, cy, r + o, 0, 1, ripe ? '#' : '*', ripe ? 'paper' : color, 0.7);
     // Away from his head, a trail of marks leads back to him.
@@ -632,7 +658,7 @@ export class Hud {
     if (cutting) this.sym.press(hint, Math.round(cy), this.input.device === 'pad' ? 'X' : 'left', false, color, 2);
     else if ((d < 11 || move?.shoot) && this.hints && this.learnt[gold ? 'parry' : 'dodge'] < LEARNT) {
       const pad = this.input.device === 'pad';
-      this.sym.press(hint, Math.round(cy), gold ? (pad ? 'LB' : 'right') : pad ? 'LT' : 'Q', gold ? ripe : left < 0.22, color, 2);
+      this.sym.press(hint, Math.round(cy), gold ? (pad ? 'LB' : 'right') : pad ? 'LT' : 'Q', ripe, color, 2);
     }
     if (d < 11 && this.words) text.write(Math.round(cx - 7), Math.round(cy) - 11, cutting ? ' let go ' : gold ? ' parry ' : ' dodge ', color, 2, 0.6);
   }

@@ -22,12 +22,16 @@ import { Settings } from './settings';
 import { Roam } from './roam';
 import { BOW, QUIVER } from '../content/bow';
 import { FINAL } from '../content/ending';
+import { TRIALS } from '../content/fighters';
 import type { Picture } from '../content/prologue';
 import { opened } from './goals';
 import { GAIN } from '../content/gear';
 import { VIEW_REACH } from '../content/settings';
 import { ITEMS } from '../content/items';
 import { PLACES, type Place, type PlaceId } from '../content/places';
+
+/** How much brighter the hill is shown before the fire burns. */
+const NIGHT = 1.55;
 
 /** One place being played: hands, Toma, his enemies, the camera and what is written on screen. */
 export class Play {
@@ -51,6 +55,8 @@ export class Play {
   private stick = false;
   /** He wants to begin again. */
   restart = false;
+  /** He walks the island again with everything he owns. */
+  more = false;
   /** Back to the first page. */
   home = false;
   /** The first page is open: the island lives on, and he only stands there. */
@@ -108,7 +114,7 @@ export class Play {
       this.look();
     });
     if (journey && place) {
-      if (place.fire && !journey.lit) this.night = 1.55;
+      if (place.fire && !journey.lit) this.night = NIGHT;
       const roam = (this.roam = new Roam(place, world, this.fight, this.bout, journey, this.hud, this.effects.bursts));
       this.hud.signs = () => roam.signs();
       this.hud.goal = () => (!this.settings.now.goals || roam.talking ? undefined : roam.goal ? { ...roam.goal, lead: roam.lead } : null);
@@ -130,6 +136,7 @@ export class Play {
     this.pilot.assist = now.turn === 1;
     this.rig.shake = now.shake / 10;
     this.rig.reach = VIEW_REACH[now.view] ?? 1;
+    this.fight.trial = TRIALS[now.trial] ?? this.fight.trial;
     this.hud.words = now.words === 1;
     this.hud.hints = now.hints === 1;
   }
@@ -366,6 +373,12 @@ export class Play {
       return;
     }
     if (c.do === 'resume') return this.fold();
+    if (c.do === 'more') {
+      this.roam?.keep();
+      this.more = true;
+      this.input.page = false;
+      return;
+    }
     if (c.do === 'again') {
       this.restart = true;
       this.input.page = false;
@@ -528,7 +541,8 @@ export class Play {
     this.light = damp(this.light, this.dark ? 0 : 1, this.dark ? 7 : 2.6, dt);
     this.hurt = Math.max(0, this.hurt - dt * 3.2);
     const weak = 1 - smooth(0.1, 0.35, fight.player.health / fight.player.kind.health);
-    if (this.journey?.lit) this.night = damp(this.night, 1, 0.9, dt);
+    // The brighter the fire, the less the eye has to open.
+    if (this.night > 1) this.night = damp(this.night, this.journey?.lit ? 1 : NIGHT - (NIGHT - 1) * this.world.catching, 0.9, dt);
     L.exposure.value = this.base.exposure * 2 ** ((this.settings.now.bright - 5) * 0.16) * this.night * this.light * (1 - 0.72 * lost) * (1 - 0.28 * this.hurt);
     L.saturation.value = this.base.saturation * (1 - 0.8 * lost) * (1 - 0.3 * weak) * (1 - 0.35 * this.hurt) * (1 - 0.25 * bout.hush);
     return rig.camera;

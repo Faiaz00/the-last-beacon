@@ -296,13 +296,14 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
     now = seat(() => {
       const cleared = [...(journey.cleared.get(place.id) ?? [])].filter((c) => c !== back);
       const done = (place.works ?? []).map((_, i) => i).filter((i) => journey.worked(place.id, i));
-      const world = new World(stage(place, { lit: journey.lit, from: journey.from, done, shut: place.exits.filter((e) => !opened(journey).has(e.to)).map((e) => e.to) }), pipe, noise, {
+      const world = new World(stage(place, { lit: journey.lit, from: journey.from, done, shut: place.exits.filter((e) => !opened(journey).has(e.to)).map((e) => e.to), round: journey.round }), pipe, noise, {
         cleared, called: journey.called(place.id, new Set(cleared)), pack: journey.pack(), arms: journey.arms, health: journey.health,
       });
       return new Play(world, input, pipe, journey, place, settings);
     });
     now.menu.where.begun = journey.begun;
     now.hud.title(place.name, journey.lit ? '' : night(journey));
+    Object.assign(now.menu.where, { lit: journey.lit, round: journey.round });
     now.menu.where.night = journey.lit ? '' : night(journey);
     sound.follow(now);
     if (journey.ping === place.id) {
@@ -334,6 +335,10 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
       journey.forget();
       journey = fresh();
       return tell((page = 0));
+    }
+    if (now.more) {
+      journey.renew();
+      return open();
     }
     if (now.told) return tell((page = now.told === 'all' ? PROLOGUE.length : page + 1));
     if (now.home) {

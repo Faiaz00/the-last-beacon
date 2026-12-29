@@ -30,7 +30,7 @@ async function walk(from, last) {
       for (const { step: { test: t } } of LINE.slice(0, from)) {
         s.at = placeOf(t) ?? s.at;
         if (t.go) s.visited.push(t.go);
-        if (t.beat) s.cleared[t.beat] = t.camp === undefined ? PLACES[t.beat].camps.map((_, n) => n) : [...(s.cleared[t.beat] ?? []), t.camp];
+        if (t.beat) s.cleared[t.beat] = t.camp === undefined ? PLACES[t.beat].camps.flatMap((c, n) => (c.stand ? [] : [n])) : [...(s.cleared[t.beat] ?? []), t.camp];
         if (t.meet) s.taken.push(`met:${t.meet}`);
         if (t.did) s.taken.push(deed(t.did));
         if (t.work) for (const n of worksOf(t)) s.taken.push(`work:${t.work}:${n}`);
@@ -69,8 +69,8 @@ async function walk(from, last) {
     const at = await until(`the goal is now "${s.text}"`, (q) => q.goal === s.text || q.goal === past || q.lit);
     if (past && at.goal === past) continue;
     const mine = `${s.chapter}: ${s.text}`;
-    if (t.go || (t.light && at.place !== t.light)) {
-      const to = t.go ?? t.light;
+    const to = t.go ?? t.light ?? t.at;
+    if (to && (t.go || at.place !== to)) {
       // Over every road between here and there.
       for (let hop = 0; hop < 5 && (await state()).place !== to; hop++) {
         const e = await page.evaluate((to) => { const { play } = window.beacon; const { place, journey } = play.roam; const next = journey.way(place.id, to)[0]; const e = place.exits.find((o) => o.to === next); return { ...e }; }, to);
@@ -104,7 +104,10 @@ async function walk(from, last) {
         await page.keyboard.press('e'); await wait(700);
       }
       await shot(`${String(i).padStart(2, '0')}-work`);
-    } else if (t.did || t.light) {
+    } else if (t.light) {
+      // The hill is held against everybody who comes, one group after the other.
+      for (const end = Date.now() + 45000; !(await state()).lit && Date.now() < end;) { await fell(null); await page.evaluate(() => window.beacon.advance(0.7)); await wait(60); }
+    } else if (t.did) {
       await put(0.4, -2.9, Math.PI); await wait(900);
       await shot(`${String(i).padStart(2, '0')}-wood`);
       await page.keyboard.press('e'); await wait(1200);

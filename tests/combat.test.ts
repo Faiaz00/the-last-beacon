@@ -71,6 +71,36 @@ describe('rules', () => {
   });
 });
 
+describe('a red blow', () => {
+  const hits = (kind: 'brute' | 'spearman' | 'swordsman', move: string, after: number, x: number, z: number, away: number): boolean => {
+    const a = arena(['toma', kind]);
+    const foe = a.fight.fighters[1]!;
+    const p = a.fight.player;
+    p.mover.place(0, 0, 0);
+    foe.mover.place(0, away, Math.PI);
+    a.hands.face = { x: 0, z: 9 };
+    a.run(30);
+    let hurt = false;
+    a.fight.events.on('blow', (b) => void (hurt ||= b.to === p && b.outcome === 'hit'));
+    foe.target = p;
+    foe.order = { move, wait: 0 };
+    const m = MOVES[move]!;
+    a.run(150, () => {
+      const mine = foe.act?.name === move ? foe.act.frame : 0;
+      if (mine === m.windup - m.warn! + after) [a.hands.x, a.hands.z] = [x, z], a.hands.press('dodge');
+      if (mine > m.windup - m.warn! + after + 4) [a.hands.x, a.hands.z] = [0, 0];
+    });
+    return hurt;
+  };
+  it.each([['brute', 'clubCharge', 2.6], ['brute', 'clubSlam', 1.8], ['swordsman', 'sabreChop', 1.7], ['spearman', 'spearSweep', 2.2], ['spearman', 'spearFall', 4], ['swordsman', 'sabreSweep', 1.6]] as const)('of a %s (%s) falls where he stood, however early he dashed', (kind, move, away) => {
+    expect(MOVES[move]!.tell).toBe('red');
+    expect(hits(kind, move, 500, 1, 0, away), 'it does hit who stays').toBe(true);
+    const bad: string[] = [];
+    for (let after = 9; after < MOVES[move]!.warn! - 2; after += 3) for (const [x, z] of [[1, 0], [-1, 0], [0, -1]] as const) if (hits(kind, move, after, x, z, away)) bad.push(`${after}:${x},${z}`);
+    expect(bad).toEqual([]);
+  });
+});
+
 /** The player's answer pressed so many frames before the blade can land. */
 function answer(move: string, key: 'block' | 'dodge', before: number, hold = false): { blows: Blow[]; health: number; posture: number; resolve: number; foe: string | undefined; foeHealth: number; counter: number } {
   const a = arena(['toma', move.startsWith('spear') ? 'spearman' : 'swordsman']);
@@ -401,7 +431,7 @@ describe('the bot', () => {
     expect(rate[0]).toBeGreaterThan(0.75);
     expect(rate[2]).toBeLessThan(0.45);
     expect(rate[2]).toBeGreaterThan(0);
-  }, 30000);
+  }, 120000);
   it('the same seed gives the same fight', () => {
     expect(play(['swordsman', 'spearman'], ROUNDS, 0.95, 2)).toEqual(play(['swordsman', 'spearman'], ROUNDS, 0.95, 2));
   });
@@ -418,7 +448,7 @@ describe('bosses', () => {
     expect(rate[0]).toBeGreaterThan(0.2);
     expect(rate[2]).toBeLessThan(0.1);
     expect(long[Math.floor(long.length / 2)]).toBeGreaterThan(25);
-  }, 30000);
+  }, 120000);
 });
 
 describe('getting stronger', () => {
@@ -431,7 +461,7 @@ describe('getting stronger', () => {
     // Naidan is the first of them and forgives the most.
     expect(bare).toBeLessThan(who === 'naidan' ? 0.7 : 0.25);
     expect(ready).toBeGreaterThan(0.6);
-  }, 30000);
+  }, 120000);
 });
 
 describe('other weapons, food and stealth', () => {

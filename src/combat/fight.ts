@@ -5,7 +5,7 @@ import { Bone } from '../actors/skeleton';
 import type { ItemName } from '../content/items';
 import type { Arms } from '../content/weapons';
 import { GUARD } from '../content/gear';
-import { DIFFICULTY, KINDS, type KindName } from '../content/fighters';
+import { DIFFICULTY, KINDS, TRIALS, type KindName, type Trial } from '../content/fighters';
 import { SHOTS } from '../content/bow';
 import { COMBAT, MOVES, type Move, type Tell } from '../content/moves';
 import { Events } from '../core/events';
@@ -86,6 +86,8 @@ const SUBSTEPS = 4;
 export class Fight {
   readonly events = new Events<FightEvents>();
   readonly fighters: Fighter[] = [];
+  /** How hard he wants it to be. */
+  trial: Trial = TRIALS[1]!;
   readonly rng: Rng;
   readonly arrows: Arrows;
   /** Time runs slower for a moment: share of normal speed. */
@@ -321,7 +323,7 @@ export class Fight {
 
   /** Fire under his feet. It hurts, but it does not throw him. */
   burn(o: Fighter, by: Fighter, harm: number): void {
-    o.health -= harm * o.worn;
+    o.health -= harm * o.worn * (o.team === 0 ? this.trial.hurt : 1);
     o.sinceHurt = 0;
     this.events.emit('burn', { who: o, health: harm });
     this.spent(o, by, 0, 0, 0, 1);
@@ -421,7 +423,7 @@ export class Fight {
     o.sinceHurt = o.sinceHit = 0;
     o.hitBy = f;
     // What flies carries its own strength.
-    o.health -= t.health * (far ? 1 : f.power) * o.worn * (f.team === 1 ? DIFFICULTY.damage : 1);
+    o.health -= t.health * (far ? 1 : f.power) * o.worn * (f.team === 1 ? DIFFICULTY.damage * this.trial.hurt : 1);
     if (this.spent(o, f, x, z, move.push + 0.25, side)) return;
     if (unseen) this.wake(o);
     if (this.stirred(o, x, z, side)) return;

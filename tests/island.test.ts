@@ -6,6 +6,7 @@ import { KINDS } from '../src/content/fighters';
 import { BOSSES, entrance, PLACE_IDS, PLACES, START, stage, type PlaceId } from '../src/content/places';
 import { Rng } from '../src/core/rng';
 import { MeshBuilder } from '../src/actors/builder';
+import { Pack } from '../src/combat/pack';
 import { Journey, type Store } from '../src/game/journey';
 import { MOVE } from '../src/content/movement';
 import { Solids } from '../src/world/solids';
@@ -175,6 +176,22 @@ describe('the journey', () => {
     }
   });
 
+  it('can be walked once more: the story begins again, what he owns stays, and it is remembered', () => {
+    const store = memory();
+    const j = new Journey(store);
+    j.bag = { ...new Pack().data('daggers'), coins: 77 };
+    for (const p of PLACE_IDS) PLACES[p].camps.forEach((_, i) => j.clear(p, i));
+    for (const t of ['met:tatsu', 'did:wood', 'did:spark', 'did:parry']) j.taken.add(t);
+    j.lit = true;
+    j.renew();
+    const again = new Journey(store);
+    for (const k of [j, again]) {
+      expect([k.at, k.lit, k.round, k.beaten('yard'), k.bosses, k.bag?.coins]).toEqual(['yard', false, 1, false, 0, 77]);
+      expect([...k.taken]).toEqual(['did:parry']);
+      expect([...k.visited]).toEqual(['yard']);
+    }
+    expect(stage(PLACES.yard, { round: 1 }).fight!.danger).toBeGreaterThan(PLACES.yard.danger);
+  });
   it('somebody comes back to a quiet place, but never a captain, and never to the beacon', () => {
     const j = new Journey(null);
     expect(j.patrol('village')).toBeNull();

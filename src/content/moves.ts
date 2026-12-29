@@ -179,7 +179,8 @@ export const COMBAT = {
   broken: 70,
   /** A light attack that was parried leaves its owner helpless for three seconds, and hurts him this many times more. */
   stun: { frames: 180, harm: 1.5, end: 0.3 },
-  dodge: { perfectFrom: 3, perfectTo: 7, resolve: 1, counterFrames: 34 },
+  /** Marked: so many frames before a red blow lands, its ring turns white. An earlier dash is safe too, but wins nothing. */
+  dodge: { marked: 12, perfectFrom: 3, perfectTo: 7, resolve: 1, counterFrames: 34 },
   pause: { light: 3, heavy: 7, perfect: 9, block: 3, parry: 5 },
   /** Share of normal speed, and for how many simulated frames. */
   slow: { perfect: [0.34, 11], dodge: [0.45, 9], last: [0.28, 26], first: [0.2, 14] },
@@ -202,6 +203,8 @@ export const COMBAT = {
   comboGap: 26,
   /** Frames at the start of an attack that can still be taken back. */
   regret: 5,
+  /** So many frames before the blade meets anything it is too late for that. */
+  falls: 3,
   charge: { hold: 18, from: 38, longest: 100 },
   finishReach: 2.6, finishGap: 1.12,
   /** Blows against someone who has not seen him: health and posture count this many times over. */

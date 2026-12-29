@@ -120,6 +120,8 @@ export class World {
   private readonly eyes = new THREE.Vector3();
   private fireLevel: number;
   burning: boolean;
+  /** How far a fire has caught that does not burn fully yet, 0 to 1. */
+  catching = 0;
   /** Only when the place is played, not when it is looked at. */
   readonly fight: Fight | null = null;
   readonly bout: Bout | null = null;
@@ -279,7 +281,7 @@ export class World {
     this.time += dt;
     const { igniteAt } = this.def;
     if (igniteAt !== undefined && before < igniteAt && this.time >= igniteAt) this.burning = true;
-    this.fireLevel += ((this.burning ? 1 : 0) - this.fireLevel) * Math.min(1, dt * 1.5);
+    this.fireLevel += ((this.burning ? 1 : this.catching) - this.fireLevel) * Math.min(1, dt * 1.5);
     for (const f of this.fires) if (f.def.work !== undefined) f.level += ((this.works.done[f.def.work] ? 1 : 0) - f.level) * Math.min(1, dt * 0.55);
     this.works.step(dt);
     this.gates.step(dt);
@@ -368,7 +370,8 @@ export class World {
       const lit = def.work === undefined ? this.fireLevel : level;
       const w = lit < 0.01 ? 0 : lit;
       fire.power.value.x = def.height * (0.25 + 0.75 * w);
-      fire.power.value.w = w;
+      // A young fire is small, not pale.
+      fire.power.value.w = Math.min(1, w * 5);
       const sway = Math.sin(t * 8.3 + i) * def.radius * 0.18;
       if (slot >= 0) setLamp(slot, def.x + sway, def.y + def.height * light.lift, def.z + Math.cos(t * 7.1 + i) * def.radius * 0.18, light.reach, this.lampColor.setRGB(...light.color), light.power * flicker * w * near, light.falloff);
     });

@@ -101,7 +101,10 @@ const parts = {
   async ending() {
     const { page, state, put, check, shot, wait } = await open(null, saved({ at: 'beacon', from: 'bamboo', visited: ['yard', 'beacon'], cleared: { ...ALL, beacon: [0] } }));
     await put(0.4, -2.9, Math.PI); await wait(900); let s = await state(); check('the wood can be lit', /light/.test(s.prompt ?? ''), s); await shot('end-0');
-    await page.keyboard.press('e'); await wait(2500); await shot('end-1'); await wait(3500); await shot('end-2');
+    await page.keyboard.press('e'); await wait(1500); await shot('end-1');
+    const stand = () => page.evaluate(() => { const { play } = window.beacon; for (const f of play.fight.hunters()) { f.health = 0; f.away = true; } return { lit: play.journey.lit, foes: play.fight.hunters().length, goal: play.roam.goal?.lines.at(-1)?.text }; });
+    let groups = 0; for (const end = Date.now() + 45000; Date.now() < end;) { const came = (await state()).phase === 'coming' || (await state()).phase === 'fight'; const q = await stand(); if (came) groups++; if (q.lit) break; await wait(700); }
+    check('three groups come for the fire, then it burns', groups === 3 && (await stand()).lit, { groups }); await wait(3000); await shot('end-2');
     await page.evaluate(() => { window.beacon.play.since = 38; }); await wait(1200); await shot('end-3');
     await page.evaluate(() => { window.beacon.play.since = 53; }); await wait(600); await shot('end-4');
     await page.evaluate(() => { window.beacon.play.since = 56.8; }); await wait(900);

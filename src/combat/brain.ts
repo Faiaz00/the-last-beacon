@@ -61,7 +61,7 @@ export class Brain implements Command {
 
   private rest(k: number): void {
     const [a, b] = this.phase.patience;
-    this.patience = this.fight.rng.range(a, b) * k;
+    this.patience = this.fight.rng.range(a, b) * k * (this.me.team ? this.fight.trial.wait : 1);
   }
 
   /** What he does now: his own ways, or those of the phase a boss is in. */

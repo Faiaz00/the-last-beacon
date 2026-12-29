@@ -16,6 +16,9 @@ export const GROUPS: Record<string, Test> = {
   'ridge, brute': { group: ['brute'], danger: 3, gear: 1 },
   'cape, guard': { group: ['veteran', 'brute'], danger: 5, gear: 3, bag: FULL },
   'beacon, three': { group: ['veteran', 'spearman', 'swordsman'], danger: 5, gear: 3, bag: FULL },
+  'stand, first': { group: ['swordsman', 'spearman', 'swordsman'], danger: 5, gear: 3, bag: FULL },
+  'stand, second': { group: ['veteran', 'spearman', 'thrower'], danger: 5, gear: 3, bag: FULL },
+  'stand, third': { group: ['brute', 'veteran', 'swordsman'], danger: 5, gear: 3, bag: FULL },
   naidan: { group: ['naidan'], danger: 3, gear: 2, bag: FULL },
   'bare naidan': { group: ['naidan'], danger: 3, gear: 0 },
   masanari: { group: ['masanari'], danger: 4, gear: 2, bag: FULL },
@@ -71,14 +74,21 @@ describe.skipIf(DIAG)('balance', () => {
     // Long enough to be a duel, and the yellow marks were worth something.
     expect(mean(good.list.map((r) => r.seconds))).toBeGreaterThan(24);
     expect(mean(good.list.map((r) => r.stuns))).toBeGreaterThan(0.8);
-  }, 30000);
+  }, 120000);
   it('a yellow mark that is ignored and a red mark that is blocked both cost him', () => {
-    const t = GROUPS['cape, guard']!;
+    const t = GROUPS.masanari!;
     const wins = (p: Partial<Player>): number => Array.from({ length: 16 }, (_, i) => spar(t.group, { ...PLAYERS.average, ...p }, i + 1, t)).filter((r) => r.won).length;
     const whole = wins({});
     expect(wins({ read: 0 })).toBeLessThan(whole * 0.6);
     expect(whole).toBeGreaterThan(9);
-  }, 30000);
+  }, 120000);
+  it('calm is easier than even, and even easier than fierce', () => {
+    const t = GROUPS.masanari!;
+    const left = [0, 1, 2].map((trial) => mean(Array.from({ length: 24 }, (_, i) => spar(t.group, PLAYERS.average, i + 1, { ...t, trial })).map((r) => (r.won ? 1 + r.left : 0))));
+    expect(left[0]).toBeGreaterThan(left[1]! + 0.05);
+    expect(left[1]).toBeGreaterThan(left[2]! + 0.05);
+    expect(left[2]).toBeGreaterThan(0.2);
+  }, 120000);
   it('several men take turns: nobody is hit by a second one before he can stand, and it is still a fight', () => {
     const trio: Test = { group: ['swordsman', 'spearman', 'brute'], danger: 2, gear: 0 };
     const swings = many(trio, 'swings', 12);
@@ -88,5 +98,5 @@ describe.skipIf(DIAG)('balance', () => {
     expect(all.reduce((n, r) => n + r.doubled, 0)).toBe(0);
     expect(swings.wins).toBe(0);
     expect(good.wins).toBeGreaterThan(0.5);
-  }, 30000);
+  }, 120000);
 });

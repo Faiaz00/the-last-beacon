@@ -40,6 +40,8 @@ export interface Act {
   /** Metres an attack still wants to travel in total, and where it points. */
   travel: number;
   aim: number;
+  /** Where the other man stood when he dashed away from a red blow. It falls there. */
+  spot: { x: number; z: number } | null;
   charge: number;
   /** Frames the attack hangs in the air before it falls. */
   wait: number;
@@ -203,7 +205,7 @@ export class Fighter {
   }
   /** Weapon raised in defence, held or just tapped. */
   get covering(): boolean {
-    return this.mover.drawn && !this.bound && (!this.act || this.act.guarded) && ((this.input.block && !this.ward.gone && this.arms !== 'bow') || this.parryAge < COMBAT.parry.window + 3) && this.mover.mode !== 'dodge' && this.mover.mode !== 'roll';
+    return this.mover.drawn && !this.bound && (!this.act || this.act.guarded) && ((this.input.block && !this.ward.gone && this.arms !== 'bow') || this.parryAge < COMBAT.parry.window + 3 + (this.team === 0 ? this.fight.trial.grace : 0)) && this.mover.mode !== 'dodge' && this.mover.mode !== 'roll';
   }
   private get mine(): boolean {
     return this.team === 0;
@@ -281,6 +283,7 @@ export class Fighter {
       parryAge: this.parryAge, blocking: this.covering && this.input.block && !this.ward.gone && !(this.mine && this.arms === 'bow'), off: wrap(this.bearing(from) - m.heading),
       helpless: this.bound || !this.aware || (!!a && !a.guarded) || !m.drawn || m.mode === 'air' || m.mode === 'climb' || m.mode === 'hang', untouchable: this.dead || this.away || pair,
       spared: this.team === 0 && this.hitBy !== from && this.sinceHit < DIFFICULTY.spared,
+      grace: this.team === 0 ? this.fight.trial.grace : 0,
     };
   }
 
@@ -288,7 +291,7 @@ export class Fighter {
 
   private begin(kind: Act['kind'], name: string, frames: number, o: Partial<Act> = {}, blend = 0): Act {
     const act: Act = {
-      kind, name, frames, frame: 0, move: null, struck: new Set(), landed: false, bounced: false, x: 0, z: 0, push: 0, side: 1, travel: 0, aim: this.mover.heading, charge: 0, wait: 0, guarded: false, combo: 0, target: null, crit: false, fatal: false, pitch: 0, ...o,
+      kind, name, frames, frame: 0, move: null, struck: new Set(), landed: false, bounced: false, x: 0, z: 0, push: 0, side: 1, travel: 0, aim: this.mover.heading, spot: null, charge: 0, wait: 0, guarded: false, combo: 0, target: null, crit: false, fatal: false, pitch: 0, ...o,
     };
     this.act = act;
     this.parryAge = act.guarded ? this.parryAge : NEVER;
@@ -609,7 +612,9 @@ export class Fighter {
     const bounce = a?.bounced ? COMBAT.bounce : 0;
     const settled = !a?.move?.again || a.frame > a.move.again.at(-1)!.to;
     const free = !a || a.guarded;
-    const cancel = free || (a.kind === 'attack' && a.name !== 'finisher' && a.name !== 'firstCut' && settled && (a.frame <= COMBAT.regret || after > COMBAT.cancel + bounce * 0.5)) || (a.kind === 'flinch' && a.frame > 14);
+    // A blow can be taken back until just before the blade falls. A skill has been paid for and cannot.
+    const back = a?.move && (a.combo || a.name.endsWith('Heavy')) ? Math.max(COMBAT.regret, a.move.windup - COMBAT.falls) : COMBAT.regret;
+    const cancel = free || (a.kind === 'attack' && a.name !== 'finisher' && a.name !== 'firstCut' && settled && (a.frame <= back || after > COMBAT.cancel + bounce * 0.5)) || (a.kind === 'flinch' && a.frame > 14);
     const chain = free || (a.kind === 'attack' && a.name !== 'finisher' && a.name !== 'firstCut' && settled && after > COMBAT.chain + bounce);
     // Pushing on ends the follow-through, so he never stands and waits for his own sword.
     if (a?.kind === 'attack' && chain && after > (a.move!.heavy ? COMBAT.walk.heavy : COMBAT.walk.light) + bounce && Math.hypot(this.input.x, this.input.z) > 0.4 && m.mode === 'act') this.end();
@@ -793,7 +798,8 @@ export class Fighter {
     // Aim: follows the target until just before the blow, so stepping aside works.
     const t = a.target && (!a.target.dead || a.name === 'finisher') ? a.target : null;
     const lock = this.mine ? w - 1 : w - 7;
-    if (t && f <= lock && !move.through) a.aim = this.bearing(t);
+    if (t && !a.spot && !this.fight.trial.follows && move.tell === 'red' && !move.shoot && f > w - (move.warn ?? 0) && f < w && (t.mover.mode === 'dodge' || t.mover.mode === 'roll')) a.spot = { x: t.x, z: t.z };
+    if (t && f <= lock && !move.through && !a.spot) a.aim = this.bearing(t);
     if (t && move.through && f <= 2) a.aim = this.bearing(t);
     if (move.shoot && f <= w) this.slope(a, t);
     drive.face = a.aim;
@@ -857,7 +863,7 @@ export class Fighter {
         const left = -1.15 * (1 - smooth(0, 1, f / n));
         this.lead(Math.sin(a.aim) * left, Math.cos(a.aim) * left);
       } else if (f === up && m.mode === 'act') {
-        const d = clamp(t ? this.reach(t) - move.ideal : 1.6, 0.2, move.step);
+        const d = clamp(a.spot ? Math.hypot(a.spot.x - this.x, a.spot.z - this.z) - move.ideal : t ? this.reach(t) - move.ideal : 1.6, 0.2, move.step);
         const time = move.leap / 7.5;
         m.leap(move.leap, (Math.sin(a.aim) * d) / time, (Math.cos(a.aim) * d) / time);
       }
@@ -872,7 +878,7 @@ export class Fighter {
     }
     const from = move.out === 'run' ? 0 : move.through ? Math.max(0, move.windup - 3) : Math.max(0, move.windup - (move.step > 1.6 ? 13 : 8));
     if (f <= from + 1) {
-      const d = t ? this.reach(t) : Infinity;
+      const d = a.spot ? Math.hypot(a.spot.x - this.x, a.spot.z - this.z) : t ? this.reach(t) : Infinity;
       const want = t ? (move.through ? d + move.through : d - move.ideal - Math.max(0, m.drift(a.aim))) : Math.min(0.35 + move.step * 0.35, move.step);
       a.travel = clamp(want, t ? 0 : 0.2, move.step);
       if (move.through && t && d > move.step - move.through) a.travel = move.step;

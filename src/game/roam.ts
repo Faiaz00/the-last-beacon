@@ -9,7 +9,8 @@ import { QUIVER } from '../content/bow';
 import { loot, RARITIES, type Prize } from '../content/chests';
 import { CHARMS, ITEMS, KEYS, type CharmName, type ItemName, type KeyName } from '../content/items';
 import { WEAPONS } from '../content/weapons';
-import { CAMP_COINS, coinsFor } from '../content/gear';
+import { CAMP_COINS, coinsFor, ROUND_DANGER, STROKE_COINS } from '../content/gear';
+import { Tally } from '../combat/tally';
 import type { KindName } from '../content/fighters';
 import { PLACES, type Exit, type Person, type Place, type PlaceId, type Work } from '../content/places';
 import { Events } from '../core/events';
@@ -21,7 +22,7 @@ import { Chests, SPILL, type Chest } from '../world/chests';
 import { Finds, type Thing } from '../world/finds';
 import { code } from '../world/letters';
 import type { World } from '../world/scene';
-import { deed, early, goal, opened, placeOf, worksOf, type Goal } from './goals';
+import { deed, early, goal, opened, placeOf, standing, worksOf, type Goal } from './goals';
 import type { Journey } from './journey';
 import { CLOSED, type Deed } from '../content/objectives';
 
@@ -49,7 +50,7 @@ export class Roam {
   /** The last man struck out of the dark, and where the last one fell. */
   private struck: Fighter | null = null;
   private fell = { x: 0, y: 0, z: 0 };
-  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; chest: { chest: Chest; opens: boolean }; talk: { person: Person }; line: null; lit: null; work: { work: Work; at: number }; soon: { work: Work; at: number }; road: { exit: Exit }; coins: { n: number } }>();
+  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; chest: { chest: Chest; opens: boolean }; talk: { person: Person }; line: null; lit: null; spark: null; seal: { strokes: number }; work: { work: Work; at: number }; soon: { work: Work; at: number }; road: { exit: Exit }; coins: { n: number } }>();
   readonly people: { person: Person; actor: Actor }[];
   /** Which roads had a barrier when he came in, in the order they were built. */
   private readonly barred: readonly PlaceId[];
@@ -57,6 +58,7 @@ export class Roam {
   private readonly me: Actor;
   private readonly offs: (() => void)[] = [];
   private frame = 0;
+  private readonly tally: Tally;
   private warned = -999;
   private left = false;
   /** Where the story lets him go, as it stood a moment ago. */
@@ -67,6 +69,7 @@ export class Roam {
 
   constructor(readonly place: Place, private readonly world: World, private readonly fight: Fight, private readonly bout: Bout, private readonly journey: Journey, private readonly hud: Hud, private readonly bursts: Bursts) {
     this.me = world.player;
+    this.tally = new Tally(fight);
     this.open = opened(journey);
     this.rng = new Rng(world.def.seed * 977 + 5);
     this.finds = new Finds(world.list);
@@ -93,7 +96,7 @@ export class Roam {
         const me = fight.player;
         if (who === this.struck && me.pack!.charms.has('wolfTooth')) me.resolve = Math.min(COMBAT.resolve, me.resolve + 1);
         const kind = place.enemies[fight.fighters.indexOf(who) - 1] as Exclude<KindName, 'toma'>;
-        this.earn(coinsFor(kind, place.danger), who.x, who.mover.y + 0.8, who.z);
+        this.earn(coinsFor(kind, place.danger + ROUND_DANGER * journey.round), who.x, who.mover.y + 0.8, who.z);
         // The arrows he had left are as good as any.
         if (who.kind.range && kind !== 'thrower') this.arrows(kind === 'marksman' ? 5 : 3, who.x, who.mover.y + 0.8, who.z);
         const boss = !!who.kind.phases;
@@ -103,10 +106,20 @@ export class Roam {
       }),
       bout.events.on('cleared', ({ index }) => {
         journey.clear(place.id, index);
-        this.earn(CAMP_COINS);
+        const strokes = this.tally.strokes();
+        this.tally.clear();
+        this.earn(CAMP_COINS + STROKE_COINS * (strokes - 1));
+        this.hud.stamp(strokes);
+        this.events.emit('seal', { strokes });
         this.keys(index);
         this.keep();
+        if (place.camps[index]!.stand) this.feed();
       }),
+      bout.events.on('again', () => {
+        this.tally.clear();
+        if (this.caught) this.muster();
+      }),
+      this.tally.off,
       fight.events.on('riposte', (r) => void (r.stun && r.who.team && this.did('parry'))),
       fight.events.on('blow', (b) => {
         if (b.from.team === 0) this.struck = b.unseen && b.outcome === 'hit' ? b.to : null;
@@ -121,6 +134,7 @@ export class Roam {
       actor.mover.place(held.to[0], held.to[1], person.heading);
     }
     this.gather();
+    if (this.caught && !journey.lit) this.muster();
     fight.player.pack!.stock();
     // Groups that were beaten before anybody looked for keys on them.
     for (const i of journey.cleared.get(place.id) ?? []) this.keys(i, true);
@@ -165,7 +179,9 @@ export class Roam {
   /** People come out of their houses once it is quiet. */
   private gather(): void {
     const quiet = this.journey.beaten(this.place.id);
-    for (const { person, actor } of this.people) actor.hidden = (!!person.after && !quiet) || !!(person.since && !person.since(this.journey));
+    // While he holds the hill, his friends hold the paths below it.
+    const away = this.caught && !this.journey.lit;
+    for (const { person, actor } of this.people) actor.hidden = away || (!!person.after && !quiet) || !!(person.since && !person.since(this.journey));
   }
 
   private distance(x: number, z: number): number {
@@ -220,7 +236,7 @@ export class Roam {
     }
     if ('meet' in t) return this.people.find((p) => p.person.who === t.meet && !p.actor.hidden)?.actor.mover ?? null;
     if ('work' in t) return worksOf(t).filter((i) => !this.journey.worked(place.id, i)).map((i) => place.works![i]!).sort((a, b) => this.distance(a.x, a.z) - this.distance(b.x, b.z))[0] ?? null;
-    if ('light' in t || ('did' in t && t.did === 'wood')) return place.fire ?? null;
+    if ('light' in t || ('did' in t && (t.did === 'wood' || t.did === 'spark'))) return place.fire ?? null;
     return null;
   }
   /** Which way and how far, for the list of goals. */
@@ -254,10 +270,10 @@ export class Roam {
     const near = this.people.find((p) => !p.actor.hidden && this.loose(p.person) && this.distance(p.actor.mover.x, p.actor.mover.z) < 2.3 && Math.abs(p.actor.mover.y - this.fight.player.mover.y) < 2);
     if (near) return { text: `speak to ${near.person.name}`, sign: 'speak', act: () => this.speak(near.person) };
     const { fire } = place;
-    if (fire && !journey.lit && this.distance(fire.x, fire.z) < fire.reach) {
+    if (fire && !journey.lit && !this.caught && this.distance(fire.x, fire.z) < fire.reach) {
       if (!journey.beaten(place.id)) return null;
-      if (journey.bosses < 3 || early(journey, (t) => 'light' in t)) return { text: 'look at the wood', sign: 'speak', act: () => this.wood() };
-      return { text: 'light the beacon', sign: 'fire', act: () => this.light() };
+      if (journey.bosses < 3 || early(journey, (t) => 'did' in t && t.did === 'spark')) return { text: 'look at the wood', sign: 'speak', act: () => this.wood() };
+      return { text: 'light the beacon', sign: 'fire', act: () => this.kindle() };
     }
     return null;
   }
@@ -317,7 +333,7 @@ export class Roam {
     this.chests.touch(c, true);
     this.events.emit('chest', { chest: c, opens: true });
     journey.taken.add(c.key);
-    const got = loot(c.def, this.place.danger, rng);
+    const got = loot(c.def, this.place.danger + ROUND_DANGER * this.journey.round, rng);
     const from = c.y + 0.45 * r.scale;
     this.me.mover.bend(26);
     this.me.mover.heading = Math.atan2(c.x - this.me.mover.x, c.z - this.me.mover.z);
@@ -459,15 +475,50 @@ export class Roam {
     this.keep();
   }
 
+  /** The wood has caught, and the hill has to be held until it burns. */
+  private get caught(): boolean {
+    return !!this.place.fire && this.journey.taken.has('did:spark');
+  }
+  private kindle(): void {
+    this.did('spark');
+    this.gather();
+    this.feed();
+    this.hud.say('Toma', 'It has caught. Now it needs time.', 4);
+    const first = standing(this.place.id)[0];
+    if (first === undefined) return this.light();
+    this.bout.summon(first, 330);
+    this.events.emit('spark', null);
+    this.keep();
+  }
+  /** The fire takes a step up with every group that does not come down the hill again. */
+  private feed(): void {
+    const { place, world, journey, bursts, rng } = this;
+    const all = standing(place.id);
+    const held = all.filter((i) => journey.cleared.get(place.id)?.has(i)).length;
+    world.catching = 0.2 + 0.42 * (held / Math.max(1, all.length)) ** 1.4;
+    const { fire } = place;
+    const y = world.terrain.height(fire!.x, fire!.z);
+    for (let n = 0; n < 60 + held * 50; n++) bursts.add({ x: fire!.x + rng.range(-1.2, 1.2), y: y + rng.range(0.6, 2.2), z: fire!.z + rng.range(-1.2, 1.2), vx: rng.range(-2, 2), vy: rng.range(3, 8 + held * 2), vz: rng.range(-2, 2), life: rng.range(1, 2.4), code: code(rng.pick(['*', "'", '^', '.', '+'])), color: EMBER, size: 0.12, drag: 1, gravity: -0.6, glow: true, delay: rng.range(0, 0.5) }, world.time);
+    if (held === all.length) this.spill.push({ at: this.clock + 1.6, act: () => this.light() });
+  }
+  /** After a fall, or after coming back: the fire still glows, and whoever is next sets out again. */
+  private muster(): void {
+    this.feed();
+    const next = standing(this.place.id).find((i) => !this.journey.cleared.get(this.place.id)?.has(i));
+    if (next !== undefined) this.spill.push({ at: this.clock + 2.4, act: () => this.bout.rally(next) });
+  }
+
   private light(): void {
     this.journey.lit = true;
     this.world.burning = true;
     this.events.emit('lit', null);
+    this.gather();
     this.keep();
   }
 
   step(dt: number): void {
     this.frame++;
+    this.tally.step();
     const { place, world, bursts, rng } = this;
     const m = this.me.mover;
     this.finds.step(dt, world.time);
@@ -579,8 +630,12 @@ export class Roam {
     const { x, z, r } = place.bounds;
     const d = Math.hypot(m.x - x, m.z - z);
     if (d <= r) return;
-    m.x = x + ((m.x - x) / d) * r;
-    m.z = z + ((m.z - z) / d) * r;
+    const [ox, oz] = [(m.x - x) / d, (m.z - z) / d];
+    m.x = x + ox * r;
+    m.z = z + oz * r;
+    // The rope holds him, so his legs stop with him.
+    const out2 = m.vx * ox + m.vz * oz;
+    if (out2 > 0) [m.vx, m.vz] = [m.vx - ox * out2, m.vz - oz * out2];
     if (this.frame - this.warned > 240) {
       this.warned = this.frame;
       this.hud.pop('mark', { no: true });

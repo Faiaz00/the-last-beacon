@@ -15,6 +15,7 @@ export const OPTIONS = option({
   look: { group: 'hands', name: 'look speed', note: 'how far the view turns when the mouse or the right stick moves', start: 5, least: 1, most: 10 },
   flip: { group: 'hands', name: 'look up and down', note: 'which way the view goes when the mouse is pushed away', start: 0, names: ['normal', 'turned over'] },
   turn: { group: 'hands', name: 'block turns to enemies', note: 'the block faces whoever is about to strike. off: it faces where the camera looks', start: 1 },
+  trial: { group: 'hands', name: 'fights', note: 'calm: blows hurt less and a parry may come earlier. fierce: they hit hard and wait for nobody', start: 1, names: ['calm', 'even', 'fierce'] },
   view: { group: 'eyes', name: 'camera', note: 'how far behind him the camera walks', start: 1, names: ['close', 'normal', 'far'] },
   shake: { group: 'eyes', name: 'camera shake', note: 'how strongly blows are felt in the picture', start: 10, least: 0, most: 10 },
   bright: { group: 'eyes', name: 'brightness', note: 'darker or lighter, the colours stay the same', start: 5, least: 1, most: 9 },

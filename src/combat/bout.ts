@@ -22,7 +22,7 @@ export interface Post {
   hold?: boolean;
 }
 /** Not everybody has to be beaten for a place to be free. */
-export const extra = (c: Camp): boolean => !!c.tower || !!c.needs;
+export const extra = (c: Camp): boolean => !!c.tower || !!c.needs || !!c.stand;
 /** People who belong together: when one knows, all know. */
 export interface Camp {
   /** Shown for a moment as it begins. */
@@ -40,6 +40,8 @@ export interface Camp {
   tower?: boolean;
   /** Stands about only once he owns this. Like a tower, nobody has to beat it. */
   needs?: Arms;
+  /** Comes up the hill for the fire, on the last night. The place counts as free without it. */
+  stand?: boolean;
   /** The camp that comes a moment after this one has fallen. */
   then?: number;
   /** The last of them carries a key. */
@@ -65,6 +67,8 @@ export interface BoutOptions {
 
 /** Frames between one wave and the next. */
 const BREATHER = 150;
+/** On the hill he gets a little longer: there is no way out of there. */
+const LONG_BREATHER = 260;
 
 /** Leads one place through its fights: who knows of him, calling out, winning, losing and trying again. */
 export class Bout {
@@ -262,6 +266,12 @@ export class Bout {
     for (const f of this.members(i)) this.fight.wake(f);
   }
 
+  /** Those of a camp who are left at their posts set out for him at once. */
+  rally(i: number): void {
+    if (this.dormant.has(i) || this.cleared.has(i)) return;
+    for (const f of this.members(i)) this.fight.wake(f);
+  }
+
   private open(): void {
     const c = this.camps[this.round]!;
     for (const b of this.brains) b.calm = true;
@@ -382,7 +392,7 @@ export class Bout {
       this.camps.forEach((camp, index) => {
         if (this.cleared.has(index) || this.dormant.has(index) || this.members(index).length) return;
         this.cleared.add(index);
-        if (camp.then !== undefined) this.summon(camp.then, BREATHER);
+        if (camp.then !== undefined) this.summon(camp.then, camp.stand ? LONG_BREATHER : BREATHER);
         this.events.emit('cleared', { index, camp });
       });
     }

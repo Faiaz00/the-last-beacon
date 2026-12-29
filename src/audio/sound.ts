@@ -170,6 +170,11 @@ export class Sound {
       roam.events.on('take', () => this.ui(V.take, 0, 0.9)),
       roam.events.on('line', () => this.ui(V.tick, 0, 0.6)),
       roam.events.on('leave', () => this.ui(V.page, 0, 0.7)),
+      roam.events.on('spark', () => {
+        const { fire } = roam.place;
+        if (fire) this.at(fire.x, 60, fire.z, V.blaze, 1.2);
+        this.ui(V.horn, 3.2, 0.8);
+      }),
       roam.events.on('lit', () => {
         this.ui(V.drum(0.55, 1.4));
         this.ui(V.horn, 0.6);
@@ -185,6 +190,11 @@ export class Sound {
       roam.events.on('soon', ({ work, at }) => this.at(work.x, at + 1.4, work.z, work.kind === 'ring' ? V.hum : V.thud(0.7), 0.8)),
       roam.events.on('chest', ({ chest, opens }) => {
         this.at(chest.x, chest.y + 0.4, chest.z, V.lid(opens ? RANKS.indexOf(chest.def.rarity) : -1), 1.1);
+      }),
+      roam.events.on('seal', ({ strokes }) => {
+        this.ui(V.drum(0.4, 0.5), 0.08, 0.8);
+        for (let i = 0; i < strokes; i++) this.ui(V.tick, 0.26 + i * 0.16, 0.7);
+        if (strokes === 4) this.ui(V.won, 0.9, 0.5);
       }),
       roam.events.on('coins', ({ n }) => this.ui(V.coins(Math.min(9, 2 + n / 8)), 0.35, 0.7)),
     );

@@ -20,6 +20,7 @@ export interface Saved {
   lit: boolean;
   ping?: PlaceId | null;
   visits?: number;
+  round?: number;
 }
 export interface Store {
   getItem(k: string): string | null;
@@ -46,6 +47,8 @@ export class Journey implements Facts {
   ping: PlaceId | null = null;
   /** How often he has walked in somewhere. */
   visits = 0;
+  /** How often the fire has burned before. */
+  round = 0;
   /** Nothing is closed: for looking around while building. Never written down. */
   free = false;
 
@@ -74,6 +77,7 @@ export class Journey implements Facts {
       this.health = number(s.health, 100, 1, 1000);
       this.shadow = number(s.shadow, 20, 0, 100);
       this.visits = number(s.visits, 0, 0, 1e6);
+      this.round = number(s.round, 0, 0, 99);
       if (isPlace(s.ping)) this.ping = s.ping;
       this.lit = s.lit === true;
     } catch {
@@ -84,7 +88,7 @@ export class Journey implements Facts {
   save(): void {
     const s: Saved = {
       v: 1, at: this.at, from: this.from, visited: [...this.visited], cleared: Object.fromEntries([...this.cleared].map(([p, c]) => [p, [...c]])),
-      taken: [...this.taken], bag: this.bag, health: this.health, shadow: this.shadow, lit: this.lit, ping: this.ping, visits: this.visits,
+      taken: [...this.taken], bag: this.bag, health: this.health, shadow: this.shadow, lit: this.lit, ping: this.ping, visits: this.visits, round: this.round,
     };
     try {
       this.store?.setItem(KEY, JSON.stringify(s));
@@ -99,6 +103,18 @@ export class Journey implements Facts {
     } catch {
       // Nothing was kept, so there is nothing to forget.
     }
+  }
+
+  /** The same eight nights once more, with everything he owns and all he has learned. */
+  renew(): void {
+    const known = [...this.taken].filter((t) => ['did:draw', 'did:parry', 'did:dodge'].includes(t));
+    this.taken.clear();
+    for (const t of known) this.taken.add(t);
+    this.cleared.clear();
+    this.visited.clear();
+    this.visited.add(START);
+    Object.assign(this, { at: START, from: null, lit: false, ping: null, health: 1000, round: this.round + 1 });
+    this.save();
   }
 
   pack(): Pack {
@@ -142,12 +158,14 @@ export class Journey implements Facts {
   /** Who came because of that and is still there. */
   called(p: PlaceId, cleared: ReadonlySet<number>): number[] {
     const { works, camps } = PLACES[p];
-    return (works ?? []).flatMap((w, i) => {
+    // Once the wood has caught, whoever is next is on the hill.
+    const next = this.taken.has('did:spark') && !this.lit ? camps.findIndex((c, i) => c.stand && !cleared.has(i)) : -1;
+    return [...(next < 0 ? [] : [next]), ...(works ?? []).flatMap((w, i) => {
       if (!this.worked(p, i)) return [];
       let c = w.camp;
       while (c !== undefined && cleared.has(c)) c = camps[c]!.then;
       return c === undefined ? [] : [c];
-    });
+    })];
   }
 
   /** Nobody is left there. */

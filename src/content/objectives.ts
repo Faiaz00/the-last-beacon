@@ -18,7 +18,7 @@ export type Test =
   /** Cages, ships and bells: one of them, one kind of them, or all there is to do in a place. */
   | { work: PlaceId; kind?: Work['kind']; nr?: number };
 /** Things to do once. */
-export type Deed = 'draw' | 'parry' | 'dodge' | 'wood';
+export type Deed = 'draw' | 'parry' | 'dodge' | 'wood' | 'spark';
 export interface Step {
   text: string;
   test: Test;
@@ -118,7 +118,8 @@ export const CHAPTERS: readonly Chapter[] = [
     { text: 'speak to Heizo', test: { meet: 'heizo', at: 'cape' } },
   ] },
   { title: 'The last beacon', night: 8, steps: [
-    { text: 'go back up and light the fire', test: { light: 'beacon' } },
+    { text: 'go back up and light the wood', test: { did: 'spark', at: 'beacon' } },
+    { text: 'hold the hill while it catches', test: { light: 'beacon' } },
   ] },
 ];
 

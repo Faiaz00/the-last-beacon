@@ -85,9 +85,23 @@ describe('work', () => {
   });
   it('every waiting camp can be called by something', () => {
     for (const p of Object.values(PLACES)) {
-      const by = new Set([...(p.works ?? []).map((w) => w.camp), ...p.camps.map((c) => c.then)]);
+      const by = new Set([...(p.works ?? []).map((w) => w.camp), ...p.camps.map((c) => c.then), ...(p.fire ? [p.camps.findIndex((c) => c.stand)] : [])]);
       p.camps.forEach((c, i) => c.waits && expect(by.has(i), `${p.name}: ${c.title}`).toBe(true));
     }
+  });
+  it('the last stand: nobody before the wood has caught, then one group after the other', () => {
+    const j = new Journey(null);
+    const { camps } = PLACES.beacon;
+    const stand = camps.flatMap((c, i) => (c.stand ? [i] : []));
+    expect(stand.length).toBe(3);
+    expect(j.called('beacon', new Set([0]))).toEqual([]);
+    j.taken.add('did:spark');
+    expect(j.called('beacon', new Set([0]))).toEqual([stand[0]]);
+    expect(j.called('beacon', new Set([0, stand[0]!, stand[1]!]))).toEqual([stand[2]]);
+    // They come for the fire. The hill itself counts as free without them.
+    j.clear('beacon', 0);
+    expect(j.beaten('beacon')).toBe(true);
+    stand.slice(0, -1).forEach((i, n) => expect(camps[i]!.then).toBe(stand[n + 1]));
   });
   it('everyone in a cage has a way out', () => {
     for (const p of Object.values(PLACES)) for (const q of p.people) if (q.held) expect(p.works?.[q.held.work]?.kind).toBe('free');

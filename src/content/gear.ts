@@ -47,10 +47,14 @@ export const GEAR: Record<GearName, Gear> = {
 
 /** Places are not equally dangerous. Every step up makes the men there harder to kill and harder to stand up to. */
 export const DANGER = { health: 0.36, damage: 0.22 } as const;
+/** By how much every place grows more dangerous each time he walks the island again. */
+export const ROUND_DANGER = 2;
 export const foeHealth = (danger: number): number => 1 + DANGER.health * (danger - 1);
 export const foeDamage = (danger: number): number => 1 + DANGER.damage * (danger - 1);
 
 /** Coins on a man, before danger adds to it. */
 export const PURSE: Record<Exclude<KindName, 'toma'>, number> = { swordsman: 11, spearman: 11, veteran: 26, brute: 32, archer: 16, thrower: 22, marksman: 44, naidan: 130, masanari: 130, arslan: 160 };
 export const CAMP_COINS = 15;
+/** On top of that, for every stroke of the seal after the first. */
+export const STROKE_COINS = 4;
 export const coinsFor = (who: Exclude<KindName, 'toma'>, danger: number): number => Math.round(PURSE[who] * (1 + 0.25 * (danger - 1)));

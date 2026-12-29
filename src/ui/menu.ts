@@ -1,6 +1,6 @@
 import type { Fighter } from '../combat/fighter';
 import { HELP } from '../content/keys';
-import { ISLAND, LESSONS, STRIKES } from '../content/howto';
+import { ISLAND, LESSONS, STRIKES, type Tile } from '../content/howto';
 import { OPTIONS, OPTION_NAMES, type OptionName } from '../content/settings';
 import { WEAPONS } from '../content/weapons';
 import { Events } from '../core/events';
@@ -8,11 +8,12 @@ import { smooth } from '../core/math';
 import { range, type Settings } from '../game/settings';
 import { banner } from './banner';
 import { paper } from './paper';
+import { Symbols } from './symbols';
 import type { TEXT_COLORS, TextGrid } from './textgrid';
 
 type Color = keyof typeof TEXT_COLORS;
 export type Sheet = 'main' | 'pause' | 'settings' | 'how' | 'bye';
-export type Choice = { do: 'resume' } | { do: 'open'; tab: 'bag' | 'upgrades' | 'map' } | { do: 'again' } | { do: 'begin' } | { do: 'title' } | { do: 'exit' };
+export type Choice = { do: 'resume' } | { do: 'open'; tab: 'bag' | 'upgrades' | 'map' } | { do: 'again' } | { do: 'more' } | { do: 'begin' } | { do: 'title' } | { do: 'exit' };
 interface Row { name: string; note: string; pick: () => Choice | null; danger?: boolean }
 
 const CHAPTERS = ['fighting', 'keys', 'the island'] as const;
@@ -26,7 +27,7 @@ export class Menu {
   sheet: Sheet = 'pause';
   readonly events = new Events<{ page: null; pick: null; deal: null; refuse: null }>();
   /** What the pause page says about where he is. */
-  where: { name: string; note: string; mapped: boolean; begun?: boolean; night?: string } = { name: '', note: '', mapped: false };
+  where: { name: string; note: string; mapped: boolean; begun?: boolean; night?: string; lit?: boolean; round?: number } = { name: '', note: '', mapped: false };
   private readonly at: Record<Sheet, number> = { main: 0, pause: 0, settings: 0, how: 0, bye: 0 };
   private time = 0;
   /** The page that was opened first. Esc leaves from there. */
@@ -75,9 +76,10 @@ export class Menu {
   }
 
   private get first(): Row[] {
-    const { begun } = this.where;
+    const { begun, lit, round = 0 } = this.where;
     return [
       { name: begun ? 'continue' : 'begin', note: begun ? this.where.name.toLowerCase() : 'eight nights to light one fire', pick: () => ({ do: 'begin' }) },
+      ...(lit ? [{ name: 'once more', note: `the eight nights again${round ? `, for the ${round + 2 > 3 ? `${round + 2}th` : '3rd'} time` : ''}. he keeps what he owns, and they are harder`, pick: (): Choice => ({ do: 'more' }) }] : []),
       ...(begun ? [{ name: this.sure ? 'really start again?' : 'new journey', note: this.sure ? 'once more forgets the whole journey. anything else keeps it' : 'forgets the old one and begins in the drill yard. settings stay', danger: this.sure, pick: (): Choice | null => {
         if (this.sure) return { do: 'again' };
         this.sure = true;
@@ -374,24 +376,29 @@ export class Menu {
       col += s.length * 2 + 4;
     });
     const page = CHAPTERS[this.at.how]!;
-    if (page === 'fighting') this.fighting(text);
+    if (page === 'fighting') this.fighting(text, pad);
     else if (page === 'keys') this.keys(text, pad);
-    else {
-      let y = 17;
-      for (const { title, lines } of ISLAND) {
-        text.write(LEFT, y, title, 'gold', 2, 0.97);
-        lines.forEach((l, i) => text.write(LEFT + 44, y + i * 3, l, 'paper', 2, 0.97));
-        y += lines.length * 3 + 5;
-      }
-    }
+    else ISLAND.forEach((l, i) => this.tile(text, LEFT + 2 + (i % 4) * 73, 20 + Math.floor(i / 4) * 44, l, i, pad));
     this.back(text, pad, pad ? 'stick: next page' : 'left, right or click: next page');
   }
 
-  private fighting(text: TextGrid): void {
+  /** One thing to know: its picture, the key for it, and a line or two. */
+  private tile(text: TextGrid, x: number, y: number, l: Tile, i: number, pad: boolean): void {
+    const sym = new Symbols(text);
+    const down = (this.time + i * 0.21) % 1.8 > 1.4;
+    sym.arc(x + 14, y + 8, 10.5, 0, 1, (s) => (Math.sin(s * 30 - this.time * 2) > 0.5 ? '=' : '-'), 'dim', 0.97);
+    sym.emblem(x + 14, y + 8, 7.4, l.sign, 'gold', { shade: 0.97, time: this.time + i });
+    const press = pad ? l.pad : l.press;
+    if (press) sym.press(x + 36 + press.length, y + 8, press, down, 'paper');
+    l.lines.forEach((s, k) => text.write(x, y + 22 + k * 3, s, 'paper', 2, 0.97));
+  }
+
+  private fighting(text: TextGrid, pad: boolean): void {
     // One blow after another: the ring closes, it falls, a breath, and again.
     const beat = (this.time % 2.2) / 2.2;
     const ring = 1 - smooth(0.1, 0.7, beat);
-    const landed = beat > 0.67 && beat < 0.85;
+    const landed = beat > 0.62 && beat < 0.85;
+    const sym = new Symbols(text);
     STRIKES.forEach((s, i) => {
       const x = LEFT + i * 98;
       const mid = x + 32;
@@ -401,25 +408,32 @@ export class Menu {
         const a = -0.9 + 1.9 * smooth(0.55, 0.75, beat);
         for (let r = 0; r < 19; r++) text.write(Math.round(mid - 12 + Math.sin(a) * r * 1.6), Math.round(43 - Math.cos(a) * r), r < 4 ? '#' : Math.abs(r - ((this.time * 22) % 26)) < 1.5 ? '*' : '/', r < 4 ? 'dim' : 'paper', 2, 0.97);
       }
-      const say = landed ? (i === 2 ? 'Q now!' : 'now!') : '';
-      text.write(mid - say.length, 50, say, s.color, 2, 0.97);
-      text.write(x, 54, s.name, s.color, 3, 0.97);
-      text.write(x, 58, s.answer, 'gold', 2, 0.97);
-      s.lines.forEach((l, k) => text.write(x, 62 + k * 3, l, 'paper', 2, 0.97));
+      // What to press is held for a block, and pressed at the right moment for the other two.
+      sym.press(mid, 62, pad ? s.pad : s.press, s.mark ? landed : beat > 0.35 && beat < 0.9, 'gold');
+      text.write(Math.round(mid - s.how.length), 70, s.how, s.color, 2, 0.97);
     });
-    LESSONS.forEach((l, i) => {
-      const y = 86 + i * 8;
-      text.write(LEFT, y, l.title, 'gold', 2, 0.97);
-      l.lines.forEach((s, k) => text.write(LEFT + 32, y + k * 3, s, 'paper', 2, 0.97));
-    });
+    LESSONS.forEach((l, i) => this.tile(text, LEFT + 18 + i * 98, 78, l, i, pad));
   }
 
   private keys(text: TextGrid, pad: boolean): void {
-    HELP.forEach(([keys, stick, what], i) => {
-      const glow = Math.sin(this.time * 1.6 - i * 0.45) > 0.93;
-      text.write(LEFT, 16 + Math.floor(i * 4.5), keys, pad ? 'dim' : 'gold', 2, 0.97);
-      text.write(LEFT + 34, 16 + Math.floor(i * 4.5), stick, pad ? 'gold' : 'dim', 2, 0.97);
-      text.write(LEFT + 66, 16 + Math.floor(i * 4.5), what, glow ? 'gold' : 'paper', 2, 0.97);
-    });
+    const sym = new Symbols(text);
+    HELP.forEach((list, c) => list.forEach((h, i) => {
+      const x = LEFT + c * 98;
+      const y = 22 + i * 12;
+      const down = (this.time * 0.9 - i * 0.16 - c * 0.5) % 3 > 2.6;
+      if (pad) text.write(x, y - 1, h.pad, 'gold', 2, 0.97);
+      else {
+        let at = x;
+        for (const k of h.keys) {
+          const button = k === 'left' || k === 'right' || k === 'mouse';
+          const w = button ? 11 : k.length * 2 + 4;
+          if (button) sym.mouse(at + 5, y + 0.5, k === 'mouse' ? null : k, 'gold', down);
+          else sym.key(at + w / 2, y, k, 'gold', down);
+          at += w + 1;
+        }
+      }
+      sym.emblem(x + 38, y, 4, h.sign, 'paper', { shade: 0.97, time: this.time + i * 0.3 + c });
+      text.write(x + 48, y - 1, h.what, 'paper', 2, 0.97);
+    }));
   }
 }

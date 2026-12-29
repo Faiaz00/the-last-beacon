@@ -92,6 +92,17 @@
   - Shows who plays where on the island right now and what they see, every bug from found to checked, the tasks and the pushes. No packages; `studio/` is not part of the game's build.
   - `node studio/note.mjs` writes: `bug`, `move`, `doing`, `task`, `list`. History is `studio/log.jsonl`; pictures and the live state stay on this computer.
 
+- **The last stand at the beacon**
+  - Camps marked `stand` come one after the other once the wood is lit (`kindle`, `feed`, `muster` in `roam.ts`). The fire grows with each (`world.catching`), then the ending plays. A fall costs only the group he fell to, and closing the game keeps the fire.
+  - An average player wins the three in 97, 70 and 83 of 100 tries each (`stand` groups in `tests/balance.test.ts`).
+
+- **First round of the seven playtesters**: bugs 11 to 16 on the workshop's board. He slides along deep water, red blows fall where he stood, held keys survive a page, a dash takes back a strike, a rope marks the end of the land (`boundary` in `kit.ts`), rails hold him.
+- **How to play** is three pages of pictures (`Tile` in `howto.ts`, `HELP` in `keys.ts`).
+- **Reasons to fight again**
+  - Settings, `fights`: calm, even, fierce (`TRIALS` in `fighters.ts`: what a blow takes, how long they wait, how early a parry may come).
+  - `once more` on the title page after the ending (`Journey.renew`): the story from the start, everything he owns kept, every place `ROUND_DANGER` more dangerous each time.
+  - A seal after every group, one to four cuts (`src/combat/tally.ts`, `stamp` in `hud.ts`), with a few coins for each.
+
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
 |---|---|---|---|---|
@@ -124,9 +135,8 @@ With the towers, stands and shooters the same machine under other load measured,
   - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `journey.mjs works` does every large objective. `boss.mjs` fights the three bosses. `pace.mjs` times every place with everybody awake.
 
 ## Next
-1. Trim the how-to-play text, in the manner of the bag.
-2. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
-3. Then M4 of the spec, as far as the island does not cover it already.
+1. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
+2. Then M4 of the spec, as far as the island does not cover it already.
 
 ## Known limits
 - Combat sound has not been judged by ear.
