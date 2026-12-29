@@ -1,4 +1,5 @@
 import { EMBLEMS, type Emblem, type Stroke } from '../content/emblems';
+import { clamp } from '../core/math';
 import type { TEXT_COLORS, TextGrid } from './textgrid';
 
 export type Ink = keyof typeof TEXT_COLORS;
@@ -53,6 +54,35 @@ export class Symbols {
     for (const [x, y] of mask(what, Math.round(half * 4) / 4)) {
       const glint = time > 0 && Math.abs(((time * 24) % 120) - (x / WIDE - y + half * 2)) < 1.2;
       this.text.write(Math.round(cx + x * squeeze), Math.round(cy + y), glint ? '%' : '#', ink, 1, shade);
+    }
+  }
+
+  /**
+   * How much is left of something, as a strip `h` rows high. Its end wears down through finer letters, a slow light
+   * runs along it, and what was just lost burns away behind. `lean` cuts the end like the tip of a blade.
+   */
+  strip(time: number, col: number, row: number, w: number, h: number, now: number, was: number, ink: Ink, o: { full?: string; light?: string; parts?: number; soon?: number; lean?: number; empty?: string } = {}): void {
+    const { text } = this;
+    const { full = '#', light = '%', parts = 1, soon = 0, lean = 0, empty = '.' } = o;
+    const [fill, burnt, coming] = [clamp(now, 0, 1) * w, clamp(was, 0, 1) * w, clamp(now + soon, 0, 1) * w];
+    for (let y = 0; y < h; y++) {
+      const end = w - lean * (h - 1 - y);
+      for (let i = 0; i < end; i++) {
+        // A gap between two parts.
+        if (parts > 1 && i > 0 && Math.floor((i * parts) / w) !== Math.floor(((i - 1) * parts) / w)) {
+          text.write(col + i, row + y, ' ', 'dim', 1, 0.8);
+          continue;
+        }
+        const k = fill - i;
+        let ch = empty;
+        let color: Ink = 'dim';
+        if (k > 0) {
+          ch = k > 1.5 ? (Math.sin((i + y) * 0.13 - time * 2.6) > 0.93 ? light : full) : '|';
+          color = k > 1.5 ? ink : 'paper';
+        } else if (i < burnt) [ch, color] = ['/', 'scarlet'];
+        else if (i < coming) [ch, color] = ['+', ink];
+        text.write(col + i, row + y, ch, color, 1, 0.82);
+      }
     }
   }
 

@@ -244,9 +244,9 @@ export class Scroll {
     const seen = j.visited.has(p.id) && !closed;
     const left = p.camps.length - (j.cleared.get(p.id)?.size ?? 0);
     const state = closed ? 'the road there is still closed' : left === 0 ? 'quiet now, though somebody may have come back' : p.boss && !j.bossDown(p.id) ? `${p.camps.find((c) => c.boss)!.title}${left > 1 ? `, and ${left - 1} more` : ''}` : `${left} ${left === 1 ? 'group' : 'groups'} of them left`;
-    text.write(14, 9, ` Tsushima, November 1274, ${night(j)} `, 'paper', 2, 0.97);
-    text.write(14, 12, ` ${j.boats} boats have somebody to row them `, 'dim', 2, 0.97);
-    text.write(14, 15, ` ${j.bosses} of 3 captains gone `, 'dim', 2, 0.97);
+    text.write(14, 13, ` Tsushima, November 1274, ${night(j)} `, 'paper', 2, 0.97);
+    text.write(14, 16, ` ${j.boats} boats have somebody to row them `, 'dim', 2, 0.97);
+    text.write(14, 19, ` ${j.bosses} of 3 captains gone `, 'dim', 2, 0.97);
     text.write(14, 98, ` ${p.name} `, 'gold', 3, 0.97);
     text.write(14, 102, ` ${closed ? 'later in the story' : seen ? p.note : 'a path he has not walked'} `, 'paper', 2, 0.97);
     text.write(14, 105, ` ${state} `, left || closed ? 'red' : 'dim', 2, 0.97);

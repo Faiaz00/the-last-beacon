@@ -16,8 +16,8 @@ const get = (f) => page.evaluate(f);
 
 // A browser that never lets the page hold the mouse, like a pane inside another program.
 await page.addInitScript(() => { HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('refused')); });
-const cleared = { yard: [0, 1, 2, 3], village: [0, 1, 2] };
-await page.addInitScript((c) => { if (!sessionStorage.once) { sessionStorage.once = '1'; localStorage['the-last-beacon'] = JSON.stringify({ v: 1, at: 'river', visited: ['yard', 'river'], cleared: c, taken: [], health: 100, shadow: 20, help: false }); } }, { ...cleared, river: [0, 1, 2] });
+const cleared = { yard: [0, 1, 2, 3] };
+await page.addInitScript((c) => { if (!sessionStorage.once) { sessionStorage.once = '1'; localStorage['the-last-beacon'] = JSON.stringify({ v: 1, at: 'yard', visited: ['yard'], cleared: c, taken: ['met:tatsu'], health: 100, shadow: 20, help: false }); } }, cleared);
 await page.goto(`${process.env.BASE ?? 'http://localhost:5173/'}?go&open`);
 await page.waitForSelector('html[data-ready]');
 await wait(900);
@@ -42,26 +42,26 @@ await get(() => { window.beacon.play.fight.player.pack.coins = 205; });
 await page.keyboard.press('Tab'); await wait(200);
 await page.keyboard.press('e'); await wait(150); await shot('upgrades');
 check('a better sword for 40 coins', await get(() => { const p = window.beacon.play.fight.player; return p.pack.gear.sword === 1 && p.pack.coins === 165 && p.power > 1.2; }));
-for (const k of ['d', 'd', 'd', 'e']) await page.keyboard.press(k); await wait(100);
+for (const k of ['d', 'e']) await page.keyboard.press(k); await wait(100);
 check('better armour, more health', await get(() => { const p = window.beacon.play.fight.player; return p.pack.gear.armour === 1 && p.kind.health === 112; }));
 await page.keyboard.press('s'); await page.keyboard.press('e'); await wait(100);
 check('a tougher block', await get(() => window.beacon.play.fight.player.ward.most === 95));
 const c = await page.evaluate(() => { const r = document.querySelector('#game').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width / 320, h: r.height / 120 }; });
 const click = async (col, row, o) => { await page.mouse.move(c.x + (col - 3) * c.w, c.y + row * c.h); await page.mouse.move(c.x + col * c.w, c.y + row * c.h, { steps: 3 }); await wait(60); await page.mouse.click(c.x + col * c.w, c.y + row * c.h, o); await wait(120); };
-await click(48, 70); await shot('buy');
+await click(26, 97); await shot('buy');
 check('a click buys a rice ball', await get(() => window.beacon.play.fight.player.pack.items.riceBall === 3));
-await page.keyboard.press('m'); await wait(300); await click(248, 82); await wait(500); await shot('map');
-check('a click marks the bamboo grove', await get(() => window.beacon.play.journey.ping === 'bamboo'));
+await page.keyboard.press('m'); await wait(300); await click(92, 82); await wait(500); await shot('map');
+check('a click marks the village', await get(() => window.beacon.play.journey.ping === 'village'));
 await page.keyboard.press('e'); await wait(100);
 check('he cannot jump to where he has never been', await get(() => window.beacon.play.still && !window.beacon.play.goal));
 await page.keyboard.press('Escape'); await wait(500);
 check('Esc goes back to the world', await get(() => !window.beacon.play.still && !window.beacon.play.book.open));
 await shot('way');
 const saved = await get(() => JSON.parse(localStorage['the-last-beacon']));
-check('everything is saved', saved.ping === 'bamboo' && saved.bag.gear.sword === 1 && saved.bag.gear.guard === 1, JSON.stringify(saved.bag));
+check('everything is saved', saved.ping === 'village' && saved.bag.gear.sword === 1 && saved.bag.gear.guard === 1, JSON.stringify(saved.bag));
 
 // Block and parry, against one man who does as he is told.
-await page.goto('http://localhost:5173/?place=0'); await page.waitForSelector('html[data-ready]'); await wait(500);
+await page.goto(`${process.env.BASE ?? 'http://localhost:5173/'}?place=0`); await page.waitForSelector('html[data-ready]'); await wait(500);
 await get(() => {
   const { play } = window.beacon; const { fight, bout } = play; const p = fight.player; const f = fight.fighters[1];
   bout.step = () => {}; bout.phase = 'fight';

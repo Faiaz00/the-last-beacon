@@ -131,35 +131,6 @@ export class Hud {
     this.text.write(Math.round(this.text.cols / 2 - (text.length * size) / 2), row, text, color, size, shade);
   }
 
-  /**
-   * How much is left of something, as a strip `h` rows high. Its end wears down through finer letters, a slow light
-   * runs along it, and what was just lost burns away behind. `lean` cuts the end like the tip of a blade.
-   */
-  private strip(col: number, row: number, w: number, h: number, now: number, was: number, ink: Ink, o: { full?: string; light?: string; parts?: number; soon?: number; lean?: number; empty?: string } = {}): void {
-    const { text, time } = this;
-    const { full = '#', light = '%', parts = 1, soon = 0, lean = 0, empty = '.' } = o;
-    const [fill, burnt, coming] = [clamp(now, 0, 1) * w, clamp(was, 0, 1) * w, clamp(now + soon, 0, 1) * w];
-    for (let y = 0; y < h; y++) {
-      const end = w - lean * (h - 1 - y);
-      for (let i = 0; i < end; i++) {
-        // A gap between two parts.
-        if (parts > 1 && i > 0 && Math.floor((i * parts) / w) !== Math.floor(((i - 1) * parts) / w)) {
-          text.write(col + i, row + y, ' ', 'dim', 1, 0.8);
-          continue;
-        }
-        const k = fill - i;
-        let ch = empty;
-        let color: Ink = 'dim';
-        if (k > 0) {
-          ch = k > 1.5 ? (Math.sin((i + y) * 0.13 - time * 2.6) > 0.93 ? light : full) : '|';
-          color = k > 1.5 ? ink : 'paper';
-        } else if (i < burnt) [ch, color] = ['/', 'scarlet'];
-        else if (i < coming) [ch, color] = ['+', ink];
-        text.write(col + i, row + y, ch, color, 1, 0.82);
-      }
-    }
-  }
-
   private was(f: Fighter, dt: number): number {
     const now = f.health / f.kind.health;
     const old = Math.max(now, this.ghost.get(f) ?? now);
@@ -394,7 +365,7 @@ export class Hud {
     const long = Math.round(p.kind.health * BLADE.health);
     const hurt = p.sinceHurt < 20;
     const jolt = hurt ? Math.round(Math.sin(p.sinceHurt * 1.9) * 2 * (1 - p.sinceHurt / 20)) : 0;
-    this.strip(from, y - 5 + jolt, long, 2, k, this.was(p, dt), low ? (Math.sin(time * 9) > 0 ? 'scarlet' : 'red') : 'green', { lean: 1, soon: p.mending / p.kind.health, light: '@' });
+    this.sym.strip(this.time, from, y - 5 + jolt, long, 2, k, this.was(p, dt), low ? (Math.sin(time * 9) > 0 ? 'scarlet' : 'red') : 'green', { lean: 1, soon: p.mending / p.kind.health, light: '@' });
     text.write(from + long, y - 4 + jolt, '>', low ? 'red' : 'dim', 1, 0.82);
     // The scabbard is his block. Broken, it is put together again piece by piece.
     const s = p.ward;
@@ -413,7 +384,7 @@ export class Hud {
         text.write(from + 9 + i * 3, y - 1 - (hop && i === n - 1 ? 1 : 0), on ? '^' : '.', q, 1, 0.82);
         if (on) text.write(from + 9 + i * 3, y, '|', q, 1, 0.82);
       }
-    } else if (gone || p.warded || share < 1 || this.busy > 0) this.strip(from + 2 + rattle, y - 1, wide, 1, share, 0, ink, { full, light: gone ? '/' : '%', parts: Math.max(2, Math.round(s.most / 22)), empty: gone ? 'x' : '.' });
+    } else if (gone || p.warded || share < 1 || this.busy > 0) this.sym.strip(this.time, from + 2 + rattle, y - 1, wide, 1, share, 0, ink, { full, light: gone ? '/' : '%', parts: Math.max(2, Math.round(s.most / 22)), empty: gone ? 'x' : '.' });
     for (let i = 0; i < COMBAT.resolve; i++) {
       // Small flames that lean from side to side.
       const on = p.resolve >= i + 1;
@@ -565,8 +536,8 @@ export class Hud {
     const y = row - 4;
     const k = f.health / f.kind.health;
     const angry = f.temper > 0;
-    this.strip(left, y, w, near ? 2 : 1, k, was, f.stunned || f.broken ? 'yellow' : angry ? 'scarlet' : chosen ? 'gold' : 'paper');
-    if (f.aware && near) this.strip(left + 2, y + 2, w - 4, 1, f.posture / f.kind.posture, 0, f.posture < f.kind.posture * 0.3 ? 'red' : 'blue', { full: '=', light: '~', empty: ' ' });
+    this.sym.strip(this.time, left, y, w, near ? 2 : 1, k, was, f.stunned || f.broken ? 'yellow' : angry ? 'scarlet' : chosen ? 'gold' : 'paper');
+    if (f.aware && near) this.sym.strip(this.time, left + 2, y + 2, w - 4, 1, f.posture / f.kind.posture, 0, f.posture < f.kind.posture * 0.3 ? 'red' : 'blue', { full: '=', light: '~', empty: ' ' });
     if (chosen) {
       const beat = Math.round(0.5 + 0.5 * Math.sin(time * 5));
       text.write(left - 4 - beat, y, '<', 'gold', 2, 0.6);
@@ -643,8 +614,8 @@ export class Hud {
     const left = Math.round(text.cols / 2 - w / 2);
     const k = b.health / b.kind.health;
     this.centre(3, ` ${b.kind.name} `, 'paper', 2, 0.5);
-    this.strip(left, 6, w, 2, k, this.ghost.get(b) ?? 1, b.stunned || b.broken ? 'yellow' : b.temper > 0 ? 'scarlet' : 'gold', { light: '@', parts: 6 });
-    this.strip(left + 6, 8, w - 12, 1, b.posture / b.kind.posture, 0, 'blue', { full: '=', light: '~', empty: ' ' });
+    this.sym.strip(this.time, left, 6, w, 2, k, this.ghost.get(b) ?? 1, b.stunned || b.broken ? 'yellow' : b.temper > 0 ? 'scarlet' : 'gold', { light: '@', parts: 6 });
+    this.sym.strip(this.time, left + 6, 8, w - 12, 1, b.posture / b.kind.posture, 0, 'blue', { full: '=', light: '~', empty: ' ' });
     // Two waves run out from the ends.
     for (const s of [-1, 1]) {
       const at = s < 0 ? left - 3 : left + w + 2;

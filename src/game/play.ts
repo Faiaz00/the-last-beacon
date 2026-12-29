@@ -23,7 +23,7 @@ import { BOW, QUIVER } from '../content/bow';
 import { FINAL } from '../content/ending';
 import type { Picture } from '../content/prologue';
 import { opened } from './goals';
-import { GAIN, GEAR } from '../content/gear';
+import { GAIN } from '../content/gear';
 import { VIEW_REACH } from '../content/settings';
 import { ITEMS } from '../content/items';
 import { PLACES, type Place, type PlaceId } from '../content/places';
@@ -310,7 +310,7 @@ export class Play {
     this.nested = false;
     this.still = true;
     this.input.page = true;
-    this.book.begin(tab, this.roam?.place.id ?? null, this.fight.player.pack!.found.has('bow'));
+    this.book.begin(tab, this.roam?.place.id ?? null, this.fight.player.pack!);
     this.hud.quiet = true;
   }
 
@@ -348,7 +348,7 @@ export class Play {
     if (this.occupied) return menu.refuse('not at this moment');
     menu.open = false;
     this.nested = true;
-    book.begin(c.tab, this.roam?.place.id ?? null, this.fight.player.pack!.found.has('bow'));
+    book.begin(c.tab, this.roam?.place.id ?? null, this.fight.player.pack!);
   }
 
   /** The hands while the world stands still for a page. */
@@ -385,7 +385,7 @@ export class Play {
     const pack = me.pack!;
     const later = (): boolean => {
       if (this.calm) return false;
-      book.answer('not while they are after him', false);
+      book.answer('not while they hunt him', false);
       return true;
     };
     switch (o.do) {
@@ -396,18 +396,18 @@ export class Play {
       case 'hold':
         if (o.arms !== me.arms) me.wants = o.arms;
         else me.wants = null;
-        book.answer('in his hand', true);
+        book.answer('', true);
         break;
       case 'eat':
-        if (!pack.items[o.item]) return book.answer('there is none left', false);
+        if (!pack.items[o.item]) return book.answer('none left', false);
         pack.item = o.item;
-        if (me.health >= me.kind.health) return book.answer('he is not hurt. R uses it when he is', false);
+        if (me.health >= me.kind.health) return book.answer('he is not hurt', false);
         this.fold();
         input.presses.press('heal');
         return;
       case 'improve': {
         const cost = pack.price(o.gear);
-        if (cost === null) return book.answer('this is as good as it gets', false);
+        if (cost === null) return book.answer('nothing better exists', false);
         if (later()) return;
         if (!pack.improve(o.gear)) return book.answer(`${cost - pack.coins} coins short`, false);
         me.fit();
@@ -415,22 +415,22 @@ export class Play {
           me.health = Math.min(me.kind.health, me.health + GAIN.health);
           this.world.dress(pack.gear.armour, pack.found.has('bow'));
         }
-        book.answer(`${GEAR[o.gear].names[pack.gear[o.gear]]!}: ${GEAR[o.gear].effect(pack.gear[o.gear])}`, true);
+        book.answer('', true);
         break;
       }
       case 'buy': {
         const it = ITEMS[o.item];
         if (later()) return;
-        if (pack.items[o.item] >= it.most) return book.answer('his bag is full', false);
+        if (pack.items[o.item] >= it.most) return book.answer('no room for more', false);
         if (!pack.buy(o.item)) return book.answer(`${it.cost - pack.coins} coins short`, false);
-        book.answer(`${it.name}, ${pack.items[o.item]} in the bag now`, true);
+        book.answer('', true);
         break;
       }
       case 'arrows':
         if (later()) return;
-        if (pack.arrows >= QUIVER.most) return book.answer('the quiver is full', false);
+        if (pack.arrows >= QUIVER.most) return book.answer('no room for more', false);
         if (!pack.bundle()) return book.answer(`${QUIVER.cost - pack.coins} coins short`, false);
-        book.answer(`${pack.arrows} arrows in the quiver now`, true);
+        book.answer('', true);
         break;
       case 'ping': {
         const here = o.to === roam!.place.id;
