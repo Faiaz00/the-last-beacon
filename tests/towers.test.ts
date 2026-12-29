@@ -104,4 +104,30 @@ describe.each(all)('the tower in %s', (_, t) => {
     expect(fell).toBe(0);
     expect(m.y).toBeCloseTo(0.95, 1);
   });
+  it('lands in the straw from a window, also while the stick still pulls away from the wall', () => {
+    if (!t.straw) return;
+    const m = new Mover(build(t), () => -1e4);
+    const h = m['solids'].holds.filter((o) => o.over === 'window').sort((a, b) => a.y - b.y).find((o) => o.nx * -Math.sin(t.turn) + o.nz * -Math.cos(t.turn) > 0.9)!;
+    m.place(h.x + h.nx * 0.4, h.z + h.nz * 0.4, t.turn, 1);
+    m.y = h.y - 1.92;
+    m.leap(0, 0, 0);
+    step(m, 60, press({ x: -h.nx, z: -h.nz, stick: { x: 0, y: 0 } }));
+    expect(m.mode).toBe('hang');
+    // Pulls back, and Space comes only after his hands have started down.
+    const away = { x: h.nx, z: h.nz, stick: { x: 0, y: -1 } };
+    step(m, 14, press(away));
+    m.step(1 / 60, press(away, 'jump'));
+    for (let i = 0; i < 240 && m.mode !== 'ground'; i++) m.step(1 / 60, press(away));
+    expect(m.y).toBeGreaterThan(0.8);
+  });
+  it('lets him wade through the straw to the wall', () => {
+    if (!t.straw) return;
+    const s = build(t);
+    const m = new Mover(s, () => -1e4);
+    const o = s.soft[0]!;
+    const [nx, nz] = [-Math.sin(t.turn), -Math.cos(t.turn)];
+    m.place(o.x + nx * 3, o.z + nz * 3, t.turn, 1);
+    step(m, 200, press({ x: -nx, z: -nz }));
+    expect((m.x - o.x) * nx + (m.z - o.z) * nz).toBeLessThan(-0.8);
+  });
 });

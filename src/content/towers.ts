@@ -379,7 +379,7 @@ export function tower(b: MeshBuilder, solids: Solids, t: Tower, h: H, rng: Rng):
     b.place(new THREE.Matrix4().makeRotationY(t.turn).setPosition(sx, y, sz));
     b.blob(V(0, 0.15, 0), V(2.2, 1.15, 1.55), { color: 0xc4a860, mat: Mat.straw }, 14, (n) => 1 + 0.06 * Math.sin(n.x * 9) * Math.cos(n.z * 7));
     b.place(null);
-    solids.add({ kind: 'box', x: sx, z: sz, turn: t.turn, hx: 1.6, hz: 1.15, y0: y - 0.5, y1: y + 0.95, soft: true, thin: true, ledge: true });
+    solids.add({ kind: 'box', x: sx, z: sz, turn: t.turn, hx: 1.6, hz: 1.15, y0: y - 0.5, y1: y + 0.95, soft: true, thin: true });
   }
   void rng;
 }

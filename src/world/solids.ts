@@ -221,6 +221,8 @@ export class Solids {
       let moved = false;
       for (const s of this.around(p.x, p.z)) {
         if (s.y0 > p.y + height) continue;
+        // Through straw he wades.
+        if (s.kind === 'box' && s.soft) continue;
         if (s.kind === 'round') {
           if (s.y1 <= p.y + step) continue;
           const dx = p.x - s.x;

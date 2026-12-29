@@ -44,6 +44,8 @@ export interface Grip extends Spot {
   going: number;
   /** Frames since he got there. Under a window he waits a moment and listens. */
   still: number;
+  /** Space was pressed on the way here, with the stick this far up and to the side. */
+  next?: [number, number];
 }
 
 /** Turns an angle into -pi to pi. */
@@ -79,6 +81,8 @@ export class Mover {
   fell = 0;
   /** Comes down crouched, because he went in through a window. */
   private tuck = false;
+  /** On his way into straw, which he does not steer away from. */
+  private nested = false;
   /** What he let go of last, and how long his hands stay open. */
   private loose: Hold | null = null;
   private open = 0;
@@ -177,6 +181,7 @@ export class Mover {
     this.frame = 0;
     this.frames = frames;
     if (mode !== 'hang') this.grip = null;
+    if (mode !== 'air') this.nested = false;
   }
 
   step(dt: number, c: Command): void {
@@ -414,8 +419,10 @@ export class Mover {
     this.topY = Math.max(this.topY, this.y);
     if (this.vy <= 0 && this.sinceGround <= MOVE.coyoteFrames && c.take('jump') && this.spend(STAMINA.jump * this.ease)) this.vy = MOVE.jump;
     const push = Math.hypot(c.x, c.z);
-    this.vx += c.x * MOVE.airControl * dt;
-    this.vz += c.z * MOVE.airControl * dt;
+    if (!this.nested) {
+      this.vx += c.x * MOVE.airControl * dt;
+      this.vz += c.z * MOVE.airControl * dt;
+    }
     const top = this.airTop;
     if (this.speed > top) this.slow(dt, (this.speed - top) / dt);
     if (push > 0.3 && this.startClimb(0.55, 0.15)) return;
@@ -558,13 +565,15 @@ export class Mover {
   /** High up, he jumps so that he comes down on straw, if there is some on that side. */
   private toward(x: number, up: number, z: number): [number, number] {
     const v = Math.hypot(x, z);
+    this.nested = false;
     for (const s of this.solids.soft) {
       const down = this.y - s.y1;
-      if (down < 3) continue;
+      if (down < 1) continue;
       const [dx, dz] = [s.x - this.x, s.z - this.z];
       const d = Math.hypot(dx, dz);
       const t = (up + Math.sqrt(up * up + 2 * MOVE.gravity * down)) / MOVE.gravity;
       if (d / t > MOVE.softSpeed || (v > 0.5 && (dx * x + dz * z) / (d * v || 1) < 0.35)) continue;
+      this.nested = true;
       return [dx / t, dz / t];
     }
     return [x, z];
@@ -577,6 +586,8 @@ export class Mover {
     const at = spotAt(g);
     const [bx, by, bz] = [at.x + h.nx * M.out, at.y - M.below, at.z + h.nz * M.out];
     const face = Math.atan2(-h.nx, -h.nz);
+    const push = c.stick ?? { x: c.x * h.nz - c.z * h.nx, y: -(c.x * h.nx + c.z * h.nz) };
+    const [up, side] = [Math.abs(push.y) >= Math.abs(push.x) ? push.y : 0, Math.abs(push.x) > Math.abs(push.y) ? push.x : 0];
     if (g.from) {
       g.t = Math.min(1, g.t + 1 / g.frames);
       const f = g.from;
@@ -587,18 +598,23 @@ export class Mover {
       this.z = f.bz + (bz - f.bz) * k + (f.nz + h.nz) * 0.5 * away;
       this.y = f.by + (by - f.by) * rise + Math.sin(Math.PI * k) * (g.leap ? 0.16 : 0);
       this.heading = wrap(this.heading + wrap(face - this.heading) * 0.24);
+      if (c.take('jump')) g.next = [up, side];
+      // Away from the wall he jumps at once, whatever his hands were about to do.
+      if (g.next && g.next[0] < -0.35) return this.spring(g, ...g.next);
       if (g.t >= 1) g.from = null;
       return;
     }
     this.heading = wrap(this.heading + wrap(face - this.heading) * 0.24);
-    const push = c.stick ?? { x: c.x * h.nz - c.z * h.nx, y: -(c.x * h.nx + c.z * h.nz) };
-    const [up, side] = [Math.abs(push.y) >= Math.abs(push.x) ? push.y : 0, Math.abs(push.x) > Math.abs(push.y) ? push.x : 0];
     this.x = bx;
     this.y = by;
     this.z = bz;
     if (c.take('dodge') || c.take('crouch')) return this.drop();
     if (c.take('interact') && this.pullUp(g)) return;
-    if (c.take('jump')) return this.spring(g, up, side);
+    if (g.next || c.take('jump')) {
+      const [a, b] = g.next ?? [up, side];
+      g.next = undefined;
+      return this.spring(g, a, b);
+    }
     g.still++;
     const may = this.frame > 5 && g.still > (h.over === 'window' ? MOVE.hang.listen : 0);
     g.going += ((Math.abs(side) > 0.3 ? Math.sign(side) : 0) - g.going) * 0.25;
