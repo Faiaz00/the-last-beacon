@@ -39,8 +39,14 @@ export function bracers(b: MeshBuilder, paint: Paint): void {
   for (const s of [1, -1]) limb(b, [at(REST.shoulder, s), at(REST.elbow, s), at(REST.wrist, s)], s > 0 ? [Bone.armL, Bone.foreL] : [Bone.armR, Bone.foreR], [[1.3, 0.052], [1.7, 0.046], [2, 0.039]], paint, { sides: 11 });
 }
 
-export function hands(b: MeshBuilder, paint: Paint): void {
-  for (const s of [1, -1]) fist(b, s, paint);
+export function hands(b: MeshBuilder, paint: Paint, size = 1): void {
+  const before = b.placed;
+  for (const s of [1, -1]) {
+    const w = at(REST.wrist, s);
+    b.place(before.clone().multiply(new THREE.Matrix4().makeTranslation(w.x, w.y, w.z)).multiply(new THREE.Matrix4().makeScale(size, size, size)).multiply(new THREE.Matrix4().makeTranslation(-w.x, -w.y, -w.z)));
+    fist(b, s, paint);
+  }
+  b.place(before);
 }
 
 export function legs(b: MeshBuilder, paint: Paint, shoe: Paint, o: { wide?: number; wrap?: Paint; boot?: boolean; flare?: number } = {}): void {
@@ -100,15 +106,29 @@ export function shoulders(b: MeshBuilder, paint: Paint, w: number, h: number, fl
   for (const s of sides) plate(b, V(0.235 * s, 1.495, 0), V(s, 0.1, 0), w, h, flare, paint, { bones: [s > 0 ? Bone.armL : Bone.armR, Bone.chest], weights: [0.62, 0.38] }, 0.2, lace);
 }
 
-/** Hair as a cap, with an optional fringe line lower on the forehead. */
+/** Hair combed back from the forehead in strands, with an optional fringe line lower on it. */
 export function hairCap(b: MeshBuilder, color: number, size = 1, low = 0.3): void {
   b.bind(Bone.head);
-  b.blob(V(0, 1.688, -0.014), V(0.09, 0.096, 0.102).multiplyScalar(size), { color, mat: Mat.hair, gloss: 0.3 }, 14, (n) => (n.z > 0.32 && n.y < low + 0.25 * Math.abs(n.x) ? 0.8 : 1) * (1 + 0.03 * Math.sin(n.x * 24 + n.z * 15)));
+  const c = V(0, 1.688, -0.014);
+  const R = V(0.09, 0.096, 0.102).multiplyScalar(size);
+  const rows = [-0.93, -0.72, -0.48, -0.24, 0, 0.22, 0.42, 0.6, 0.76, 0.89, 0.97, 0.997];
+  const yAt = (a: number): number => rows[Math.round(a * (rows.length - 1))]!;
+  const comb = (u: number, a: number): number => Math.sin(u * TAU * 21 + 2.2 * a) * (0.7 + 0.3 * Math.sin(u * TAU * 5));
+  b.tube(rows.map((y) => ({ c: V(c.x, c.y + y * R.y, c.z), rx: Math.sqrt(1 - y * y) * R.x, rz: Math.sqrt(1 - y * y) * R.z, dir: UP.clone() })), { color, mat: Mat.hair, gloss: 0.3 }, {
+    sides: 63, capEnd: true,
+    shape: (u, a) => {
+      const y = yAt(a);
+      const k = Math.sqrt(1 - y * y);
+      const [x, z] = [Math.abs(Math.cos(u * TAU)) * k, Math.sin(u * TAU) * k];
+      return (z > 0.32 && y < low + 0.25 * x ? 0.8 : 1) * (1 + 0.022 * comb(u, a));
+    },
+    tint: (u, a) => 0.98 + 0.42 * comb(u, a),
+  });
 }
 
-export function strap(b: MeshBuilder, side: number, paint: Paint, r = 0.02): void {
+export function strap(b: MeshBuilder, side: number, paint: Paint, r = 0.02, deep = 0): void {
   b.bind(Bone.chest);
-  const p = (x: number, y: number, z: number): Ring => ({ c: V(x * side, y, z), rx: r, rz: 0.009 });
+  const p = (x: number, y: number, z: number): Ring => ({ c: V(x * side, y, z + (Math.abs(z) > 0.1 ? Math.sign(z) * deep : 0)), rx: r, rz: 0.009 });
   b.tube([p(0.1, 1.5, -0.08), p(0.115, 1.5, 0.02), p(0.05, 1.38, 0.168), p(-0.09, 1.18, 0.168), p(-0.17, 1.1, 0.06), p(-0.13, 1.14, -0.13), p(0.02, 1.36, -0.168), p(0.1, 1.5, -0.08)], paint, { sides: 6, side: V(0, 0, 1) });
 }
 

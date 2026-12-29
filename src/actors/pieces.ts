@@ -123,15 +123,19 @@ export function studs(b: MeshBuilder, bones: Skin['bones'], points: THREE.Vector
 }
 
 /** Things on a string around the neck. */
-export function necklace(b: MeshBuilder, n: number, bead: Paint, r: number, low = 1.33, fang = false): void {
+export function necklace(b: MeshBuilder, n: number, bead: Paint, r: number, low = 1.33, fang = false, deep = 0): void {
   b.bind(Bone.chest);
-  for (let i = 0; i < n; i++) {
+  const on = (i: number): THREE.Vector3 => {
     const t = i / (n - 1) * 2 - 1;
     const k = 1 - t * t;
-    const p = V(0.115 * t * (1 + 0.35 * k), 1.475 - (1.475 - low) * k, 0.055 + 0.125 * Math.sqrt(k));
+    return V(0.115 * t * (1 + 0.35 * k), 1.475 - (1.475 - low) * k, 0.055 + (0.125 + deep) * Math.sqrt(k));
+  };
+  for (let i = 0; i < n; i++) {
+    const p = on(i);
     if (fang) b.tube([{ c: p, rx: r, rz: r }, { c: p.clone().add(V(0, -r * 4, 0.006)), rx: r * 0.2, rz: r * 0.2 }], bead, { sides: 5, capStart: true });
     else b.blob(p, V(r, r, r), bead, 5);
   }
+  if (fang) b.tube(Array.from({ length: n * 2 - 1 }, (_, i) => ({ c: on(i / 2), rx: 0.0045, rz: 0.0045 })), { color: 0x3a2616, mat: bead.mat }, { sides: 5 });
 }
 
 /** Links along a line, every other one turned. */

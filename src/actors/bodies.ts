@@ -49,6 +49,16 @@ export interface Features {
   bent?: number;
   /** Something covers him from the nose down, so none of that is built. */
   masked?: boolean;
+  /** Proportions of the head: wide, tall, deep. 1 is Toma. */
+  head?: readonly [number, number, number];
+  /** Size of the eyes, how far their outer corners rise, and how thick the brows are. */
+  eye?: number;
+  slant?: number;
+  brows?: number;
+  /** How far the lips stand out. */
+  full?: number;
+  /** How thick the neck is. */
+  neck?: number;
   /** How low the brows sit toward the nose, 0 calm to 1 furious. */
   stern?: number;
   iris?: number;
@@ -65,7 +75,12 @@ const shade = (hex: number, by: number): number => {
 
 export function face(b: MeshBuilder, skin: Paint, o: Features = {}): void {
   b.bind(Bone.head);
-  const { age = 0.35, broad = 1, nose = 1, bent = 0, stern = 0.4 } = o;
+  const { age = 0.35, broad = 1, nose = 1, bent = 0, stern = 0.4, eye = 1, slant = 0, brows = 1, full = 1, neck = o.soft ? 0.84 : 1 } = o;
+  // The chin moves, the crown stays under the hat.
+  const [wideness, tallness, depth] = o.head ?? [1, 1, 1];
+  const before = b.placed;
+  const head = before.clone().multiply(new THREE.Matrix4().makeTranslation(0, 1.72, 0)).multiply(new THREE.Matrix4().makeScale(wideness, tallness, depth)).multiply(new THREE.Matrix4().makeTranslation(0, -1.72, 0));
+  b.place(head);
   const c = V(0, 1.655, 0.012);
   const R = V(0.079, 0.114, 0.094);
   const bump = (v: number, at: number, k: number): number => Math.exp(-((v - at) ** 2) * k);
@@ -84,7 +99,18 @@ export function face(b: MeshBuilder, skin: Paint, o: Features = {}): void {
     const temple = bump(n.y, 0.42, 30) * bump(ax, 0.86, 40) * 0.045;
     return jaw * front - eyes + ridge + cheek - hollow + corner + chin - temple;
   };
-  b.blob(c, R, skin, o.masked ? 21 : 28, lump);
+  // What lies deeper is darker: the eyes under their ridge, the hollow of the cheek, under the jaw.
+  const shadow = (n: THREE.Vector3): number => {
+    const ax = Math.abs(n.x);
+    const f = n.z > 0 ? Math.min(1, n.z * 2.2) : 0;
+    const eyes = bump(n.y, 0.17, 70) * bump(ax, 0.38, 14) * 0.5;
+    const nosed = bump(n.y, -0.02, 14) * bump(ax, 0.235, 200) * 0.3;
+    const hollow = bump(n.y, -0.4, 22) * bump(ax, 0.66, 20) * (o.soft ? 0.1 : 0.2 + 0.4 * age);
+    const chin = bump(n.y, -0.645, 260) * bump(ax, 0, 30) * 0.4;
+    const temple = bump(n.y, 0.42, 26) * bump(ax, 0.84, 34) * 0.24;
+    return Math.max(0.3, 1 - (eyes + nosed + hollow + chin + temple) * f - 0.5 * smooth(-0.8, -0.97, n.y));
+  };
+  b.blob(c, R, skin, o.masked ? 21 : 28, lump, false, 0, shadow);
   /** A point on the skin in front, x and height given, lifted off it a little. */
   const on = (x: number, y: number, lift = 0): THREE.Vector3 => {
     const n = V(x / R.x, (y - c.y) / R.y, 0);
@@ -96,6 +122,13 @@ export function face(b: MeshBuilder, skin: Paint, o: Features = {}): void {
     }
     n.z = Math.sqrt(Math.max(0.02, 1 - Math.min(0.98, n.x * n.x + n.y * n.y)));
     return n.normalize().multiply(R).multiplyScalar(lump(n.clone().divide(R).normalize())).add(c).add(V(0, 0, lift));
+  };
+  /** A point on the skin by angle from the front and height from chin (-1) to crown (1), for hair round the jaw. */
+  const round = (a: number, y: number, lift: number): THREE.Vector3 => {
+    const k = Math.sqrt(Math.max(0, 1 - y * y));
+    const n = V(Math.sin(a) * k, y, Math.cos(a) * k);
+    const l = lump(n);
+    return n.multiply(R).multiplyScalar(l + lift / 0.09).add(c);
   };
   const line = (points: readonly (readonly [number, number])[], wide: number, paint: Paint, lift = 0.0005): void => {
     b.tube(points.map(([x, y], i) => ({ c: on(x, y, lift), rx: wide * (i === 0 || i === points.length - 1 ? 0.35 : 1), rz: wide * 0.8 * (i === 0 || i === points.length - 1 ? 0.35 : 1) })), paint, { sides: 5, side: V(0.3, 1, 0) });
@@ -129,10 +162,11 @@ export function face(b: MeshBuilder, skin: Paint, o: Features = {}): void {
   for (const s of [1, -1]) {
     // Brow: thick at the nose, pulled down there when he is angry.
     const low = 0.0065 * stern;
-    const thick = o.soft ? 0.65 : 1;
+    const thick = (o.soft ? 0.72 : 1.12) * brows;
     b.tube([{ c: on(0.011 * s, 1.689 - low, 0.003), rx: 0.0052 * thick, rz: 0.0052 }, { c: on(0.026 * s, 1.6955 - low * 0.3, 0.0035), rx: 0.0064 * thick, rz: 0.0062 }, { c: on(0.043 * s, 1.6985 + low * 0.2, 0.003), rx: 0.0048 * thick, rz: 0.0056 }, { c: on(0.06 * s, 1.692, 0.001), rx: 0.0014, rz: 0.003 }], dark, { sides: 7, side: V(0, 1, 0) });
     // The eye sits in its hollow: white, iris, pupil and one point of light.
     const e = V(0.032 * s, 1.6735, 0.0905);
+    b.place(new THREE.Matrix4().makeTranslation(e.x, e.y, e.z).multiply(new THREE.Matrix4().makeRotationZ(slant * s)).multiply(new THREE.Matrix4().makeScale(1.12 * eye, 1.22 * eye, 1.03)).multiply(new THREE.Matrix4().makeTranslation(-e.x, -e.y, -e.z)).premultiply(head));
     b.blob(e, V(0.0145, 0.0072, 0.0085), { color: 0xd6c8b4, mat: Mat.skin, gloss: 0.35 }, 9);
     b.blob(e.clone().add(V(-0.0012 * s, 0.0002, 0.0062)), V(0.0068, 0.0068, 0.0034), { color: o.iris ?? 0x3a2114, mat: Mat.skin, gloss: 0.6 }, 7);
     b.blob(e.clone().add(V(-0.0012 * s, 0.0002, 0.0086)), V(0.0034, 0.0036, 0.0016), { color: 0x060404, mat: Mat.skin, gloss: 0.9 }, 5);
@@ -140,6 +174,7 @@ export function face(b: MeshBuilder, skin: Paint, o: Features = {}): void {
     // Upper lid with its lashes, lower lid, the fold above and the bag below.
     b.tube([{ c: V(0.0165 * s, 1.6725 - low * 0.3, 0.0965), rx: 0.0014, rz: 0.003 }, { c: V(0.025 * s, 1.6795 - low * 0.3, 0.0992), rx: 0.0026, rz: 0.0045 }, { c: V(0.036 * s, 1.681, 0.0978), rx: 0.0028, rz: 0.005 }, { c: V(0.05 * s, 1.6745, 0.0875), rx: 0.0016, rz: 0.004 }], { color: 0x24150f, mat: Mat.skin }, { sides: 6, side: V(0, 1, 0) });
     b.tube([{ c: V(0.019 * s, 1.6685, 0.0962), rx: 0.0012, rz: 0.002 }, { c: V(0.033 * s, 1.6655, 0.0968), rx: 0.002, rz: 0.0035 }, { c: V(0.047 * s, 1.6705, 0.0885), rx: 0.0012, rz: 0.002 }], fold, { sides: 5, side: V(0, 1, 0) });
+    b.place(head);
     line([[0.02 * s, 1.6865], [0.034 * s, 1.6885], [0.05 * s, 1.684]], 0.0016, fold);
     if (age > 0.3) line([[0.02 * s, 1.661], [0.033 * s, 1.6565], [0.047 * s, 1.662]], 0.0012 + 0.0012 * age, fold);
     // From the nose to the corner of the mouth, and crow's feet.
@@ -157,41 +192,42 @@ export function face(b: MeshBuilder, skin: Paint, o: Features = {}): void {
   if (!o.masked) {
   const lips: Paint = { color: o.lips ?? 0x9c5a45, mat: Mat.skin, gloss: 0.12 };
   const wide = 0.0225 * (0.85 + 0.15 * broad);
-  line([[-wide, 1.6005 - 0.002 * stern], [-wide * 0.45, 1.6035], [0, 1.6025], [wide * 0.45, 1.6035], [wide, 1.6005 - 0.002 * stern]], 0.0018, { color: 0x3c1712, mat: Mat.skin }, 0.0022);
-  line([[-wide * 0.86, 1.603], [-wide * 0.35, 1.6085], [0, 1.6072], [wide * 0.35, 1.6085], [wide * 0.86, 1.603]], 0.0028, { ...lips, color: shade(lips.color, 0.86) });
-  line([[-wide * 0.78, 1.5985], [-wide * 0.35, 1.5955], [0, 1.595], [wide * 0.35, 1.5955], [wide * 0.78, 1.5985]], o.soft ? 0.0042 : 0.0036, lips, 0.001);
+  line([[-wide, 1.6005 - 0.002 * stern], [-wide * 0.45, 1.6035], [0, 1.6025], [wide * 0.45, 1.6035], [wide, 1.6005 - 0.002 * stern]], 0.0018 + 0.0004 * full, { color: 0x3c1712, mat: Mat.skin }, 0.0022);
+  line([[-wide * 0.86, 1.603], [-wide * 0.35, 1.6085], [0, 1.6072], [wide * 0.35, 1.6085], [wide * 0.86, 1.603]], 0.0028 * full, { ...lips, color: shade(lips.color, 0.86) });
+  line([[-wide * 0.78, 1.5985], [-wide * 0.35, 1.5955], [0, 1.595], [wide * 0.35, 1.5955], [wide * 0.78, 1.5985]], (o.soft ? 0.0042 : 0.0036) * full, lips, 0.001);
   line([[-0.012, 1.586], [0, 1.5845], [0.012, 1.586]], 0.0018, fold);
   }
 
-  // Neck with its two cords and the apple between them.
-  b.tube([{ c: V(0, 1.44, -0.012), rx: 0.075 * broad, rz: 0.066, skin: { bones: [Bone.chest] } }, { c: V(0, 1.5, -0.006), rx: 0.056 * broad, rz: 0.058, skin: { bones: [Bone.neck] } }, { c: V(0, 1.585, 0), rx: 0.054, rz: 0.058, skin: { bones: [Bone.head] } }], skin, { sides: 16 });
+  b.place(before);
+  // Neck with its two cords and the apple between them. The jaw throws a shadow on it.
+  const nape = (y: number, rx: number, rz: number, z: number, bone: number): Ring => ({ c: V(0, y, z), rx: rx * neck, rz: rz * neck, skin: { bones: [bone] } });
+  b.tube([nape(1.44, 0.078 * broad, 0.068, -0.012, Bone.chest), nape(1.475, 0.062 * broad, 0.06, -0.01, Bone.neck), nape(1.515, 0.0535 * broad, 0.055, -0.006, Bone.neck), nape(1.555, 0.052, 0.055, -0.003, Bone.neck), nape(1.595, 0.055, 0.058, 0, Bone.head)], skin, { sides: 18, tint: (u, a) => 1 - (0.2 + 0.35 * Math.max(0, Math.sin(u * TAU))) * smooth(0.45, 0.95, a) });
   if (!o.soft && !o.masked) {
     b.bind(Bone.neck);
-    b.blob(V(0, 1.515, 0.052), V(0.008, 0.012, 0.008), skin, 7);
+    b.blob(V(0, 1.515, 0.055 * neck - 0.01), V(0.009, 0.014, 0.008), skin, 7);
     for (const s of [1, -1]) b.tube([{ c: V(0.016 * s, 1.462, 0.05), rx: 0.006, rz: 0.006 }, { c: V(0.036 * s, 1.52, 0.038), rx: 0.0085, rz: 0.0075 }, { c: V(0.056 * s, 1.585, 0.004), rx: 0.006, rz: 0.006 }], lit, { sides: 6 });
     b.bind(Bone.head);
   }
 
+  b.place(head);
   if (o.stubble !== undefined) {
     // Cut hair standing just off the skin along the jaw, the chin and the lip.
     const hair: Paint = { color: o.stubble, mat: Mat.skin, gloss: 0 };
-    b.sheet(22, 8, 0.15, 0.06, (u, v) => {
+    b.sheet(24, 8, 0.2, 0.06, (u, v) => {
       const a = (u - 0.5) * 2;
-      const x = Math.sin(a * 1.25) * 0.064;
-      return on(x, 1.553 + v * (0.018 + 0.05 * Math.abs(a) ** 1.7), 0.0011);
+      const k = Math.abs(a);
+      return round(a * 1.5, -0.92 + 0.4 * k ** 1.6 + v * (0.22 + 0.26 * k ** 1.7), 0.0013);
     }, hair);
     b.sheet(8, 3, 0.04, 0.01, (u, v) => on((u - 0.5) * 0.043, 1.6115 + v * 0.009 - Math.abs(u - 0.5) * 0.008, 0.0012), hair);
   }
   if (o.beard !== undefined) {
     const hair: Paint = { color: o.beard, mat: Mat.hair };
     const glint: Paint = { color: shade(o.beard, 1.5), mat: Mat.hair };
-    b.sheet(20, 7, 0.15, 0.055, (u, v) => {
+    b.sheet(24, 7, 0.2, 0.055, (u, v) => {
       const a = (u - 0.5) * 2;
-      const x = Math.sin(a * 1.3) * 0.066;
-      // Thins out into a point in front of the ear.
-      const top = 0.024 + 0.066 * Math.abs(a) ** 1.8;
-      const low = Math.max(0, Math.abs(a) - 0.45) * 0.105;
-      return on(x, 1.552 + low + v * Math.max(0.002, top - low), 0.0035);
+      const k = Math.abs(a);
+      // Full on the chin, a strip along the jaw, and narrow where it meets the hair at the ear.
+      return round(a * 1.5, -0.93 + 0.52 * k ** 1.8 + v * (0.26 + 0.2 * k ** 1.5) * (1 - 0.35 * k ** 6), 0.004 * (1 - 0.6 * k ** 4));
     }, hair);
     // Locks that hang from the chin, each a little different.
     for (let i = 0; i < 9; i++) {
@@ -215,6 +251,7 @@ export function face(b: MeshBuilder, skin: Paint, o: Features = {}): void {
     else if (o.paint.how === 'claws') for (const s of [1, -1]) for (let i = 0; i < 3; i++) line([[(0.028 + i * 0.012) * s, 1.655 - i * 0.002], [(0.031 + i * 0.012) * s, 1.63], [(0.029 + i * 0.01) * s, 1.603 + i * 0.006]], 0.0032, ink, 0.0008);
     else line([[0, 1.592], [0, 1.578], [0.0, 1.558]], 0.0055, ink, 0.001);
   }
+  b.place(before);
 }
 
 /**
@@ -639,7 +676,7 @@ export function buildToma(worn = 0, bow = false): Body {
   }
 
   // Head: hair, loosened topknot, headband, a few days of beard and a cut on the cheek.
-  face(b, SKIN, { age: 0.45, stern: 0.55, masked: true, iris: 0x4a2c18, scars: [[[-0.018, 1.7], [-0.021, 1.69], [-0.022, 1.683]]] });
+  face(b, SKIN, { eye: 1.08, slant: 0.08, brows: 1.15, age: 0.45, stern: 0.55, masked: true, iris: 0x4a2c18, scars: [[[-0.018, 1.7], [-0.021, 1.69], [-0.022, 1.683]]] });
   halfMask(b, worn);
   b.bind(Bone.head);
   b.blob(V(0, 1.69, -0.012), V(0.089, 0.093, 0.1), hair, 14, (n) => (n.z > 0.35 && n.y < 0.45 ? 0.82 : 1) * (1 + 0.035 * Math.sin(n.x * 22 + n.z * 13)));
@@ -738,7 +775,7 @@ export function buildSwordsman(): Body {
     foot(b, s, { color: 0x2c211a, mat: Mat.wood }, leather, true);
   }
 
-  face(b, skin, { beard: 0x1a1310, age: 0.4, stern: 0.8, nose: 1.1, iris: 0x2c1a10, scars: [[[-0.03, 1.712], [-0.036, 1.69], [-0.04, 1.652], [-0.038, 1.63]]] });
+  face(b, skin, { head: [0.97, 1.05, 1], eye: 0.94, slant: 0.14, brows: 1.15, beard: 0x1a1310, age: 0.4, stern: 0.8, nose: 1.1, iris: 0x2c1a10, scars: [[[-0.03, 1.712], [-0.036, 1.69], [-0.04, 1.652], [-0.038, 1.63]]] });
   b.bind(Bone.head);
   // Round cap with a thick fur edge and a small point.
   b.tube([{ c: V(0, 1.7, -0.004), rx: 0.1, rz: 0.115, dir: V(0, 1, 0) }, { c: V(0, 1.75, -0.004), rx: 0.098, rz: 0.112, dir: V(0, 1, 0) }, { c: V(0, 1.81, -0.004), rx: 0.075, rz: 0.085, dir: V(0, 1, 0) }, { c: V(0, 1.85, -0.004), rx: 0.03, rz: 0.034, dir: V(0, 1, 0) }, { c: V(0, 1.885, -0.004), rx: 0.008, rz: 0.008, dir: V(0, 1, 0) }], { color: 0x7a2d1f, mat: Mat.cloth }, { sides: 18, capEnd: true });

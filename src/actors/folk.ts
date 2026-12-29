@@ -59,8 +59,8 @@ function buildTatsu(): Body {
   const brown = cloth(0x6a5238);
   robe(b, brown, cloth(0xc8bca0));
   sleeves(b, brown, { to: 1.35, wide: 1.1, loose: 0.5 });
-  arms(b, skin, 0.82);
-  hands(b, skin);
+  arms(b, skin, 0.82, undefined, 0.28);
+  hands(b, skin, 0.92);
   skirt(b, brown, 0.55, 0.05);
   legs(b, cloth(0x4a4a44), cloth(0x8a7f68), { wide: 0.86, wrap: cloth(0xa89c80) });
   belt(b, cloth(0x2f3a5a), 1.0, 0.06);
@@ -74,7 +74,7 @@ function buildTatsu(): Body {
     const long = 0.24 + 0.05 * Math.sin(i * 5.3 + layer);
     b.tube([{ c: V(s * r * 1.35, top, c * r), rx: 0.03, rz: 0.012 }, { c: V(s * (r + 0.09) * 1.3, top - long * 0.5, c * (r + 0.08)), rx: 0.034, rz: 0.012 }, { c: V(s * (r + 0.13) * 1.25, top - long, c * (r + 0.115)), rx: 0.012, rz: 0.006 }], straw(i % 3 ? 0xa88c50 : 0x8a7038), { sides: 5, side: V(c, 0, -s), sway: (t) => t * 0.5 });
   }
-  face(b, skin, { age: 1, stern: -0.5, beard: 0xd8d2c4, brow: 0xc8c2b4, nose: 1.15, soft: false });
+  face(b, skin, { head: [0.95, 1.03, 1], eye: 0.9, slant: -0.1, brows: 1.5, neck: 0.8, age: 1, stern: -0.5, beard: 0xd8d2c4, brow: 0xc8c2b4, nose: 1.15, soft: false });
   hairCap(b, 0xb8b2a4, 0.97, 0.75);
   b.blob(V(0, 1.77, -0.07), V(0.026, 0.03, 0.026), fur(0xcfc9ba), 7);
   // The broom: twigs at the far end of the shaft.
@@ -96,7 +96,7 @@ function buildHana(): Body {
   const blue = cloth(0x4a6288, 1);
   robe(b, blue, cloth(0xd8d0bc), 0.96, 1.04);
   sleeves(b, blue, { to: 1.0, wide: 1.1, loose: 0.6 });
-  arms(b, skin, 0.92);
+  arms(b, skin, 0.92, undefined, 0.28);
   hands(b, skin);
   skirt(b, blue, 0.42, 0.05);
   bareLegs(b, skin, 0.95);
@@ -113,7 +113,7 @@ function buildHana(): Body {
       }
     }
   });
-  face(b, skin, { soft: true, lips: 0xa85a48, age: 0.3, stern: -0.5 });
+  face(b, skin, { head: [1.05, 0.97, 1], eye: 1.05, slant: -0.03, nose: 1.02, full: 1.2, soft: true, lips: 0xa85a48, age: 0.3, stern: -0.5 });
   hairCap(b, 0x1d1613, 0.98, 0.3);
   // Headcloth, knotted under the chin.
   b.bind(Bone.head);
@@ -131,9 +131,9 @@ function buildRokuro(): Body {
   const skin = skinOf(0xa87048);
   const green = cloth(0x56643c);
   robe(b, green, cloth(0x9a8a64), 1.16, 1.18);
-  arms(b, skin, 1.35);
+  arms(b, skin, 1.35, undefined, 0.28);
   sleeves(b, green, { to: 0.5, wide: 1.3, loose: 0.5 });
-  hands(b, skin);
+  hands(b, skin, 1.13);
   skirt(b, green, 0.72, 0.05, { wide: 1.15 });
   legs(b, cloth(0x3f3a30), leather(0x5a4028), { wide: 1.12, wrap: straw(0x8a7444) });
   belt(b, leather(0x3a281a), 1.0, 0.085, 1.16);
@@ -160,7 +160,7 @@ function buildRokuro(): Body {
   b.bind(Bone.hips);
   pole(b, V(0.2, 0.74, 0.1), V(0.235, 1.16, 0.12), 0.014, wood);
   b.tube([{ c: V(0.225, 1.12, 0.09), rx: 0.03, rz: 0.012 }, { c: V(0.23, 1.12, 0.19), rx: 0.036, rz: 0.01 }, { c: V(0.232, 1.12, 0.235), rx: 0.056, rz: 0.002 }], iron(0xb8c0c8, 0.8), { sides: 8, side: UP, capStart: true });
-  face(b, skin, { age: 0.6, stern: 0.35, broad: 1.12, nose: 1.2, beard: 0x1c1512, iris: 0x3a2818 });
+  face(b, skin, { head: [1.06, 1.0, 1.02], eye: 0.92, brows: 1.55, neck: 1.25, age: 0.6, stern: 0.35, broad: 1.12, nose: 1.2, beard: 0x1c1512, iris: 0x3a2818 });
   hairCap(b, 0x1c1512, 1.04, 0.4);
   b.tube([ring(1.71, 0.1, 0.116, -0.006), ring(1.728, 0.108, 0.122, -0.006), ring(1.746, 0.1, 0.114, -0.006)], cloth(0xd0c4a4), { sides: 22, shape: (t) => 1 + 0.03 * Math.sin(t * TAU * 14) });
   return quiet(b, [tail(Bone.hips, V(0.04, 1.0, -0.17), V(0.2, -1, -0.4), 0.32, 0.05, 0x9a8a64, 0.6)], 'plain', 'free', 1.06, 1.2);
@@ -173,8 +173,8 @@ function buildOtsu(): Body {
   const hide = leather(0x8a5a34);
   robe(b, cloth(0x6a3a30), cloth(0x3a2a22), 0.94, 0.94);
   sleeves(b, cloth(0x6a3a30), { to: 1.5, wide: 0.92, cuff: leather(0x4a301e) });
-  arms(b, skin, 0.88);
-  hands(b, skin);
+  arms(b, skin, 0.88, undefined, 0.28);
+  hands(b, skin, 0.95);
   skirt(b, hide, 0.68, 0.055, { split: 0.03, trim: fur(0xb89870), wide: 0.98 });
   legs(b, cloth(0x4a4236), leather(0x6a4428), { wide: 0.9, boot: true });
   belt(b, leather(0x3a2416), 1.01, 0.06, 0.98);
@@ -207,7 +207,7 @@ function buildOtsu(): Body {
   b.tube(limbs, { color: 0x5a2a1c, mat: Mat.wood, gloss: 0.5 }, { sides: 7, side: V(1, 0, 0), capStart: true, capEnd: true });
   for (const t of [3, 6, 8, 10, 13]) b.tube([limbs[t]!, { ...limbs[t]!, c: limbs[t]!.c.clone().add(V(0, 0.03, 0)) }].map((r) => ({ ...r, rx: r.rx + 0.004, rz: r.rz + 0.004 })), cloth(0xd8c8a0), { sides: 7, side: V(1, 0, 0) });
   pole(b, limbs[0]!.c, limbs[16]!.c, 0.003, straw(0xe0d4b8), 1, 4);
-  face(b, skin, { soft: true, lips: 0x9c5444, age: 0.35, stern: 0.35, scars: [[[-0.03, 1.66], [-0.042, 1.64], [-0.046, 1.622]]] });
+  face(b, skin, { head: [0.96, 1.05, 1], eye: 0.96, slant: 0.1, nose: 1.08, brows: 1.25, neck: 0.92, soft: true, lips: 0x9c5444, age: 0.35, stern: 0.35, scars: [[[-0.03, 1.66], [-0.042, 1.64], [-0.046, 1.622]]] });
   hairCap(b, 0x2a1d15, 0.98, 0.35);
   // Hood of fox fur with two ears.
   b.bind(Bone.head);
@@ -227,8 +227,8 @@ function buildChiyo(): Body {
   const plum = cloth(0x6a4468, 1);
   robe(b, plum, cloth(0xe0d8c4), 0.98);
   sleeves(b, plum, { to: 1.5, wide: 1.25, loose: 0.8 });
-  arms(b, skin, 0.84);
-  hands(b, skin);
+  arms(b, skin, 0.84, undefined, 0.28);
+  hands(b, skin, 0.93);
   skirt(b, plum, 0.16, 0.075);
   legs(b, plum, cloth(0xd8d0bc), { wide: 0.8 });
   belt(b, cloth(0xc8a040), 1.04, 0.13, 0.95);
@@ -247,7 +247,7 @@ function buildChiyo(): Body {
   for (const s of [1, -1]) pole(b, V(0.17 * s, 1.64, -0.29), V(0.17 * s, 1.9, -0.26), 0.01, wood, 1, 5);
   for (const s of [1, -1]) b.sheet(4, 3, 0.56, 0.3, (u, v) => V(s * (u - 0.5) * 0.6, 1.9 + v * 0.1, -0.26 + s * 0.24 * (1 - v)), straw(0xb09654));
   for (const s of [1, -1]) strap(b, s, cloth(0xb8a888), 0.017);
-  face(b, skin, { soft: true, lips: 0x9c5a4c, age: 0.85, stern: -0.5, brow: 0x8a847a });
+  face(b, skin, { head: [1.03, 0.95, 1], eye: 0.88, slant: -0.12, nose: 1.12, full: 0.85, neck: 0.78, soft: true, lips: 0x9c5a4c, age: 0.85, stern: -0.5, brow: 0x8a847a });
   hairCap(b, 0x9a948c, 1, 0.45);
   b.blob(V(0, 1.8, -0.07), V(0.05, 0.045, 0.05), fur(0xa8a298), 10);
   pole(b, V(-0.12, 1.835, -0.075), V(0.12, 1.79, -0.065), 0.005, { color: 0xb8302a, mat: Mat.wood, gloss: 0.6 }, 1, 6);
@@ -263,7 +263,7 @@ function buildEnshin(): Body {
   const saffron = cloth(0xd08a24, 1);
   robe(b, under, cloth(0xe0d6c0), 1.04, 1.12);
   sleeves(b, under, { to: 1.45, wide: 1.35, loose: 0.9 });
-  arms(b, skin, 0.94);
+  arms(b, skin, 0.94, undefined, 0.28);
   hands(b, skin);
   skirt(b, under, 0.14, 0.11, { wide: 1.08 });
   legs(b, under, cloth(0xd8d0bc), { wide: 0.85 });
@@ -280,7 +280,7 @@ function buildEnshin(): Body {
     return V(Math.sin(a) * (0.262 - 0.06 * v), 0.44 + v * 0.54, Math.cos(a) * (0.236 - 0.056 * v)).multiply(V(1.03, 1, 1.03));
   }, cloth(0xf0c060), () => ({ bones: [Bone.hips] }), (_, v) => (1 - v) * 0.7);
   necklace(b, 27, { color: 0x5a2a1c, mat: Mat.wood, gloss: 0.7 }, 0.018, 1.2);
-  face(b, skin, { age: 0.9, stern: 0.02, nose: 1.1, brow: 0xd8d4cc, moustache: 0xd8d4cc, beard: 0xd8d4cc });
+  face(b, skin, { head: [0.96, 1.07, 1], eye: 0.92, slant: -0.05, brows: 1.6, age: 0.9, stern: 0.02, nose: 1.1, brow: 0xd8d4cc, moustache: 0xd8d4cc, beard: 0xd8d4cc });
   b.bind(Bone.head);
   for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) b.blob(V((i - 1) * 0.016, 1.762 - r * 0.012, 0.045 + r * 0.013), V(0.0035, 0.002, 0.0035), { color: 0x7a4a34, mat: Mat.skin }, 4);
   // Staff with six rings that ring.
@@ -307,8 +307,8 @@ function buildKaku(): Body {
   const grey = cloth(0x7c848c);
   robe(b, grey, cloth(0xe8e2d4), 0.88, 0.9);
   sleeves(b, grey, { to: 1.4, wide: 1.15, loose: 0.8 });
-  arms(b, skin, 0.76);
-  hands(b, skin);
+  arms(b, skin, 0.76, undefined, 0.28);
+  hands(b, skin, 0.89);
   skirt(b, grey, 0.4, 0.05, { wide: 0.9 });
   legs(b, cloth(0x4a4e56), straw(0xb09654), { wide: 0.76, wrap: cloth(0xd8d4c8) });
   belt(b, cloth(0x2a2e36), 1.0, 0.04, 0.9);
@@ -323,7 +323,7 @@ function buildKaku(): Body {
     const a = (i / 12) * TAU;
     return { c: V(Math.sin(a) * (0.092 - k * 0.008), 1.478 + k * 0.034 + 0.008 * Math.sin(a * 2 + k), Math.cos(a) * (0.092 - k * 0.006) + 0.004), rx: 0.024, rz: 0.024 };
   }), cloth(k % 2 ? 0xa8342a : 0xc04a34), { sides: 7, side: UP });
-  face(b, skin, { age: 0.05, stern: -0.9, soft: true, lips: 0xa8604c });
+  face(b, skin, { head: [1.04, 0.92, 1], eye: 1.26, nose: 0.78, brows: 1.0, neck: 0.72, age: 0.05, stern: -0.9, soft: true, lips: 0xa8604c });
   b.bind(Bone.head);
   b.blob(V(0, 1.694, -0.01), V(0.084, 0.082, 0.096), { color: 0x6a5a4c, mat: Mat.skin }, 12, (n) => (n.z > 0.3 && n.y < 0.5 ? 0.86 : 1));
   // Beads round the right hand.
@@ -340,14 +340,14 @@ function buildSada(): Body {
   const dark = cloth(0x4a4a58);
   robe(b, dark, cloth(0xa89c88), 1, 1.12);
   sleeves(b, dark, { to: 1.5, wide: 1.1, loose: 0.6 });
-  arms(b, skin, 0.78);
-  hands(b, skin);
+  arms(b, skin, 0.78, undefined, 0.28);
+  hands(b, skin, 0.9);
   skirt(b, dark, 0.14, 0.08, { wide: 1.04 });
   legs(b, dark, cloth(0x9a9080), { wide: 0.85 });
   shawl(b, cloth(0x7a8a6a, 1), cloth(0xc8bc98), 0.36);
   b.bind(Bone.chest);
   for (const [a, y, c] of [[0.5, 1.22, 0xa84a34], [-0.9, 1.18, 0x3a5a8a], [2.6, 1.25, 0xc89a3c], [3.7, 1.14, 0x8a4a6a]] as const) b.sheet(2, 2, 0.1, 0.1, (u, v) => V(Math.sin(a + (u - 0.5) * 0.36) * 0.283, y + (v - 0.5) * 0.1, Math.cos(a + (u - 0.5) * 0.36) * 0.21), cloth(c, 1), undefined, () => 0.3);
-  face(b, skin, { soft: true, age: 1, stern: -0.6, lips: 0x8c5648, brow: 0xe0dcd0, nose: 1.1 });
+  face(b, skin, { head: [0.98, 0.96, 1], eye: 0.88, slant: -0.14, full: 0.8, neck: 0.76, soft: true, age: 1, stern: -0.6, lips: 0x8c5648, brow: 0xe0dcd0, nose: 1.1 });
   hairCap(b, 0xdcd8cc, 1.02, 0.55);
   b.blob(V(0, 1.7, -0.115), V(0.042, 0.042, 0.034), fur(0xd0ccc0), 9);
   b.bind(Bone.weapon);
@@ -362,8 +362,8 @@ function buildMio(): Body {
   const red = cloth(0xb83a34, 1);
   robe(b, red, cloth(0xf0e8d8), 0.9, 0.95);
   sleeves(b, red, { to: 1.2, wide: 1.35, loose: 0.9 });
-  arms(b, skin, 0.78);
-  hands(b, skin);
+  arms(b, skin, 0.78, undefined, 0.28);
+  hands(b, skin, 0.9);
   skirt(b, red, 0.5, 0.075, { wide: 0.92 });
   bareLegs(b, skin, 0.86);
   belt(b, cloth(0xe0a83c), 1.03, 0.12, 0.92);
@@ -377,7 +377,7 @@ function buildMio(): Body {
   b.tube([{ c: V(w.x, w.y - 0.085, w.z + 0.112), rx: 0.007, rz: 0.007 }, { c: V(w.x, w.y - 0.09, w.z + 0.138), rx: 0.001, rz: 0.001 }], { color: 0xc04a2c, mat: Mat.wood }, { sides: 5 });
   for (const s of [1, -1]) b.sheet(2, 2, 0.05, 0.08, (u, v) => V(w.x + s * (0.025 + 0.05 * v), w.y - 0.1 + 0.035 * v, w.z + 0.02 + u * 0.05), { color: 0xc04a2c, mat: Mat.wood });
   b.place(new THREE.Matrix4().makeTranslation(0, 1.56, 0).scale(V(1.2, 1.16, 1.2)).multiply(new THREE.Matrix4().makeTranslation(0, -1.56, 0)));
-  face(b, skin, { soft: true, lips: 0xc06a56, age: 0, stern: -0.8 });
+  face(b, skin, { head: [1.05, 0.91, 1], eye: 1.3, nose: 0.74, brows: 0.8, neck: 0.7, soft: true, lips: 0xc06a56, age: 0, stern: -0.8 });
   hairCap(b, 0x1a1310, 1.02, 0.18);
   for (const s of [1, -1]) {
     b.blob(V(0.078 * s, 1.765, -0.03), V(0.036, 0.036, 0.036), fur(0x1a1310), 9);
@@ -416,7 +416,7 @@ function buildJiro(): Body {
   }
   // Loose end of it, swinging behind his knee.
   for (let i = 0; i < 6; i++) b.tube([{ c: V(-0.16 + i * 0.026, 0.98, -0.2), rx: 0.008, rz: 0.008 }, { c: V(-0.2 + i * 0.034, 0.75, -0.23), rx: 0.007, rz: 0.007 }, { c: V(-0.19 + i * 0.03, 0.52 + 0.04 * (i % 3), -0.21), rx: 0.004, rz: 0.004 }], straw(0x8a8a6a), { sides: 4, sway: (t) => t });
-  face(b, skin, { age: 0.25, stern: -0.2, stubble: 0x7a5034, broad: 1.03, iris: 0x2a1c14 });
+  face(b, skin, { head: [1.0, 1.04, 1], eye: 1.02, slant: -0.03, nose: 1.12, brows: 1.25, neck: 1.1, age: 0.25, stern: -0.2, stubble: 0x7a5034, broad: 1.03, iris: 0x2a1c14 });
   hairCap(b, 0x18120f, 1, 0.5);
   for (let i = 0; i < 9; i++) {
     const a = 2 + i * 0.29;
@@ -441,12 +441,12 @@ function buildGoro(): Body {
   b.bind(Bone.chest);
   for (let i = 0; i < 4; i++) b.tube([{ c: V(-0.12 + i * 0.02, 1.4 - i * 0.07, -0.165 - (i === 1 ? 0.006 : 0)), rx: 0.004, rz: 0.004 }, { c: V(0.02 + i * 0.02, 1.34 - i * 0.07, -0.178), rx: 0.008, rz: 0.006 }, { c: V(0.13, 1.3 - i * 0.06, -0.155), rx: 0.003, rz: 0.003 }], { color: 0xc48460, mat: Mat.skin }, { sides: 5 });
   arms(b, skin, 1.36);
-  hands(b, skin);
-  skirt(b, cloth(0x7a6a50), 0.56, 0.05, { wide: 1.14 });
+  hands(b, skin, 1.13);
+  skirt(b, cloth(0x7a6a50), 0.56, 0.1, { wide: 1.2 });
   bareLegs(b, skin, 1.22);
   belt(b, straw(0xb09654), 1.0, 0.055, 1.12);
   // Rag across one shoulder.
-  strap(b, -1, cloth(0x8a4a34), 0.045);
+  strap(b, -1, cloth(0x8a4a34), 0.045, 0.024);
   // Shackles, and what is left of the chain between them.
   const rust = iron(0x7a6a60, 0.4);
   for (const s of [1, -1]) {
@@ -454,7 +454,7 @@ function buildGoro(): Body {
     const w = at(REST.wrist, s);
     chain(b, [s > 0 ? Bone.foreL : Bone.foreR], [V(w.x, w.y + 0.02, w.z + 0.06), V(w.x - 0.03 * s, w.y - 0.08, w.z + 0.09), V(w.x - 0.05 * s, w.y - 0.22, w.z + 0.08)], 7, rust, 0.022);
   }
-  face(b, skin, { age: 0.6, stern: 0.1, broad: 1.18, nose: 1.3, bent: 0.8, stubble: 0x7c5236, scars: [[[-0.05, 1.68], [-0.046, 1.65], [-0.05, 1.62]]] });
+  face(b, skin, { head: [1.05, 1.0, 1.03], eye: 0.92, slant: -0.05, brows: 1.5, neck: 1.35, age: 0.6, stern: 0.1, broad: 1.18, nose: 1.3, bent: 0.8, stubble: 0x7c5236, scars: [[[-0.05, 1.68], [-0.046, 1.65], [-0.05, 1.62]]] });
   b.bind(Bone.head);
   b.blob(V(0, 1.7, -0.012), V(0.087, 0.082, 0.098), { color: 0x3a2a20, mat: Mat.skin }, 12, (n) => (n.z > 0.3 && n.y < 0.5 ? 0.86 : 1));
   b.tube([ring(1.712, 0.095, 0.112, -0.006), ring(1.728, 0.099, 0.115, -0.006), ring(1.75, 0.092, 0.107, -0.006)], cloth(0x8a4a34), { sides: 20 });
@@ -468,7 +468,7 @@ function buildHeizo(): Body {
   const skin = skinOf(0xb07c54);
   const blue = cloth(0x3c4a6e);
   robe(b, blue, cloth(0xc8c0a8), 1.04);
-  arms(b, skin, 1.12);
+  arms(b, skin, 1.12, undefined, 0.28);
   sleeves(b, blue, { to: 0.72, wide: 1.1, loose: 0.3 });
   hands(b, skin);
   skirt(b, blue, 0.34, 0.09, { split: 0.3 });
@@ -483,7 +483,7 @@ function buildHeizo(): Body {
   const roll = (x: number, r: number) => ({ c: V(x * 1.15, 1.44 + x * 0.22, -0.24), rx: r, rz: r });
   b.tube([roll(-0.4, 0.05), roll(-0.38, 0.085), roll(-0.12, 0.092), roll(0.12, 0.092), roll(0.38, 0.085), roll(0.4, 0.05)], straw(0xa8925a), { sides: 14, capStart: true, capEnd: true });
   for (const x of [-0.2, 0.2]) b.tube([roll(x - 0.014, 0.1), roll(x + 0.014, 0.1)], cloth(0x8c3a2c), { sides: 14 });
-  face(b, skin, { age: 0.45, stern: 0.25, broad: 1.06, nose: 1.05, stubble: 0x7a5236, scars: [[[0.02, 1.7], [0.045, 1.67], [0.05, 1.63]]] });
+  face(b, skin, { head: [0.97, 1.06, 1], eye: 0.98, slant: 0.05, brows: 1.3, age: 0.45, stern: 0.25, broad: 1.06, nose: 1.05, stubble: 0x7a5236, scars: [[[0.02, 1.7], [0.045, 1.67], [0.05, 1.63]]] });
   hairCap(b, 0x1a1412, 1, 0.45);
   b.tube([ring(1.705, 0.094, 0.11, -0.004), ring(1.74, 0.096, 0.112, -0.004), ring(1.768, 0.082, 0.098, -0.008)], cloth(0xd8ccb0), { sides: 20 });
   b.tube([{ c: V(0, 1.77, -0.06), rx: 0.026, rz: 0.024 }, { c: V(0, 1.84, -0.07), rx: 0.03, rz: 0.028 }, { c: V(0, 1.87, -0.03), rx: 0.012, rz: 0.012 }], fur(0x1a1412), { sides: 9, capEnd: true });
@@ -497,8 +497,8 @@ function buildDenzo(): Body {
   const grey = cloth(0x6a6258);
   robe(b, grey, cloth(0x4a4238), 1.2, 1.2);
   arms(b, skin, 1.4);
-  hands(b, skin);
-  skirt(b, grey, 0.66, 0.06, { wide: 1.2 });
+  hands(b, skin, 1.14);
+  skirt(b, grey, 0.66, 0.09, { wide: 1.24 });
   bareLegs(b, skin, 1.25);
   belt(b, straw(0xb09654), 1.0, 0.06, 1.2);
   shawl(b, straw(0xa89050), straw(0x86703c), 0.42, 1.28);
@@ -507,7 +507,7 @@ function buildDenzo(): Body {
     b.bind(Bone.chest);
     b.tube([{ c: V(Math.sin(a) * 0.35, 1.0, Math.cos(a) * 0.25), rx: 0.018, rz: 0.01 }, { c: V(Math.sin(a) * 0.38, 0.82 + 0.05 * (i % 3), Math.cos(a) * 0.28), rx: 0.004, rz: 0.004 }], straw(i % 2 ? 0xb89c5a : 0x927a42), { sides: 4, sway: (t) => t * 0.7 });
   }
-  face(b, skin, { age: 0.5, stern: 0.05, broad: 1.22, nose: 1.25, beard: 0x241a14, iris: 0x2a1c12 });
+  face(b, skin, { head: [1.08, 0.97, 1.03], eye: 0.9, brows: 1.6, neck: 1.3, age: 0.5, stern: 0.05, broad: 1.22, nose: 1.25, beard: 0x241a14, iris: 0x2a1c12 });
   // Shaved, but not lately.
   b.bind(Bone.head);
   b.blob(V(0, 1.7, -0.012), V(0.088, 0.084, 0.099), { color: 0x4a3628, mat: Mat.skin }, 12, (n) => (n.z > 0.3 && n.y < 0.5 ? 0.86 : 1));
@@ -520,14 +520,14 @@ function buildMatsu(): Body {
   const skin = skinOf(0xc08c62);
   const sand = cloth(0xa08a5c);
   robe(b, sand, cloth(0x6e2f28), 0.92, 0.94);
-  arms(b, skin, 0.94);
+  arms(b, skin, 0.94, undefined, 0.28);
   sleeves(b, sand, { to: 0.45, wide: 1.05 });
   hands(b, skin);
   skirt(b, sand, 0.72, 0.03, { wide: 0.94 });
   bareLegs(b, skin, 0.92);
   belt(b, cloth(0x6e2f28), 1.0, 0.06, 0.94);
   pouch(b, 0.7, 0.05, leather(0x6a4a2c), leather(0x523820), iron(0x9a8a60, 0.5));
-  face(b, skin, { age: 0.05, stern: -0.3, broad: 0.94, nose: 0.9, iris: 0x33241a });
+  face(b, skin, { head: [0.95, 1.0, 1], eye: 1.18, brows: 0.95, neck: 0.8, age: 0.05, stern: -0.3, broad: 0.94, nose: 0.9, iris: 0x33241a });
   hairCap(b, 0x17110e, 1, 0.75);
   // A wide iron hat, too big for him.
   b.bind(Bone.head);

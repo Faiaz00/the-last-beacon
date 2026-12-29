@@ -74,12 +74,12 @@ const along = (rows: readonly (readonly [number, number])[], t: number): number 
 const BONES_ARM: readonly (readonly [number, number])[] = [[-0.22, 0.034], [-0.12, 0.052], [0.05, 0.062], [0.3, 0.058], [0.55, 0.053], [0.85, 0.045], [1, 0.043], [1.25, 0.044], [1.6, 0.037], [1.85, 0.03], [2, 0.029]];
 const BONES_LEG: readonly (readonly [number, number])[] = [[0.25, 0.086], [0.6, 0.08], [0.88, 0.062], [1, 0.057], [1.3, 0.055], [1.6, 0.045], [1.85, 0.036], [2, 0.037]];
 
-/** Bare skin from shoulder to wrist. `thick` is his build, and a strong man shows his muscles. */
-export function arms(b: MeshBuilder, paint: Paint, thick = 1, hard = clamp((thick - 0.72) / 0.55, 0.1, 1)): void {
-  const ts = steps(-0.22, 2, 20);
+/** Bare skin from shoulder to wrist. `thick` is his build, and a strong man shows his muscles. `from` leaves out what a sleeve hides. */
+export function arms(b: MeshBuilder, paint: Paint, thick = 1, hard = clamp((thick - 0.72) / 0.55, 0.1, 1), from = -0.22): void {
+  const ts = steps(from, 2, from > 0 ? 17 : 20);
   for (const s of [1, -1]) {
     const f = form(ARM, ARM_LINES, hard, s);
-    const t = (a: number): number => lerp(-0.22, 2, a);
+    const t = (a: number): number => lerp(from, 2, a);
     limb(b, [at(REST.shoulder, s), at(REST.elbow, s), at(REST.wrist, s)], s > 0 ? [Bone.armL, Bone.foreL] : [Bone.armR, Bone.foreR],
       ts.map((k) => [k, along(BONES_ARM, k) * thick] as [number, number]), paint, { sides: 16, start: true, shape: (u, a) => f.out(u, t(a)), tint: (u, a) => f.dark(u, t(a)) });
   }
@@ -135,5 +135,5 @@ export function bareTorso(b: MeshBuilder, rows: readonly (readonly [y: number, r
   // The neck runs out into the shoulders.
   b.bind(Bone.chest);
   const wide = size(1.4, 1);
-  for (const s of [1, -1]) b.tube([{ c: V(0.03 * s, 1.545, -0.03), rx: 0.024, rz: 0.032 }, { c: V(0.075 * s, 1.488, -0.025), rx: 0.034, rz: 0.05 }, { c: V(wide * 0.68 * s, 1.448, -0.012), rx: 0.034, rz: 0.054 }, { c: V(wide * 0.98 * s, 1.425, 0), rx: 0.02, rz: 0.04 }], paint, { sides: 12, side: V(0, 1, 0), capEnd: true });
+  for (const s of [1, -1]) b.tube([{ c: V(0.022 * s, 1.53, -0.016), rx: 0.016, rz: 0.024 }, { c: V(0.075 * s, 1.488, -0.025), rx: 0.034, rz: 0.05 }, { c: V(wide * 0.68 * s, 1.448, -0.012), rx: 0.034, rz: 0.054 }, { c: V(wide * 0.98 * s, 1.425, 0), rx: 0.02, rz: 0.04 }], paint, { sides: 12, side: V(0, 1, 0), capEnd: true });
 }

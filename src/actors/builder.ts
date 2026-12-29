@@ -78,6 +78,11 @@ export class MeshBuilder {
     return this;
   }
 
+  /** What `place` was given last. */
+  get placed(): THREE.Matrix4 {
+    return this.matrix.clone();
+  }
+
   vertex(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, paint: Paint, skin: Skin = this.skin, sway = 0, tint = 1): number {
     const q = p.clone().applyMatrix4(this.matrix);
     const m = n.clone().applyMatrix3(this.normalMatrix).normalize();
@@ -240,7 +245,7 @@ export class MeshBuilder {
   }
 
   /** Lumpy ellipsoid for heads, rocks and leaf masses. */
-  blob(c: THREE.Vector3, r: THREE.Vector3, paint: Paint, detail = 10, lump?: (n: THREE.Vector3) => number, facet = false, sway = 0): this {
+  blob(c: THREE.Vector3, r: THREE.Vector3, paint: Paint, detail = 10, lump?: (n: THREE.Vector3) => number, facet = false, sway = 0, tint?: (n: THREE.Vector3) => number): this {
     const rows = detail;
     const cols = Math.round(detail * 1.6);
     const at = (i: number, j: number): THREE.Vector3 => {
@@ -256,7 +261,7 @@ export class MeshBuilder {
         const p = at(i, j);
         const nn = n ?? at(i, j + 0.05 > rows ? rows : j + 0.05).sub(at(i, Math.max(0, j - 0.05))).cross(at(i + 0.05, j).sub(at(i - 0.05 + cols, j)));
         if (!n && (nn.lengthSq() < 1e-12 || j === 0 || j === rows)) nn.copy(p).sub(c);
-        return this.vertex(p, nn.normalize(), -(i / cols) * girth, (j / rows) * tall, paint, this.skin, sway);
+        return this.vertex(p, nn.normalize(), -(i / cols) * girth, (j / rows) * tall, paint, this.skin, sway, tint?.(p.clone().sub(c).divide(r).normalize()) ?? 1);
       });
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {

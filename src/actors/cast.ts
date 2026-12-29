@@ -18,7 +18,7 @@ function buildIse(): Body {
   torso(b, [[0.92, 0.175, 0.145], [1.02, 0.166, 0.136], [1.14, 0.172, 0.14], [1.29, 0.194, 0.156], [1.4, 0.176, 0.12], [1.465, 0.1, 0.08], [1.495, 0.07, 0.064]], white, 24);
   b.bind(Bone.chest);
   for (const s of [1, -1]) b.tube([{ c: V(0.082 * s, 1.49, -0.05), rx: 0.02, rz: 0.012 }, { c: V(0.074 * s, 1.47, 0.05), rx: 0.022, rz: 0.012 }, { c: V(-0.02 * s, 1.35, 0.163), rx: 0.02, rz: 0.01 }], cloth(0x9f9888), { sides: 6, side: UP });
-  arms(b, skin, 1.12);
+  arms(b, skin, 1.12, undefined, 0.28);
   sleeves(b, white, { to: 0.62, wide: 1.16, loose: 0.6 });
   hands(b, skin);
   skirt(b, white, 0.62, 0.075, { wide: 1.04 });
@@ -39,7 +39,7 @@ function buildIse(): Body {
   }
   b.box(V(0.13, 0.99, 0.155), V(0.016, 0.075, 0.012), leather(0x3b2a1c));
   b.box(V(0.13, 1.09, 0.158), V(0.013, 0.05, 0.013), wood);
-  face(b, skin, { soft: true, lips: 0x9c5442 });
+  face(b, skin, { head: [1.02, 0.99, 1], eye: 0.98, slant: 0.03, brows: 1.2, full: 1.1, age: 0.45, stern: 0.45, soft: true, lips: 0x9c5442 });
   hairCap(b, 0x2a2320, 0.98);
   b.tube([ring(1.708, 0.094, 0.11, -0.006), ring(1.736, 0.094, 0.109, -0.006), ring(1.77, 0.07, 0.083, -0.01)], white, { sides: 20 });
   b.blob(V(0, 1.665, -0.115), V(0.045, 0.045, 0.036), fur(0x2a2320), 9);
@@ -57,8 +57,8 @@ function buildSeoyun(): Body {
   const grey = cloth(0x7d8f8a);
   torso(b, [[0.9, 0.158, 0.128], [1.02, 0.142, 0.112], [1.15, 0.148, 0.116], [1.3, 0.174, 0.13], [1.4, 0.158, 0.106], [1.47, 0.092, 0.075], [1.5, 0.064, 0.06]], grey, 22);
   sleeves(b, grey, { to: 1.5, wide: 0.95, cuff: cloth(0xd9cfb8) });
-  arms(b, skin, 0.86);
-  hands(b, skin);
+  arms(b, skin, 0.86, undefined, 0.28);
+  hands(b, skin, 0.94);
   legs(b, cloth(0x4a5350), cloth(0x8a7f68), { wide: 0.88, flare: 0.5 });
   // Apron: bib, straps and a long front panel.
   const hide = leather(0x9a5c2e);
@@ -74,7 +74,7 @@ function buildSeoyun(): Body {
   b.box(V(0.0, 1.36, -0.175), V(0.03, 0.62, 0.011), { color: 0xd9b878, mat: Mat.wood }, tilt);
   for (let i = -7; i <= 7; i++) b.box(V(0, 1.36, -0.175).add(V(0.012, i * 0.08, -0.012).applyQuaternion(tilt)), V(i % 2 ? 0.012 : 0.022, 0.006, 0.004), { color: 0x2a1c12, mat: Mat.wood }, tilt);
   strap(b, 1, leather(0x4a2c18), 0.014);
-  face(b, skin, { soft: true, lips: 0xb0604e });
+  face(b, skin, { head: [0.94, 1.03, 1], eye: 1.04, slant: 0.14, nose: 0.88, brows: 0.95, full: 1.2, age: 0.15, stern: 0.3, soft: true, lips: 0xb0604e });
   hairCap(b, 0x17120f, 1, 0.42);
   b.tube([{ c: V(0, 1.77, -0.035), rx: 0.03, rz: 0.03 }, { c: V(0, 1.82, -0.055), rx: 0.02, rz: 0.02 }, { c: V(0, 1.87, -0.09), rx: 0.034, rz: 0.03 }, { c: V(0, 1.85, -0.15), rx: 0.03, rz: 0.026 }], fur(0x17120f), { sides: 10, capEnd: true });
   b.tube([{ c: V(0, 1.8, -0.045), rx: 0.027, rz: 0.027 }, { c: V(0, 1.83, -0.06), rx: 0.027, rz: 0.027 }], cloth(0xd06a2c), { sides: 9 });
@@ -91,8 +91,8 @@ function buildKiku(): Body {
   const green = cloth(0x6f8f4a, 1);
   torso(b, [[0.9, 0.16, 0.134], [1.02, 0.148, 0.122], [1.15, 0.152, 0.124], [1.3, 0.17, 0.132], [1.4, 0.152, 0.106], [1.465, 0.09, 0.075], [1.495, 0.062, 0.058]], green, 20);
   sleeves(b, green, { to: 1.0, wide: 1.05, loose: 0.7 });
-  arms(b, skin, 0.84);
-  hands(b, skin);
+  arms(b, skin, 0.84, undefined, 0.28);
+  hands(b, skin, 0.93);
   skirt(b, green, 0.6, 0.06, { wide: 0.95 });
   legs(b, cloth(0xb9a884), cloth(0xcfc4a8), { wide: 0.82, wrap: cloth(0xd8ccb0) });
   belt(b, cloth(0xc4502c), 1.02, 0.1, 0.92);
@@ -105,7 +105,7 @@ function buildKiku(): Body {
   strap(b, 1, cloth(0x4a3524), 0.013);
   // A child's head is larger for her body.
   b.place(new THREE.Matrix4().makeTranslation(0, 1.56, 0).scale(V(1.14, 1.12, 1.14)).multiply(new THREE.Matrix4().makeTranslation(0, -1.56, 0)));
-  face(b, skin, { soft: true, lips: 0xb8604c });
+  face(b, skin, { head: [1.02, 0.94, 1], eye: 1.2, slant: 0.02, nose: 0.82, brows: 0.9, full: 1.15, age: 0.05, stern: -0.2, neck: 0.78, soft: true, lips: 0xb8604c });
   hairCap(b, 0x241a15, 1, 0.25);
   for (const s of [1, -1]) b.tube([{ c: V(0.07 * s, 1.67, 0.03), rx: 0.022, rz: 0.018 }, { c: V(0.088 * s, 1.6, 0.03), rx: 0.017, rz: 0.014 }, { c: V(0.085 * s, 1.53, 0.035), rx: 0.004, rz: 0.004 }], fur(0x241a15), { sides: 6 });
   const straw: Paint = { color: 0xa88a48, mat: Mat.straw };
@@ -156,7 +156,7 @@ function buildMasanari(): Body {
   legs(b, cloth(0x33262e), lames(0x1a1a20, 0.3), { wide: 1.12, wrap: lames(0x17171c, 0.3), flare: 0.4 });
   mirror(b, 1.27, 0.176, 0.046, gold, cloth(0x8c1d22));
   knot(b, V(0, 1.0, 0.17), { bones: [Bone.hips] }, cloth(0x8c1d22), 0.06);
-  face(b, skinOf(0xc39a78), { beard: 0x4a4644, age: 0.95, stern: 0.7, iris: 0x4b4238, scars: [[[0.012, 1.712], [0.03, 1.69], [0.047, 1.66], [0.052, 1.636]]] });
+  face(b, skinOf(0xc39a78), { head: [0.94, 1.08, 1], eye: 0.92, slant: 0.06, brows: 1.35, nose: 1.1, beard: 0x4a4644, age: 0.95, stern: 0.7, iris: 0x4b4238, scars: [[[0.012, 1.712], [0.03, 1.69], [0.047, 1.66], [0.052, 1.636]]] });
   // Helmet bowl, wide neck guard, brow plate and two tall horns.
   b.bind(Bone.head);
   b.tube([ring(1.69, 0.112, 0.126, -0.004), ring(1.745, 0.115, 0.129, -0.004), ring(1.8, 0.1, 0.112, -0.004), ring(1.842, 0.062, 0.07, -0.004), ring(1.86, 0.014, 0.014, -0.004)], black, { sides: 22, capEnd: true, shape: (t) => 1 + 0.02 * Math.cos(t * TAU * 12) });
@@ -208,7 +208,7 @@ function buildArslan(): Body {
   }
   b.tube(rows, pelt, { sides: 30, shape: (t, a) => 1 + 0.06 * Math.sin(t * TAU * 15 + a * 6) });
   b.tube([ring(1.4, 0.245, 0.185), ring(1.45, 0.238, 0.178), ring(1.5, 0.16, 0.13)], pelt, { sides: 30, shape: (t, a) => 1 + 0.07 * Math.sin(t * TAU * 17 + a * 4) });
-  face(b, skinOf(0xb48157), { beard: 0x4e4a47, age: 0.85, broad: 1.08, nose: 1.25, stern: 0.6, iris: 0x7a6a3a, scars: [[[-0.05, 1.652], [-0.04, 1.635], [-0.034, 1.614]], [[-0.058, 1.645], [-0.049, 1.628], [-0.042, 1.61]]] });
+  face(b, skinOf(0xb48157), { head: [1.05, 1.02, 1.02], eye: 0.92, slant: 0.12, brows: 1.3, neck: 1.12, beard: 0x4e4a47, age: 0.85, broad: 1.08, nose: 1.25, stern: 0.6, iris: 0x7a6a3a, scars: [[[-0.05, 1.652], [-0.04, 1.635], [-0.034, 1.614]], [[-0.058, 1.645], [-0.049, 1.628], [-0.042, 1.61]]] });
   pointedHelmet(b, iron(0xaab4c0, 0.95), iron(0xcfa23e, 0.8), 0.12);
   neckGuard(b, scale, 0.17, 0.035);
   blade(b, { length: 0.86, width: 0.05, curve: 0.17, grip: 0.18, guard: 0.036, wrap: 0x2a1a14, metal: 0xdde4ee, flare: 0.3 });
@@ -236,7 +236,7 @@ function buildNaidan(): Body {
   const bronze = iron(0xb8873a, 0.7);
   const bone: Paint = { color: 0xe6dcc2, mat: Mat.steel, gloss: 0.35 };
   // Claws on a string, rings on the arms, nails in the hide.
-  necklace(b, 9, bone, 0.015, 1.31, true);
+  necklace(b, 9, bone, 0.015, 1.34, true, 0.03);
   ties(b, 'arm', [[0.42, 0.096], [0.56, 0.097]], bronze, 0.05);
   ties(b, 'arm', [[1.55, 0.068], [1.85, 0.059]], bronze, 0.06);
   cords(b, [[1.01, 0.177, 0.147], [1.12, 0.186, 0.154], [1.24, 0.212, 0.17], [1.31, 0.221, 0.175]], [0.08, 0.2, 0.3, 0.42, 0.6, 0.75, 0.9], cloth(0xd98a2b), 0.02, 2.5);
@@ -251,11 +251,11 @@ function buildNaidan(): Body {
   shins(b, hide, lacedWith(0x1f6a68, 0xb8873a, 3), leather(0x2c1d12), 1.1);
   buckle(b, 1.01, 0.172, 0.05, bronze, cloth(0x1f6a68));
   chain(b, [Bone.hips], [V(0.17, 1.0, 0.1), V(0.12, 0.9, 0.2), V(0, 0.87, 0.22), V(-0.12, 0.9, 0.2), V(-0.17, 1.0, 0.1)], 11, iron(0x9aa2ab, 0.8), 0.022);
-  hands(b, skin);
+  hands(b, skin, 1.15);
   skirt(b, teal, 0.66, 0.1, { split: 0.05 });
   legs(b, cloth(0x6b5a44), leather(0x4b3322), { boot: true, wide: 1.1 });
   belt(b, cloth(0xd98a2b), 1.01, 0.11, 1.02);
-  face(b, skin, { beard: 0x17110e, age: 0.5, broad: 1.12, nose: 1.2, bent: 1, stern: 1, iris: 0x8a6a2a, paint: { color: 0x1f6a68, how: 'claws' }, scars: [[[0.004, 1.722], [0.016, 1.704], [0.024, 1.69]], [[-0.02, 1.612], [-0.021, 1.6], [-0.019, 1.588]]] });
+  face(b, skin, { head: [1.06, 1.02, 1.03], eye: 0.98, slant: 0.1, brows: 1.45, neck: 1.28, beard: 0x17110e, age: 0.5, broad: 1.12, nose: 1.2, bent: 1, stern: 1, iris: 0x8a6a2a, paint: { color: 0x1f6a68, how: 'claws' }, scars: [[[0.004, 1.722], [0.016, 1.704], [0.024, 1.69]], [[-0.02, 1.612], [-0.021, 1.6], [-0.019, 1.588]]] });
   b.bind(Bone.head);
   // Shaved, with one long braid from the crown and a ring in each ear.
   b.blob(V(0, 1.735, -0.03), V(0.045, 0.045, 0.055), fur(0x17110e), 9);
@@ -290,7 +290,7 @@ function buildShieldBearer(): Body {
   knees(b, grey, leather(0x3a2616), 1.18);
   shins(b, lames(0x6b5a40, 0.3, 1), { edge: grey, n: 3 }, leather(0x3a2616), 1.1);
   coil(b, 0.62, { color: 0xb59a5e, mat: Mat.straw }, 0.072);
-  face(b, skin, { moustache: 0x1c1512, stubble: 0x5e4433, age: 0.25, stern: 0.5, paint: { color: 0x9a2a22, how: 'chin' } });
+  face(b, skin, { head: [0.94, 1.04, 1], eye: 1.04, slant: 0.1, nose: 0.92, brows: 0.95, moustache: 0x1c1512, stubble: 0x5e4433, age: 0.25, stern: 0.5, paint: { color: 0x9a2a22, how: 'chin' } });
   pointedHelmet(b, iron(0x8d949c, 0.7), leather(0x3a2616), 0.05);
   neckGuard(b, leather(0x6b4a2c), 0.15, 0.03);
   // The shield hangs outside the left forearm. Its face points away from the hand.
@@ -344,7 +344,7 @@ function buildSpearman(): Body {
   bottle(b, 0.4, { color: 0x8a6a3a, mat: Mat.wood, gloss: 0.4 }, cloth(0x9c3f26));
   pouch(b, 0.62, 0.046, leather(0x6b4a30), leather(0x4a3220), iron(0x9aa2ab), 0.94);
   bedroll(b, cloth(0x6d6a50, 1), leather(0x3f2b1d), 1.16, 0.055, 0.17);
-  face(b, skin, { beard: 0x201712, age: 0.6, nose: 1.1, stern: 0.7 });
+  face(b, skin, { head: [1.04, 0.97, 1], eye: 0.92, slant: 0.02, brows: 1.4, broad: 1.1, beard: 0x201712, age: 0.6, nose: 1.1, stern: 0.7 });
   b.bind(Bone.head);
   // Tall felt hat with an upturned brim.
   b.tube([ring(1.69, 0.103, 0.118, -0.004), ring(1.76, 0.098, 0.111, -0.004), ring(1.86, 0.07, 0.08, -0.01), ring(1.95, 0.03, 0.035, -0.018), ring(1.965, 0.006, 0.006, -0.02)], cloth(0x4a4a44), { sides: 18, capEnd: true });
@@ -400,7 +400,7 @@ function buildArcher(elite = false): Body {
   bottle(b, 0.34, { color: 0x9a7a40, mat: Mat.wood, gloss: 0.4 }, green);
   knees(b, hide, green, 1.08);
   ties(b, 'leg', [[1.3, 0.088], [1.5, 0.082], [1.7, 0.073]], green, 0.05);
-  face(b, skin, { moustache: 0x2a1d15, stubble: 0x6e4c38, age: 0.45, broad: 1.05, stern: 0.4 });
+  face(b, skin, { head: [0.95, 1.06, 1], eye: 1.0, slant: 0.05, nose: 1.15, moustache: 0x2a1d15, stubble: 0x6e4c38, age: 0.45, broad: 1.05, stern: 0.4 });
   b.bind(Bone.head);
   b.tube([ring(1.695, 0.1, 0.115, -0.004), ring(1.75, 0.1, 0.113, -0.004), ring(1.81, 0.07, 0.08, -0.004), ring(1.835, 0.012, 0.012, -0.004)], elite ? hide : cloth(0x3d4a2a), { sides: 18, capEnd: true });
   b.tube([ring(1.685, 0.106, 0.12, -0.004), ring(1.725, 0.11, 0.124, -0.004)], elite ? horn : leather(0x7a5230), { sides: 20 });
@@ -448,7 +448,7 @@ function buildBrute(): Body {
   }
   knees(b, steel, leather(0x33241a), 1.24);
   shins(b, dark, { edge: steel, cord: cloth(0x7a2219), n: 3 }, leather(0x33241a), 1.18);
-  hands(b, skin);
+  hands(b, skin, 1.2);
   skirt(b, leather(0x4a3626), 0.6, 0.09, { wide: 1.2, trim: pelt });
   legs(b, cloth(0x4e4438), leather(0x33241a), { boot: true, wide: 1.3 });
   b.bind(Bone.hips);
@@ -500,7 +500,7 @@ function buildFireThrower(): Body {
   torso(b, [[0.96, 0.166, 0.138], [1.1, 0.164, 0.136], [1.27, 0.186, 0.146], [1.38, 0.176, 0.13], [1.45, 0.112, 0.09], [1.49, 0.078, 0.07]], coat, 22);
   skirt(b, coat, 0.6, 0.08, { trim: cloth(0xd0641f) });
   sleeves(b, coat, { to: 1.2, wide: 1.02, cuff: cloth(0xd0641f) });
-  arms(b, skin, 0.96);
+  arms(b, skin, 0.96, undefined, 0.28);
   hands(b, leather(0x33241a));
   legs(b, cloth(0x6b5b45), cloth(0x8a7a5c), { wide: 0.95, wrap: cloth(0x94845f) });
   belt(b, leather(0x33241a));
