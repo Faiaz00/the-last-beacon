@@ -85,3 +85,6 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - Toma in the first approved pictures looks slightly different now (mask, folds). The user asked for more detailed characters.
 - Bag and upgrades: symbols alone were not understood in a playtest, so each bar has a single word beside it.
 - Several men take turns: a second man cannot hurt Toma right after a hit. The user asked for the usual way of the genre.
+- With mouse and keys only the hand turns the view, or the man he watches. The spec let it drift behind him; in play that felt like losing the camera. A stick keeps the drift.
+- The arrow keys look around instead of walking, and J, K, L strike, block and lock on, so the game can be played on a trackpad.
+- When the window loses the keyboard or the mouse, the game pauses.

@@ -160,9 +160,19 @@ export class Hud {
     this.carried(dt);
     this.boss();
     if (!this.quiet) this.middle(dt);
+    this.grip(dt);
     if (!this.quiet) this.sight(camera);
     this.steps(dt, camera);
   }
+
+  /** The mouse is not held by the game: a small mouse asks for a click. */
+  private grip(dt: number): void {
+    this.slack = this.input.loose ? this.slack + dt : 0;
+    if (this.slack < 1.5) return;
+    const { text, time } = this;
+    this.sym.mouse(text.cols / 2, 108, 'left', 'gold', time % 1.1 < 0.25);
+  }
+  private slack = 0;
 
   /** Where the arrow will go: a ring that closes as he pulls, with a point in the middle. */
   private sight(camera: THREE.PerspectiveCamera): void {

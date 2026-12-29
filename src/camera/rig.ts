@@ -17,6 +17,7 @@ export class CameraRig {
   mode: ViewMode = 'explore';
   yaw = 0;
   pitch: number = VIEWS.explore.pitch;
+  /** With a stick the view helps itself behind him. With a mouse or keys only the hand turns it, or the man he watches. */
   follow = true;
   /** He hangs on a wall: the view comes round behind him by itself. */
   wall = false;
@@ -139,7 +140,7 @@ export class CameraRig {
     else {
       this.round = 0;
       // Without a man in his eye the view itself turns, slowly, and only while the hand on it rests.
-      if (this.idle > 0.25 && Math.abs(best) > 0.05) this.yaw = wrap(this.yaw + clamp(best * 2.4, -1.7, 1.7) * dt);
+      if (this.follow && this.idle > 0.25 && Math.abs(best) > 0.05) this.yaw = wrap(this.yaw + clamp(best * 2.4, -1.7, 1.7) * dt);
     }
   }
 
@@ -212,7 +213,7 @@ export class CameraRig {
       this.yaw = wrap(this.yaw + wrap(aim - this.yaw) * (1 - Math.exp(-6.5 * dt)));
       this.pitch = damp(this.pitch, want.pitch + this.nudge.y, 5, dt);
       extra = clamp((gap - 2.6) * 0.32, 0, 2.6);
-    } else if (this.follow && this.wall && this.idle > 0.5) {
+    } else if (this.wall && this.idle > 0.5) {
       const off = wrap(s.heading - this.yaw);
       this.yaw = wrap(this.yaw + off * (1 - Math.exp(-2.2 * dt)));
     } else if (this.follow && this.idle > VIEW.driftAfter && s.speed > 0.8 && !(this.fighting && this.open < 0.7)) {

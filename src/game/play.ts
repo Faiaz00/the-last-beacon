@@ -500,6 +500,7 @@ export class Play {
     const [tx, tz] = [close.reduce((n, f) => n + (f.x - m.x) / fight.player.reach(f), 0), close.reduce((n, f) => n + (f.mover.z - m.z) / fight.player.reach(f), 0)];
     rig.threat = Math.hypot(tx, tz) > 0.3 ? Math.atan2(tx, tz) : null;
     rig.room = m.passing || m.mode === 'hang' || m.mode === 'climb' ? null : this.world.chamber(m);
+    rig.follow = this.input.device === 'pad';
     rig.wall = m.mode === 'hang';
     rig.through = m.passing;
     rig.mode = this.tale ? 'tale' : this.resting ? 'title' : this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : aiming ? 'aim' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.mode === 'hang' ? 'climb' : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';

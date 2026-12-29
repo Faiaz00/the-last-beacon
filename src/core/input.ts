@@ -29,6 +29,59 @@ export class PressBuffer {
   }
 }
 
+/** Which keys and buttons are down. A release can get lost: under Command, in another window, or between two fingers on a trackpad. So nothing is believed for longer than there is a sign of it. */
+export class Held {
+  private readonly down = new Set<string>();
+  /** The last key that went down, while nothing else has happened since: the system repeats that one. */
+  private last: { code: string; at: number; repeats: boolean } | null = null;
+
+  press(code: string, now = 0): void {
+    this.down.add(code);
+    this.last = code.startsWith('Mouse') ? this.last : { code, at: now, repeats: false };
+  }
+
+  /** The system says again that this key is down. If its release was already believed, it is down after all. */
+  again(code: string, now: number): void {
+    this.down.add(code);
+    if (this.last?.code === code) Object.assign(this.last, { at: now, repeats: true });
+  }
+
+  lift(code: string): void {
+    this.down.delete(code);
+    // While Command is down no other release is ever told.
+    if (code.startsWith('Meta')) this.keys();
+    if (!code.startsWith('Mouse')) this.last = null;
+  }
+
+  /** The buttons as the mouse itself reports them: 1 left, 2 right, 4 middle. */
+  buttons(mask: number): void {
+    for (const [code, bit] of [['Mouse0', 1], ['Mouse2', 2], ['Mouse1', 4]] as const) if (!(mask & bit)) this.down.delete(code);
+  }
+
+  /** A key that was repeated and then fell silent has been let go without a word. */
+  tick(now: number): void {
+    const { last } = this;
+    if (!last?.repeats || now - last.at < SILENT) return;
+    this.down.delete(last.code);
+    this.last = null;
+  }
+
+  has(code: string): boolean {
+    return this.down.has(code);
+  }
+  /** Forgets the keys and leaves the mouse. */
+  keys(): void {
+    for (const c of this.down) if (!c.startsWith('Mouse')) this.down.delete(c);
+    this.last = null;
+  }
+  clear(): void {
+    this.down.clear();
+    this.last = null;
+  }
+}
+/** The slowest repeat a system can be set to is about twice a second. */
+const SILENT = 1500;
+
 /** Keyboard, mouse and gamepad as named actions. */
 export class Input {
   readonly presses = new PressBuffer();
@@ -37,7 +90,7 @@ export class Input {
   readonly move = { x: 0, y: 0 };
   /** Look movement in radians since last read. */
   private readonly turned = { x: 0, y: 0 };
-  private readonly down = new Set<string>();
+  private readonly down = new Held();
   private readonly padDown = new Set<Action>();
   private padHeld = 0;
   private padMove = { x: 0, y: 0 };
@@ -53,7 +106,9 @@ export class Input {
   private raw: string[] = [];
   /** Until when the mouse is left alone after it was let go with Esc. */
   private rest = 0;
-  /** The pointer was let go by the browser, usually with Esc. */
+  /** The browser said no to holding the mouse, so many times in a row. */
+  private refused = 0;
+  /** The pointer was let go by the browser, usually with Esc, or the keyboard went to another window. */
   onLetGo: () => void = () => undefined;
 
   /** How fast looking around is, and whether up and down are swapped. */
@@ -73,15 +128,19 @@ export class Input {
       this.aim(e);
       if (this.free) return void this.raw.push(`Mouse${e.button}`);
       this.capture();
-      this.down.add(`Mouse${e.button}`);
+      this.down.press(`Mouse${e.button}`);
       press(`Mouse${e.button}`);
     });
-    addEventListener('mouseup', (e) => this.down.delete(`Mouse${e.button}`));
+    addEventListener('mouseup', (e) => {
+      this.down.lift(`Mouse${e.button}`);
+      this.down.buttons(e.buttons);
+    });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
       // The mouse steers whether the browser lets the page hold it or not.
       const fresh = !this.locked && !this.pointer.inside;
       this.aim(e);
+      this.down.buttons(e.buttons);
       // Coming back into the window is not a turn of the head.
       if (this.free || fresh) return;
       this.device = 'keys';
@@ -98,30 +157,50 @@ export class Input {
       else press(code);
     }, { passive: false });
     addEventListener('keydown', (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // Command belongs to the system. Whatever is held now, its release will not be told.
+      if (e.metaKey) return void this.down.keys();
       if (['Space', 'Tab'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
-      if (e.repeat) return;
+      if (e.repeat) {
+        if (!this.free) this.down.again(e.code, performance.now());
+        return;
+      }
       if (this.free) {
         this.device = 'keys';
         this.raw.push(e.code);
         return;
       }
       if (e.code !== 'Escape' && performance.now() > this.rest) this.capture();
-      this.down.add(e.code);
+      this.down.press(e.code, performance.now());
       press(e.code);
     });
-    addEventListener('keyup', (e) => this.down.delete(e.code));
-    addEventListener('blur', () => this.release());
+    addEventListener('keyup', (e) => this.down.lift(e.code));
+    addEventListener('blur', () => this.away());
     document.documentElement.addEventListener('mouseleave', () => (this.pointer.inside = false));
     let since = 0;
     document.addEventListener('pointerlockchange', () => {
-      if (this.locked) return void (since = performance.now());
+      if (this.locked) {
+        this.refused = 0;
+        return void (since = performance.now());
+      }
       const brief = performance.now() - since < 300;
       this.release();
       if (this.free) return;
       this.rest = performance.now() + 1400;
       if (!brief) this.onLetGo();
     });
+  }
+
+  /** The keyboard went somewhere else. Nobody can steer him now, so the world waits. */
+  private away(): void {
+    this.attended = false;
+    this.release();
+    if (!this.free) this.onLetGo();
+  }
+  private attended = false;
+
+  /** The mouse could be held and is not: a click takes it again. Where the browser never allows it, nobody is asked. */
+  get loose(): boolean {
+    return !this.locked && !this.free && this.device === 'keys' && this.refused < 3 && !!this.canvas.requestPointerLock;
   }
 
   get locked(): boolean {
@@ -158,22 +237,28 @@ export class Input {
     Object.assign(this.pointer, { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, inside: true });
   }
 
-  /** Without hold of the mouse the view keeps turning while the pointer rests at the edge. */
-  private edge(dt: number): void {
-    const { x, y, inside } = this.pointer;
-    if (!inside || this.locked || this.free || this.device !== 'keys') return;
-    const pull = (v: number): number => Math.max(0, (v - (1 - LOOK.edge)) / LOOK.edge) - Math.max(0, (LOOK.edge - v) / LOOK.edge);
-    this.turned.x += Math.max(-1, Math.min(1, pull(x))) * LOOK.edgeSpeed * dt;
-    this.turned.y += Math.max(-1, Math.min(1, pull(y))) * LOOK.edgeSpeed * 0.35 * dt;
+  /** Looking around with keys, for hands without a mouse. It sets in softly, so a tap is a small step. */
+  private arrows(dt: number): void {
+    const on = (a: Action): number => (!this.free && this.bindings[a].some((c) => this.down.has(c)) ? 1 : 0);
+    const { eyes } = this;
+    // It stops at once: a view that rolls on is a view out of control.
+    const go = (now: number, want: number): number => (want ? now + (want - now) * Math.min(1, dt * 9) : now * Math.max(0, 1 - dt * 32));
+    eyes.x = go(eyes.x, on('lookRight') - on('lookLeft'));
+    eyes.y = go(eyes.y, on('lookDown') - on('lookUp'));
+    if (Math.abs(eyes.x) + Math.abs(eyes.y) < 0.02) return;
+    this.turned.x += eyes.x * LOOK.keys * dt;
+    this.turned.y += eyes.y * LOOK.keys * 0.45 * dt;
   }
+  private readonly eyes = { x: 0, y: 0 };
 
   private capture(): void {
     // Browsers may refuse, for example right after Esc. The mouse steers all the same, and the next press asks again.
     if (this.locked || !this.canvas.requestPointerLock) return;
-    void Promise.resolve(this.canvas.requestPointerLock()).catch(() => undefined);
+    void Promise.resolve(this.canvas.requestPointerLock()).catch(() => this.refused++);
   }
 
   private release(): void {
+    this.eyes.x = this.eyes.y = 0;
     this.down.clear();
     this.presses.clear();
   }
@@ -186,7 +271,11 @@ export class Input {
   poll(dt: number): void {
     this.presses.tick();
     this.readPad(dt);
-    this.edge(dt);
+    // Some windows lose the keyboard without saying so.
+    if (document.hasFocus()) this.attended = true;
+    else if (this.attended) this.away();
+    this.down.tick(performance.now());
+    this.arrows(dt);
     const on = (a: Action): number => (this.bindings[a].some((c) => this.down.has(c)) ? 1 : 0);
     let x = on('right') - on('left') + this.padMove.x;
     let y = on('forward') - on('back') + this.padMove.y;

@@ -26,6 +26,22 @@ function scene(o: { post?: boolean; wall?: boolean; locked?: boolean; fighting?:
 }
 const inside = (p: THREE.Vector3): boolean => Math.abs(p.x) < 0.85 && Math.abs(p.y) < 0.9 && p.z < 1;
 
+describe('the hand on the view', () => {
+  const walk = (follow: boolean): number => {
+    const rig = new CameraRig(new Solids({ height: () => 0 }));
+    const at = new THREE.Vector3();
+    rig.follow = follow;
+    rig.reset({ at, heading: 0, speed: 3 });
+    // Sideways for five seconds, as with D held: his heading is always a quarter turn from the view.
+    for (let i = 0; i < 300; i++) rig.update(1 / 60, { at, heading: rig.yaw - 1.57, speed: 4 }, null);
+    return Math.abs(rig.yaw);
+  };
+  it('never turns by itself with a mouse, however long he walks sideways', () => {
+    expect(walk(false)).toBe(0);
+    expect(walk(true)).toBeGreaterThan(0.5);
+  });
+});
+
 describe('the view in a fight', () => {
   it.each([true, false])('keeps him and his man in the picture with a wall behind him, locked on: %s', (locked) => {
     const s = scene({ wall: true, locked });

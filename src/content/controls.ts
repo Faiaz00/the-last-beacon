@@ -1,13 +1,15 @@
 export type Action =
   | 'forward' | 'back' | 'left' | 'right' | 'run' | 'crouch' | 'jump' | 'dodge' | 'interact'
   | 'light' | 'heavy' | 'block' | 'lock' | 'nextTarget' | 'weapon1' | 'weapon2' | 'weapon3' | 'weapon4' | 'wheel' | 'map' | 'guardTurn' | 'nextWeapon' | 'lastWeapon'
+  | 'lookLeft' | 'lookRight' | 'lookUp' | 'lookDown'
   | 'guardHigh' | 'guardMiddle' | 'guardLow' | 'skill1' | 'skill2' | 'skill3' | 'heal' | 'bag' | 'upgrades' | 'menu';
 
 /** Keyboard codes, mouse buttons (Mouse0 left, Mouse1 middle, Mouse2 right) and wheel turns. */
 export const KEYS: Record<Action, readonly string[]> = {
-  forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
+  forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
+  lookLeft: ['ArrowLeft'], lookRight: ['ArrowRight'], lookUp: ['ArrowUp'], lookDown: ['ArrowDown'],
   run: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC'], jump: ['Space'], dodge: ['KeyQ'], interact: ['KeyE'],
-  light: ['Mouse0'], heavy: ['KeyF'], block: ['Mouse2'], lock: ['Mouse1'], nextTarget: ['KeyT'], weapon1: ['Digit1'], weapon2: ['Digit2'], weapon3: ['Digit3'], weapon4: ['Digit4'], wheel: ['Tab'], map: ['KeyM'],
+  light: ['Mouse0', 'KeyJ'], heavy: ['KeyF'], block: ['Mouse2', 'KeyK'], lock: ['Mouse1', 'KeyL'], nextTarget: ['KeyT'], weapon1: ['Digit1'], weapon2: ['Digit2'], weapon3: ['Digit3'], weapon4: ['Digit4'], wheel: ['Tab'], map: ['KeyM'],
   guardTurn: ['KeyG'], nextWeapon: ['WheelDown'], lastWeapon: ['WheelUp'], guardHigh: [], guardMiddle: [], guardLow: [],
   skill1: ['KeyZ'], skill2: ['KeyX'], skill3: ['KeyV'], heal: ['KeyR'], bag: ['KeyI', 'KeyB'], upgrades: ['KeyU'], menu: ['Escape'],
 };
@@ -23,8 +25,8 @@ export const PAD: Partial<Record<Action, PadBind>> = {
 
 export const LOOK = {
   mouse: 0.0024, stick: 2.9, deadZone: 0.16, padHoldFrames: 18,
-  /** Part of the window at each side in which a free pointer keeps turning the view, and how fast. */
-  edge: 0.09, edgeSpeed: 2.4,
+  /** How fast the arrow keys turn the view. */
+  keys: 2.3,
 } as const;
 /** A press stays waiting for this many frames until something can use it. */
 export const BUFFER_FRAMES = 11;

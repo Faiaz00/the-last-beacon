@@ -83,6 +83,11 @@
   - A rim in pieces is a level or a number, a bar with `+` is what a step or food would add. `GEAR[x].stats(level)` gives the bars with one word each, the steps are numbered, every charm has an emblem under its own name.
   - `tests/book.test.ts`: all things can be reached, nothing overlaps. `node tools/book.mjs` plays the pages with keys and mouse.
 
+- **Control stays with the player** (his video: the camera span, Toma walked and blocked alone, keys were dead)
+  - `Held` in `src/core/input.ts` believes no key for longer than there is a sign of it: Command, lost releases, two fingers on a trackpad.
+  - No turning at the window edge, no drift with mouse and keys, a pause when the keyboard goes elsewhere, a small mouse on screen while the pointer is loose.
+  - `node tools/hands.mjs` replays all of this with real keys through the browser (`tools/tester.mjs` only sends events into the page and cannot see such faults). Run it after every change to input, camera or pages.
+
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
 |---|---|---|---|---|
