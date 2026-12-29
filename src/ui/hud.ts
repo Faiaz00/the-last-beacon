@@ -30,7 +30,7 @@ const GOALS = { x: 6, y: 5, row: 3 } as const;
 const LEARNT = 3;
 
 export interface Aims { title: string; lines: readonly { text: string; done: boolean; now: boolean; extra: boolean }[]; lead: { x: number; z: number; d: number } | null }
-type Mark = { flies?: Missile; cut?: boolean; tell: Tell; left: number; act: Fighter['act']; since: number };
+type Mark = { flies?: Missile; cut?: boolean; side?: -1 | 1; tell: Tell; left: number; act: Fighter['act']; since: number };
 
 /** What is to be known at a glance while fighting: shapes in the corners, light on them, and nothing in the middle. */
 export class Hud {
@@ -574,9 +574,21 @@ export class Hud {
     const color: Ink = gold ? 'yellow' : 'scarlet';
     const big = (d < 11 ? 1 : 0.62) * smooth(0, 0.09, age) * (1 + 0.09 * Math.sin(age * 24)) * (1 + 0.35 * (1 - left));
     // High up in the view it stands beside him, so it never leaves the picture.
-    const [cx, cy] = top - 6 < 14 ? [col + (col < text.cols / 2 ? 26 : -26), Math.max(20, top + 4)] : [col, top - 6];
+    let [cx, cy] = top - 6 < 14 ? [col + (col < text.cols / 2 ? 26 : -26), Math.max(20, top + 4)] : [col, top - 6];
     const depth = -this.q.copy(p.set(f.x, f.mover.y + 2, f.z)).applyMatrix4(camera.matrixWorldInverse).z;
-    p.project(camera);
+    // A man between the camera and him would hang his mark right over him: then it moves to the side.
+    const me = this.fight.player.mover;
+    const mine = -this.q.set(me.x, me.y + 1.7, me.z).applyMatrix4(camera.matrixWorldInverse).z;
+    if (depth < mine) {
+      this.q.set(me.x, me.y + 1.8, me.z).project(camera);
+      const [at, head] = [(this.q.x * 0.5 + 0.5) * text.cols, (0.5 - this.q.y * 0.5) * text.rows];
+      const feet = (0.5 - this.q.set(me.x, me.y, me.z).project(camera).y * 0.5) * text.rows;
+      const over = smooth(head - 14, head - 4, cy) * (1 - smooth(feet, feet + 10, cy));
+      told.side ??= cx < at ? -1 : 1;
+      const off = (cx - at) * told.side;
+      cx += told.side * Math.max(0, 28 - off) * over;
+    }
+    p.set(f.x, f.mover.y + 2, f.z).project(camera);
     p.set((cx / text.cols) * 2 - 1, 1 - (cy / text.rows) * 2, p.z).unproject(camera);
     // It hangs right in front of the eye, so no banner or branch can cover it.
     const close = Math.min(1, 0.8 / depth);

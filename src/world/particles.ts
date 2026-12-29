@@ -45,7 +45,8 @@ void letter() {
   p.xz += vec2(sin(uTime * 5.0 + aSeed.z * 20.0 + t * 6.0), cos(uTime * 4.3 + aSeed.w * 20.0 + t * 5.0)) * R * 0.16 * t;
   float heat = (1.0 - t) * (1.0 - 0.45 * r.y);
   float size = uHeat.y * (0.6 + 0.8 * aSeed.w) * (1.0 - 0.45 * t);
-  place(p, size, sin(uTime * 6.0 + aSeed.x * 30.0) * 0.3);
+  // Fire between the camera and him sinks, as a post opens up.
+  place(p, size * (1.0 - veil(p)), sin(uTime * 6.0 + aSeed.x * 30.0) * 0.3);
   vCode = uCodes[int(clamp((1.0 - heat) * 5.0 + aSeed.y * 3.0, 0.0, 7.0))];
   vec3 c = mix(vec3(1.0, 0.10, 0.015), vec3(1.0, 0.42, 0.06), smoothstep(0.1, 0.5, heat));
   c = mix(c, vec3(1.0, 0.86, 0.45), smoothstep(0.5, 0.95, heat));
@@ -64,7 +65,8 @@ void letter() {
   p.y += uHeat.x * 0.7 + t * H * (1.0 - t * 0.3);
   p.xz += uWind.xy * t * t * H * (0.55 + 0.35 * gust);
   p.xz += vec2(sin(t * 9.0 + aSeed.x * 20.0 + uTime * 0.4), cos(t * 8.0 + aSeed.y * 20.0)) * t * 0.9;
-  place(p, uHeat.y * (0.9 + t * 3.0), sin(aSeed.w * 30.0 + uTime * 0.6) * 0.8);
+  // Close to the eye it stays small, or one letter covers a man.
+  place(p, min(uHeat.y * (0.9 + t * 3.0), 0.05 * distance(p, uCamPos)) * (1.0 - veil(p)), sin(aSeed.w * 30.0 + uTime * 0.6) * 0.8);
   vCode = uCodes[int(aSeed.w * 7.99)];
   vec3 glow = vec3(1.0, 0.36, 0.1) * exp(-t * 7.0) * 0.9;
   vInk = vec4((uAmbient * 0.35 + uSunColor * 0.05 + glow) * (0.5 + 0.6 * aSeed.z), smoothstep(0.0, 0.1, t) * smoothstep(1.0, 0.5, t) * uHeat.w);
@@ -84,7 +86,7 @@ void letter() {
   float gust = gustAt(uFire.xz + uWind.xy * t * 12.0);
   p.xz += uWind.xy * t * (3.0 + 9.0 * gust) * (0.4 + aSeed.w);
   p += vec3(sin(uTime * 3.0 + aSeed.x * 40.0), sin(uTime * 2.3 + aSeed.y * 40.0), cos(uTime * 2.7 + aSeed.z * 40.0)) * 0.45 * t;
-  place(p, uHeat.z * (0.6 + 0.8 * aSeed.w), uTime * 2.0 + aSeed.z * 6.0);
+  place(p, uHeat.z * (0.6 + 0.8 * aSeed.w) * (1.0 - veil(p)), uTime * 2.0 + aSeed.z * 6.0);
   vCode = uCodes[int(aSeed.w * 7.99)];
   float life = smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.55, t);
   float wink = 0.6 + 0.4 * sin(uTime * 13.0 + aSeed.x * 60.0);
