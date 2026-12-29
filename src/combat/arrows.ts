@@ -75,6 +75,18 @@ export class Arrows {
     return out.setFromMatrixPosition(s[Bone.chest]!);
   }
 
+  /** The first part of him an arrow from here can get to: chest, neck, or what shows of his head. False when all of him is covered. */
+  reach(from: THREE.Vector3, o: Fighter, out: THREE.Vector3): boolean {
+    const s = o.figure.skeleton.frames;
+    for (const bone of [Bone.chest, Bone.neck, Bone.head]) {
+      out.setFromMatrixPosition(s[bone]!);
+      if (bone === Bone.head) out.y += 0.08;
+      if (this.fight.place.free(from, out) >= 1) return true;
+    }
+    Arrows.chest(o, out);
+    return false;
+  }
+
   /** An enemy lets go of what he aimed. */
   fire(by: Fighter, move: Move, to: Fighter): void {
     const { rng } = this.fight;
@@ -232,6 +244,8 @@ export class Arrows {
     const move: Move = { windup: 0, active: 1, recovery: 0, step: 0, ideal: 0, tell: m.tell, push: shot.push, heavy: !!shot.heavy, health: k(shot.health) * m.harm, posture: k(shot.posture) };
     const { from } = m;
     this.fight.strike(from, o, outcome, move, { at, way: m.way.clone(), head, name: m.kind });
+    // Whoever stands beside a man who drops with an arrow in him looks round.
+    if (o.dead && from.team === 0) for (const f of this.fight.foes(from)) if (!f.aware && f.reach(o) < 6 && this.fight.place.open(f.mover, o.mover)) f.notice = Math.min(0.95, f.notice + 0.45);
     if (outcome === 'hit') {
       if (shot.through) return;
       if (shot.frail) return void (m.state = 'gone');

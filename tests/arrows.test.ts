@@ -112,6 +112,31 @@ describe('the bow', () => {
   });
 });
 
+describe('a man behind a screen', () => {
+  /** Something in front of him, this high. */
+  const wall = (r: Range, top: number): void => {
+    const free = (a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): number => {
+      const k = (r.foe.z - 0.6 - a.z) / (b.z - a.z);
+      return k > 0 && k < 1 && a.y + (b.y - a.y) * k < top ? k : 1;
+    };
+    Object.assign(r.a.fight, { place: { ...r.a.fight.place, free, height: () => 0, open: () => true, hides: () => 0, way: () => 'straight' } });
+  };
+  it('is hit where he shows', () => {
+    const r = range('swordsman', 10);
+    wall(r, 1.42);
+    shoot(r, 80);
+    expect(r.blows.map((b) => b.outcome)).toEqual(['hit']);
+  });
+  it('is marked as covered when nothing of him shows', () => {
+    const r = range('swordsman', 10);
+    wall(r, 2.4);
+    r.a.hands.press('light');
+    r.a.hands.down.add('light');
+    r.a.run(60);
+    expect(r.me.archer!.covered).toBe(true);
+  });
+});
+
 describe('arrows that come at him', () => {
   const at = (move: string, answer: (r: Range, left: number) => void, far = 14): Range => {
     const r = range('archer', far, { bow: false });

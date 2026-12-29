@@ -190,7 +190,7 @@ export class Hud {
     const y = mine ? text.rows / 2 : (0.5 - p.y * 0.5) * text.rows;
     const full = a.pull >= 1;
     const head = a.mark && a.point.y > this.q.setFromMatrixPosition(a.mark.figure.skeleton.frames[Bone.neck]!).y + 0.02;
-    const ink: Ink = !this.fight.player.pack!.arrows ? 'red' : head ? 'yellow' : a.mark ? 'gold' : 'paper';
+    const ink: Ink = !this.fight.player.pack!.arrows ? 'red' : a.covered ? 'dim' : head ? 'yellow' : a.mark ? 'gold' : 'paper';
     const r = 13 - 7 * a.pull + (full ? 0.35 * Math.sin(time * 16) : 0) + 2.5 * (1 - smooth(0, 0.14, fresh.quiver));
     for (let i = 0; i < 4; i++) {
       const at = i / 4 + 0.125;

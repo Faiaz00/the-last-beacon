@@ -19,8 +19,12 @@ export class Archer {
   /** Where the arrow should go, and who stands there. */
   readonly point = new THREE.Vector3();
   mark: Fighter | null = null;
+  /** Something stands before every part of him. */
+  covered = false;
   private drawn = 0;
   private rest = 0;
+  /** Something broke the pull while his fingers stayed on the string. */
+  private again = false;
 
   constructor(private readonly me: Fighter) {}
 
@@ -51,6 +55,7 @@ export class Archer {
     const able = has && m.drawn && m.hand === 'none' && !me.act && !me.dead && !me.bound && (m.mode === 'ground' || m.mode === 'air' || m.mode === 'land');
     if (has && view.load < 1 && me.pack!.arrows > 0 && (able || me.act)) view.load = Math.min(1, view.load + 1 / BOW.load);
     if (!able) {
+      this.again = has && (this.again || this.drawing) && !!me.input.held?.('light');
       this.drawing = this.aiming = false;
       this.rest = this.drawn = 0;
       view.up = Math.max(0, view.up - 0.12);
@@ -58,8 +63,10 @@ export class Archer {
       if (me.act?.move?.shoot) this.look();
       return;
     }
-    // A long pull is aimed as well, unless his eyes are on somebody already.
-    this.aiming = me.input.block || (this.drawing && !me.target && (this.aiming || this.drawn > 0.3));
+    if (this.again && me.input.held?.('light') && me.pack!.arrows) this.press();
+    this.again = false;
+    // A long pull is aimed as well, unless his eyes or his arrow are on somebody already.
+    this.aiming = me.input.block || (this.drawing && !me.target && (this.aiming || (this.drawn > 0.3 && !this.mark)));
     if (this.rest > 0) this.rest--;
     if (this.busy) this.look();
     view.up = clamp(view.up + (this.busy ? 0.095 : -0.05), 0, 1);
@@ -98,6 +105,12 @@ export class Archer {
         this.mark = helped;
         Arrows.chest(helped, point);
       }
+    }
+    // Behind a screen only his neck and head show, so there it goes.
+    this.covered = false;
+    if (this.mark) {
+      const from = this.origin;
+      if (fight.place.free(from, point) < 1) this.covered = !fight.arrows.reach(from, this.mark, point);
     }
     const flat = Math.hypot(point.x - chest.x, point.z - chest.z);
     // Right in front of a wall the arrow still goes where he looks.
