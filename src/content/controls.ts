@@ -27,4 +27,4 @@ export const LOOK = {
   edge: 0.09, edgeSpeed: 2.4,
 } as const;
 /** A press stays waiting for this many frames until something can use it. */
-export const BUFFER_FRAMES = 8;
+export const BUFFER_FRAMES = 11;

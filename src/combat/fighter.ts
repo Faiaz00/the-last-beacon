@@ -8,7 +8,7 @@ import type { Kind } from '../content/fighters';
 import { GAIN, GUARD, WARDS, type GearName } from '../content/gear';
 import { CHARMS, ITEMS, type ItemName } from '../content/items';
 import { ARMS, WEAPONS, type Arms, type Edge } from '../content/weapons';
-import { STAMINA } from '../content/movement';
+import { MOVE, STAMINA } from '../content/movement';
 import { COMBAT, MOVES, total, type Move } from '../content/moves';
 import { clamp, smooth } from '../core/math';
 import type { Fight } from './fight';
@@ -457,6 +457,8 @@ export class Fighter {
     const free = !a || a.guarded;
     const cancel = free || (a.kind === 'attack' && a.name !== 'finisher' && a.name !== 'firstCut' && settled && (a.frame <= COMBAT.regret || after > COMBAT.cancel + bounce * 0.5)) || (a.kind === 'flinch' && a.frame > 14);
     const chain = free || (a.kind === 'attack' && a.name !== 'finisher' && a.name !== 'firstCut' && settled && after > COMBAT.chain + bounce);
+    // Pushing on ends the follow-through, so he never stands and waits for his own sword.
+    if (a?.kind === 'attack' && chain && after > (a.move!.heavy ? COMBAT.walk.heavy : COMBAT.walk.light) + bounce && Math.hypot(this.input.x, this.input.z) > 0.4 && m.mode === 'act') this.end();
     const grounded = m.mode === 'ground' || m.mode === 'act' || m.mode === 'land';
 
     if (cancel && a && (m.stamina ?? 1) > 0 && !m.winded && grounded && input.take('dodge')) {
@@ -490,7 +492,8 @@ export class Fighter {
       if (this.take()) return;
       if (this.resolve >= COMBAT.heal.resolve && this.health < this.kind.health) return this.suffer('heal', COMBAT.heal.frames, 0, 0, 0);
     }
-    if ((chain || !a) && grounded && (m.hand === 'none' || m.hand === 'guard')) {
+    // Hands are free in every gait, on the run, crouched and in the middle of a dash.
+    if ((chain || !a) && m.mode !== 'climb' && m.hand !== 'sheathe') {
       for (const [i, key] of (['weapon1', 'weapon2', 'weapon3'] as const).entries()) if (input.take(key)) this.wants = ARMS[i]!;
       // The mouse wheel goes round through all he carries.
       const by = input.take('nextWeapon') ? 1 : input.take('lastWeapon') ? -1 : 0;
@@ -531,7 +534,11 @@ export class Fighter {
     }
     if (!m.drawn || m.hand === 'draw') {
       if (m.drawn && m.handFrame > 6) return;
+      const near = foes.some((o) => this.reach(o) < COMBAT.assist.reach + 0.6);
+      // Nobody in reach: he draws without breaking his step. On the run he cuts out of the run.
+      if (!m.drawn && !near && (m.crouched || m.speed > 0.4 || m.mode !== 'ground')) return m.pull(MOVE.draw);
       m.drawn = true;
+      if (m.running && m.speed > 3.4) return this.attack(w.running);
       return this.attack(w.draw);
     }
     const weak = foes.find((o) => o.broken && this.reach(o) < COMBAT.finishReach && Math.abs(wrap(this.bearing(o) - m.heading)) < 1.6);
@@ -547,7 +554,7 @@ export class Fighter {
   private perform(a: Act, dt: number): void {
     const m = this.mover;
     const { drive } = m;
-    if (m.mode === 'ground' || m.mode === 'land') m.hold();
+    if (m.mode === 'ground' || m.mode === 'land') m.hold(this.mine && a.kind === 'attack' && a.name !== 'finisher');
     drive.x = drive.z = 0;
     const move = a.move;
     if (!move) {
@@ -687,7 +694,7 @@ export class Fighter {
     const from = move.out === 'run' ? 0 : move.through ? Math.max(0, move.windup - 3) : Math.max(0, move.windup - (move.step > 1.6 ? 13 : 8));
     if (f <= from + 1) {
       const d = t ? this.reach(t) : Infinity;
-      const want = t ? (move.through ? d + move.through : d - move.ideal) : Math.min(0.35 + move.step * 0.35, move.step);
+      const want = t ? (move.through ? d + move.through : d - move.ideal - Math.max(0, m.drift(a.aim))) : Math.min(0.35 + move.step * 0.35, move.step);
       a.travel = clamp(want, t ? 0 : 0.2, move.step);
       if (move.through && t && d > move.step - move.through) a.travel = move.step;
     }

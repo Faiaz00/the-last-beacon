@@ -17,6 +17,7 @@ export const GROUPS: Record<string, Test> = {
   'cape, guard': { group: ['veteran', 'brute'], danger: 5, gear: 3, bag: FULL },
   'beacon, three': { group: ['veteran', 'spearman', 'swordsman'], danger: 5, gear: 3, bag: FULL },
   naidan: { group: ['naidan'], danger: 3, gear: 2, bag: FULL },
+  'bare naidan': { group: ['naidan'], danger: 3, gear: 0 },
   masanari: { group: ['masanari'], danger: 4, gear: 2, bag: FULL },
   arslan: { group: ['arslan'], danger: 5, gear: 3, bag: FULL },
 };

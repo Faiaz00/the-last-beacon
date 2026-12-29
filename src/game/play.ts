@@ -54,6 +54,8 @@ export class Play {
   dark = false;
   /** Paused for the bag, the map and the rest of the book. */
   still = false;
+  /** Time slows down at once and comes back gently. Choosing a weapon only slows it while somebody is after him. */
+  private flow = 1;
   private readonly at = new THREE.Vector3();
   private readonly aim = new THREE.Vector3();
   private readonly base: { exposure: number; saturation: number };
@@ -146,7 +148,7 @@ export class Play {
 
   /** How fast the world runs right now. */
   get rate(): number {
-    return this.still ? 0 : this.wheel.open ? 0.12 : this.fight.rate;
+    return this.still ? 0 : this.flow;
   }
 
   step(dt: number): void {
@@ -347,6 +349,8 @@ export class Play {
     const me = world.player;
     const m = me.mover;
     me.seen(alpha, this.at);
+    const flow = Math.min(fight.rate, this.wheel.open && !this.calm ? 0.3 : 1);
+    this.flow = flow < this.flow ? flow : this.flow > 0.98 ? 1 : damp(this.flow, flow, 14, dt);
     const look = this.input.takeLook();
     if (this.still && (this.book.open || this.menu.open)) this.read(dt);
     if (this.wheel.open) this.wheel.push(look.x, look.y);

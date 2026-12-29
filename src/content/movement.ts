@@ -1,7 +1,7 @@
 /** How Toma moves. Metres, seconds, and frames at 60 per second. */
 export const MOVE = {
   walk: 2.1, run: 5.4, crouch: 1.25, guard: 1.75, beam: 1.2,
-  accelerate: 17, brake: 21, airControl: 4,
+  accelerate: 19, brake: 22, airControl: 4,
   turn: 13, turnRunning: 9,
   radius: 0.3, height: 1.75, stepUp: 0.42,
   gravity: 15, jump: 4.9, coyoteFrames: 5,
@@ -14,7 +14,9 @@ export const MOVE = {
   climb: { reach: 0.75, lowest: 0.45, vault: 1.15, highest: 2.45, vaultFrames: 27, climbFrames: 40, perMetre: 14 },
   /** Falls longer than this end in a roll or a heavy landing. */
   hardFall: 2.4, landFrames: 26,
-  draw: 26, sheathe: 40, guardSwitch: 8,
+  draw: 26, sheathe: 36, guardSwitch: 8,
+  /** How fast the speed he came in with dies away once an attack takes over, per second. */
+  coast: 13,
 } as const;
 
 /** Breath for running, dashing and jumping. Out of breath means no running until it is back to `ready`. */

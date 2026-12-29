@@ -65,6 +65,8 @@ export class Mover {
   private sinceEffort = 9;
   /** While something else steers him, such as an attack: speed, and where to turn. */
   readonly drive = { x: 0, z: 0, face: null as number | null, turn: 0, ghost: false };
+  /** Speed he brought into an attack. It carries him on for a moment. */
+  private readonly coast = { x: 0, z: 0 };
   private airTop: number = MOVE.run;
   private topY = 0;
   private sinceGround = 0;
@@ -91,9 +93,16 @@ export class Mover {
     return !!m && this.frame >= m.safeFrom && this.frame <= m.safeTo;
   }
 
-  /** Hands the body over to `drive`. */
-  hold(): void {
+  /** How far his old speed will still carry him along a direction. */
+  drift(angle: number): number {
+    return (this.coast.x * Math.sin(angle) + this.coast.z * Math.cos(angle)) / MOVE.coast;
+  }
+
+  /** Hands the body over to `drive`. With `keep` it does not stop dead. */
+  hold(keep = false): void {
     if (this.mode === 'act') return;
+    this.coast.x = keep ? this.vx : 0;
+    this.coast.z = keep ? this.vz : 0;
     this.crouched = false;
     this.running = false;
     this.enter('act', 0);
@@ -151,8 +160,10 @@ export class Mover {
       case 'roll': this.dash(dt, c); break;
       case 'climb': this.scale(); break;
       case 'act':
-        this.vx = this.drive.x;
-        this.vz = this.drive.z;
+        this.vx = this.drive.x + this.coast.x;
+        this.vz = this.drive.z + this.coast.z;
+        this.coast.x *= Math.exp(-MOVE.coast * dt);
+        this.coast.z *= Math.exp(-MOVE.coast * dt);
         if (this.drive.face !== null) this.turnTo(this.drive.face, this.drive.turn, dt);
         this.travel(dt);
         this.settle();
@@ -168,10 +179,9 @@ export class Mover {
     this.depth = Math.max(0, level - this.y);
   }
 
-  /** Pulls out a weapon while standing, walking or running. */
+  /** Pulls out a weapon in any gait: standing, walking, running or crouching. */
   pull(frames: number): void {
     this.drawn = true;
-    this.crouched = false;
     this.hand = 'draw';
     this.handFrame = 0;
     this.handFrames = frames;
@@ -193,9 +203,11 @@ export class Mover {
       this.handFrames = frames;
     };
     if (!this.drawn) {
-      if (c.take('weapon1') || c.take('light') || c.take('block')) {
+      const up = c.take('block');
+      if (up || c.take('weapon1') || c.take('light')) {
         this.drawn = true;
-        this.crouched = false;
+        // Only a block makes him stand up.
+        if (up) this.crouched = false;
         act('draw', MOVE.draw);
       }
       return;
@@ -248,9 +260,7 @@ export class Mover {
       if (this.spend(roll ? STAMINA.roll : STAMINA.dodge)) return this.startDash(roll ? 'roll' : 'dodge', c, push);
     }
 
-    let top: number = this.running ? MOVE.run : this.crouched ? MOVE.crouch : c.block || (c.face && this.drawn) ? MOVE.guard : MOVE.walk;
-    if (this.onBeam) top = Math.min(top, MOVE.beam);
-    top *= 1 - 0.55 * smooth(0.25, 1, this.depth);
+    const top = this.top(c);
     const tx = (push > 0.05 ? c.x : 0) * top;
     const tz = (push > 0.05 ? c.z : 0) * top;
     const dx = tx - this.vx;
@@ -265,6 +275,13 @@ export class Mover {
     else if (push > 0.05) this.turnTo(Math.atan2(c.x, c.z), this.running ? MOVE.turnRunning : MOVE.turn, dt);
     this.travel(dt);
     this.settle();
+  }
+
+  /** The fastest he may go right now. */
+  private top(c: Command): number {
+    let top: number = this.running ? MOVE.run : this.crouched ? MOVE.crouch : c.block || (c.face && this.drawn) ? MOVE.guard : MOVE.walk;
+    if (this.onBeam) top = Math.min(top, MOVE.beam);
+    return top * (1 - 0.55 * smooth(0.25, 1, this.depth));
   }
 
   private leave(): void {
@@ -390,14 +407,25 @@ export class Mover {
     const v = (m.distance / m.frames) * 60 * shape;
     this.vx = this.dirX * v;
     this.vz = this.dirZ * v;
+    // Whoever keeps pushing comes out of it already moving.
+    const push = Math.min(1, Math.hypot(c.x, c.z));
+    const on = push > 0.3 ? smooth(0.55, 1, t) : 0;
+    if (on > 0) {
+      this.running = c.run && push > 0.4 && !this.winded;
+      const top = this.top(c);
+      this.vx += (c.x * top - this.vx) * on;
+      this.vz += (c.z * top - this.vz) * on;
+    }
     if (this.mode === 'roll') this.turnTo(Math.atan2(this.dirX, this.dirZ), 24, dt);
     else if (c.face) this.turnTo(Math.atan2(c.face.x - this.x, c.face.z - this.z), MOVE.turn, dt);
     this.travel(dt);
     this.settle();
     if (this.mode === 'air' || this.frame < m.frames) return;
     this.sinceDodge = this.mode === 'dodge' ? 0 : 1e3;
-    this.vx *= 0.7;
-    this.vz *= 0.7;
+    if (!on) {
+      this.vx *= 0.7;
+      this.vz *= 0.7;
+    }
     this.enter('ground', 0);
   }
 

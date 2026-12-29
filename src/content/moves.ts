@@ -174,6 +174,8 @@ export const COMBAT = {
   temper: { after: 2, frames: 58 },
   /** Frames after a blow's last active frame in which the next light attack, a dodge or a parry may begin. */
   chain: 3, cancel: 5,
+  /** And from when walking on is enough to leave a light or a heavy attack. */
+  walk: { light: 8, heavy: 15 },
   /** Extra frames before the next cut when a guard stopped this one. */
   bounce: 9,
   /** The next cut of a combo must start within this many frames of the last. */

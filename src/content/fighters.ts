@@ -103,7 +103,7 @@ export const KINDS: Record<KindName, Kind> = {
     patience: [48, 110], cover: 0, back: 0.05, rush: 'clubCharge', riposte: 0, steady: 0.9,
   },
   naidan: {
-    name: 'Naidan', title: 'the Spear on the Shore', health: 680, posture: 260, weak: 'low', edges: [main(1.0, 2.05), main(-1.05, -0.5)], ring: [3.4, 4.6],
+    name: 'Naidan', title: 'the Spear on the Shore', health: 720, posture: 270, weak: 'low', edges: [main(1.0, 2.05), main(-1.05, -0.5)], ring: [3.4, 4.6],
     plans: [
       { moves: ['spearThrust', 'spearSecond'], from: 1.7, to: 4, weight: 4, delay: [0, 20] },
       { moves: ['spearThrust', 'spearDrive'], from: 1.7, to: 4, weight: 4, delay: [0, 14] },

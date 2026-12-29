@@ -90,8 +90,10 @@ export class Input {
     });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      if (!this.notch(e.deltaY)) return;
-      const code = e.deltaY < 0 ? 'WheelUp' : 'WheelDown';
+      // With Shift held, which is how he runs, some systems turn the wheel sideways.
+      const delta = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (!this.notch(delta)) return;
+      const code = delta < 0 ? 'WheelUp' : 'WheelDown';
       if (this.free) this.raw.push(code);
       else press(code);
     }, { passive: false });

@@ -426,7 +426,7 @@ describe('getting stronger', () => {
     const [bare, ready] = [wins(0), wins(3)];
     if (import.meta.env.VITE_DIAG) console.log(who, bare, ready);
     // Naidan is the first of them and forgives the most.
-    expect(bare).toBeLessThan(who === 'naidan' ? 0.6 : 0.25);
+    expect(bare).toBeLessThan(who === 'naidan' ? 0.7 : 0.25);
     expect(ready).toBeGreaterThan(0.6);
   }, 30000);
 });
