@@ -56,6 +56,26 @@ describe('walking', () => {
     expect(m.depth).toBeGreaterThan(0.8);
     expect(m.depth).toBeLessThan(MOVE.wade + 0.02);
   });
+  it('walks along the edge of deep water instead of sticking to it', () => {
+    const wet = (): number => 0;
+    for (const side of [1, -1]) {
+      const m = new Mover(new Solids({ height: (_, z) => -Math.max(0, z) * 0.2 }), wet);
+      m.place(0, 5.4, 0);
+      run(m, 240, press({ x: side * Math.SQRT1_2, z: Math.SQRT1_2 }));
+      expect(m.x * side, 'along a shore').toBeGreaterThan(3);
+      expect(m.depth).toBeLessThan(MOVE.wade + 0.02);
+      // A jetty with a drop on three sides.
+      const s = new Solids({ height: () => -4 });
+      s.add({ kind: 'box', x: 0, z: 0, turn: 0, hx: 6, hz: 2, y0: -4, y1: 0.4 });
+      const j = new Mover(s, wet);
+      j.place(0, 1.5, 0, 0.4);
+      run(j, 90, press({ x: side * Math.SQRT1_2, z: Math.SQRT1_2 }));
+      expect(j.x * side, 'along a jetty').toBeGreaterThan(1.5);
+      expect(j.y).toBeCloseTo(0.4, 3);
+      run(j, 300, press({ x: side * Math.SQRT1_2, z: Math.SQRT1_2 }));
+      expect(j.y, 'never off its end').toBeCloseTo(0.4, 3);
+    }
+  });
 });
 
 describe('dodging and jumping', () => {

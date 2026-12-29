@@ -51,6 +51,9 @@ export interface Grip extends Spot {
 /** Turns an angle into -pi to pi. */
 export const wrap = (a: number): number => a - TAU * Math.round(a / TAU);
 
+/** How far he turns aside, a little more each time, when the water ahead is too deep. */
+const ASIDE = [0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1, -1, 1.2, -1.2];
+
 /** Position, speed and state of one body. Knows nothing about drawing. */
 export class Mover {
   x = 0;
@@ -381,11 +384,23 @@ export class Mover {
       }
     }
     const deep = (px: number, pz: number): number => this.waterLevel(px, pz) - this.solids.floor(px, pz, this.y, MOVE.stepUp).y;
-    const now = deep(this.x, this.z);
-    if (now > MOVE.wade && now > deep(x, z)) {
-      this.x = x;
-      this.z = z;
-      this.vx = this.vz = 0;
+    const most = Math.max(MOVE.wade, deep(x, z));
+    if (deep(this.x, this.z) > most) {
+      // Along the edge, as close to where he wanted as the water lets him.
+      const [mx, mz] = [this.x - x, this.z - z];
+      const found = ASIDE.some((a) => {
+        const [c, k] = [Math.cos(a), Math.sin(a)];
+        const pace = Math.min(1, c * 1.5);
+        this.x = x + (mx * c - mz * k) * pace;
+        this.z = z + (mx * k + mz * c) * pace;
+        this.solids.push(this, MOVE.radius, MOVE.height, MOVE.stepUp);
+        return deep(this.x, this.z) <= most;
+      });
+      if (!found) {
+        this.x = x;
+        this.z = z;
+        this.vx = this.vz = 0;
+      }
     }
     if (dt > 0) {
       // Speed is what really happened, so walking into a wall does not swing the legs.
