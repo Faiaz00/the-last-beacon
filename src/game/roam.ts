@@ -47,7 +47,7 @@ export class Roam {
   /** The last man struck out of the dark, and where the last one fell. */
   private struck: Fighter | null = null;
   private fell = { x: 0, y: 0, z: 0 };
-  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; chest: { chest: Chest; opens: boolean }; talk: { person: Person }; line: null; lit: null; work: { work: Work; at: number }; road: { exit: Exit }; coins: { n: number } }>();
+  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; chest: { chest: Chest; opens: boolean }; talk: { person: Person }; line: null; lit: null; work: { work: Work; at: number }; soon: { work: Work; at: number }; road: { exit: Exit }; coins: { n: number } }>();
   readonly people: { person: Person; actor: Actor }[];
   /** Which roads had a barrier when he came in, in the order they were built. */
   private readonly barred: readonly PlaceId[];
@@ -247,7 +247,9 @@ export class Roam {
       const w = place.works![todo]!;
       return { text: w.text, sign: w.kind, act: () => this.work(w, todo) };
     }
-    const near = this.people.find((p) => !p.actor.hidden && this.loose(p.person) && this.distance(p.actor.mover.x, p.actor.mover.z) < 2.3);
+    const soon = place.works?.findIndex((w, i) => w.early && !journey.worked(place.id, i) && this.distance(w.x, w.z) < w.reach) ?? -1;
+    if (soon >= 0) return { text: 'not yet', sign: place.works![soon]!.kind, act: () => this.tooSoon(place.works![soon]!) };
+    const near = this.people.find((p) => !p.actor.hidden && this.loose(p.person) && this.distance(p.actor.mover.x, p.actor.mover.z) < 2.3 && Math.abs(p.actor.mover.y - this.fight.player.mover.y) < 2);
     if (near) return { text: `speak to ${near.person.name}`, sign: 'speak', act: () => this.speak(near.person) };
     const { fire } = place;
     if (fire && !journey.lit && this.distance(fire.x, fire.z) < fire.reach) {
@@ -270,6 +272,15 @@ export class Roam {
     this.did('wood');
     this.keep();
   }
+
+  /** He lays a hand on it and thinks better of it. A bell hums a little all the same. */
+  private tooSoon(w: Work): void {
+    if (this.frame - this.touched < 240) return;
+    this.touched = this.frame;
+    this.hud.say('Toma', w.early!, 3.6);
+    this.events.emit('soon', { work: w, at: this.world.terrain.height(w.x, w.z) });
+  }
+  private touched = -240;
 
   /** Something to be done here whose turn has come. */
   private due(i: number): boolean {
@@ -464,6 +475,7 @@ export class Roam {
       this.spill = this.spill.filter((s) => s.at > this.clock);
       for (const s of now) s.act();
     }
+    this.bout.polite = !!this.said;
     this.shine();
     if (this.frame % 30 === 0) this.gather();
     if (this.frame % 12 === 1) this.aim();

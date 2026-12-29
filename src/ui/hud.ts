@@ -44,6 +44,8 @@ export class Hud {
   /** Signs that appear in the middle for a moment. Some then fly to the corner they belong to. */
   private pops: { what: Emblem; ink: Ink; age: number; to: 'food' | 'purse' | null; no: boolean }[] = [];
   private lines: { who: string; text: string; left: number }[] = [];
+  /** When somebody was last told to wait for his turn. */
+  private hushed = -9;
   private card: { title: string; under: string; left: number } | null = null;
   /** Seconds the skills stay in view after they mattered, and how far they are out. */
   private busy = 0;
@@ -100,6 +102,11 @@ export class Hud {
       // He tried to stop what cannot be stopped.
       if (b.outcome === 'hit' && b.tell === 'red') this.learnt.dodge = Math.min(this.learnt.dodge, LEARNT - 1);
       if (b.outcome === 'hit' || b.outcome === 'block') this.fresh.block = 0;
+    });
+    bout.events.on('aside', ({ who, text }) => {
+      if (this.time - this.hushed < 9) return;
+      this.hushed = this.time;
+      this.say(who.kind.name, text, 3.4);
     });
     bout.events.on('camp', ({ camp }) => {
       this.busy = 6;

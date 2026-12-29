@@ -326,6 +326,8 @@ export class Fight {
       // It is not his turn. He turns the blade away without looking up.
       if (!far) f.act!.bounced = true;
       f.pause = o.pause = 3;
+      if (!o.mover.drawn) o.mover.pull(12);
+      else o.suffer('deflect', 26, f.x - o.x, f.mover.z - o.z, 0);
       this.events.emit('blow', { from: f, to: o, outcome: 'block', heavy: false, move: far?.name ?? f.act!.name, tell: move.tell, at: this.at.clone(), way: far?.way ?? this.wayOf(f), suited: false, unseen: false, crit: false, health: 0, ...(far ? { far: true, head: false } : {}) });
       return;
     }

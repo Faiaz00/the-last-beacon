@@ -289,6 +289,12 @@ export const bell: Voice = (k, out, t) => {
   k.hiss('lowpass', t, 1100, 0.8, 0.1, k.env(t, 0.001, 0.5, 0.06, out));
   for (const [r, level, long] of [[0.5, 0.5, 9], [0.502, 0.3, 9], [1, 0.42, 7], [1.19, 0.2, 4.5], [1.5, 0.13, 3.4], [2.02, 0.16, 2.8], [2.71, 0.08, 1.8], [3.4, 0.05, 1]] as const) k.tone('sine', t, 146 * r, long, k.env(t, 0.004, level, long * 0.9, out));
 };
+/** A knuckle on bronze: it knows its note, but keeps it. */
+export const hum: Voice = (k, out, t) => {
+  k.tone('triangle', t, 210, 0.08, k.env(t, 0.001, 0.4, 0.05, out), 130, 0.05);
+  k.tone('sine', t, 146, 0.9, k.env(t, 0.004, 0.2, 0.7, out));
+  k.tone('sine', t, 174, 0.5, k.env(t, 0.004, 0.08, 0.4, out));
+};
 /** Wood splits, iron falls, hinges complain. */
 export const unlock: Voice = (k, out, t) => {
   for (let i = 0; i < 4; i++) {

@@ -182,6 +182,7 @@ export class Sound {
         } else this.at(work.x, at + 1, work.z, work.kind === 'burn' ? V.blaze : V.unlock, 1.2);
         if (work.camp !== undefined) this.ui(V.horn, work.kind === 'ring' ? 2.4 : 0.9, 0.7);
       }),
+      roam.events.on('soon', ({ work, at }) => this.at(work.x, at + 1.4, work.z, work.kind === 'ring' ? V.hum : V.thud(0.7), 0.8)),
       roam.events.on('chest', ({ chest, opens }) => {
         this.at(chest.x, chest.y + 0.4, chest.z, V.lid(opens ? RANKS.indexOf(chest.def.rarity) : -1), 1.1);
       }),

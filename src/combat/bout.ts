@@ -47,6 +47,8 @@ export interface Camp {
   /** Said when they notice him, and when the last of them falls. */
   line?: string;
   farewell?: string;
+  /** Said to whoever strikes at him before it is his turn. */
+  aside?: string;
   /** The last words of a great opponent. */
   last?: string;
 }
@@ -78,13 +80,23 @@ export class Bout {
   hush = 0;
   readonly brains: Brain[];
   readonly cleared: Set<number>;
-  readonly events = new Events<{ camp: { index: number; camp: Camp }; cleared: { index: number; camp: Camp }; lost: null; again: null }>();
+  readonly events = new Events<{ camp: { index: number; camp: Camp }; cleared: { index: number; camp: Camp }; lost: null; again: null; aside: { who: Fighter; text: string } }>();
   deaths = 0;
   /** Nobody comes and nobody looks up, while the first page is open. */
   private resting = false;
   set asleep(on: boolean) {
     this.resting = on;
     for (const b of this.brains) b.blind = on;
+  }
+  /** He is speaking to somebody. Nobody new comes or notices him until they are done. */
+  private manners = false;
+  set polite(on: boolean) {
+    if (on === this.manners) return;
+    this.manners = on;
+    for (const b of this.brains) {
+      b.blind = on || this.resting;
+      if (on && !b.me.aware) b.me.notice = 0;
+    }
   }
   private readonly delay: number;
   private readonly inTurn: boolean;
@@ -115,6 +127,10 @@ export class Bout {
       const i = this.home.get(who);
       if (i === undefined) return;
       for (const f of this.members(i)) fight.wake(f);
+    });
+    fight.events.on('blow', ({ to }) => {
+      const text = to.kept ? this.camps[this.home.get(to) ?? -1]?.aside : undefined;
+      if (text) this.events.emit('aside', { who: to, text });
     });
     // Steel on steel carries a long way, a knife in the dark does not.
     fight.events.on('blow', (b) => {
@@ -185,7 +201,7 @@ export class Bout {
         const f = this.fight.fighters[w.enemy + 1]!;
         if (kept && !this.player.dead && this.player.reach(f) < Bout.NEAR) for (const g of this.members(c.after)) if (!g.aware) this.fight.wake(g);
         f.kept = kept;
-        this.brains[w.enemy]!.blind = kept || this.resting;
+        this.brains[w.enemy]!.blind = kept || this.resting || this.manners;
       }
     });
   }
@@ -289,7 +305,7 @@ export class Bout {
       this.go('lost');
       this.events.emit('lost', null);
     }
-    if (!player.dead) for (const n of [...this.coming]) if (--n.in <= 0) this.summon(n.camp);
+    if (!player.dead && !this.manners) for (const n of [...this.coming]) if (--n.in <= 0) this.summon(n.camp);
     switch (this.phase) {
       case 'calm':
       case 'won':

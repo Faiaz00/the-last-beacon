@@ -6,7 +6,7 @@ import { figure, Hands, STEP } from './bot';
 
 const CAMPS: Camp[] = [
   { title: 'guard', who: [{ enemy: 0, x: 24, z: 22, heading: 0 }] },
-  { title: 'captain', boss: true, after: 0, who: [{ enemy: 1, x: 0, z: 9, heading: Math.PI }] },
+  { title: 'captain', boss: true, after: 0, aside: 'Wait.', who: [{ enemy: 1, x: 0, z: 9, heading: Math.PI }] },
 ];
 function yard() {
   const solids = new Solids({ height: () => 0 });
@@ -65,6 +65,33 @@ describe('a captain whose turn has not come', () => {
     bout.summon(1, 60);
     for (let i = 0; i < 70; i++) bout.step();
     expect(fight.fighters.slice(1).map((f) => f.away)).toEqual([false, false]);
+  });
+});
+
+describe('good manners', () => {
+  it('nobody new notices him while he speaks to somebody, and afterwards they do', () => {
+    const y = yard();
+    y.bout.polite = true;
+    // Right before the guard's eyes.
+    y.fight.player.mover.place(24, 27, Math.PI);
+    for (let i = 0; i < 300; i++) (y.bout.polite = true), y.run(1);
+    expect([y.guard.aware, y.guard.notice]).toEqual([false, 0]);
+    y.bout.polite = false;
+    y.run(200);
+    expect(y.guard.aware).toBe(true);
+  });
+  it('a captain says why he does not fight yet', () => {
+    const y = yard();
+    const said: string[] = [];
+    y.bout.events.on('aside', ({ text }) => said.push(text));
+    y.fight.player.mover.place(0, 7.6, 0);
+    y.run(10);
+    for (let i = 0; i < 4 && !said.length; i++) {
+      y.fight.player.attack('running');
+      y.run(50);
+    }
+    expect(said[0]).toBe('Wait.');
+    expect(y.captain.health).toBe(y.captain.kind.health);
   });
 });
 

@@ -106,6 +106,8 @@ export interface Work {
   text: string;
   /** What Toma says when it is done. */
   line?: string;
+  /** What he says when he tries it before its turn. */
+  early?: string;
   /** Who comes because of it. */
   camp?: number;
 }
@@ -276,7 +278,7 @@ export const PLACES: Record<PlaceId, Place> = {
     enemies: ['spearman', 'swordsman', 'masanari', 'spearman', 'veteran', 'archer', 'marksman'],
     camps: [
       { title: 'The sweepers', who: [{ enemy: 0, x: bend(13.6) - 0.7, z: 13.6, heading: 2.9 }, { enemy: 1, x: bend(10.6) + 0.8, z: 10.6, heading: Math.PI, walk: [[bend(10.6) + 0.8, 10.6], [bend(14) + 0.9, 14]] }], line: 'He said you would come. He said let you tire yourself.', farewell: 'I am not tired.' },
-      { title: 'Kuga Masanari', key: 'goldKey', boss: true, after: 0, who: [{ enemy: 2, x: 0, z: -6.2, heading: 0 }], line: 'They have thirty-one of our men, Toma. As long as I show them the paths, those men live.', last: 'The cape. Arslan keeps them on the cape. All thirty-one. Bring them home.', farewell: 'All of them, Captain.' },
+      { title: 'Kuga Masanari', key: 'goldKey', boss: true, after: 0, who: [{ enemy: 2, x: 0, z: -6.2, heading: 0 }], line: 'They have thirty-one of our men, Toma. As long as I show them the paths, those men live.', aside: 'My men first. Then you and I.', last: 'The cape. Arslan keeps them on the cape. All thirty-one. Bring them home.', farewell: 'All of them, Captain.' },
       { title: 'The tea room', tower: true, who: [{ enemy: 3, ...on(TOWERS.bamboo, 0, 0.6, 0.6, 0.2) }], line: 'The captain takes his tea at noon. You are early.', farewell: 'The water is still hot.' },
       { title: 'The sword room', tower: true, who: [{ enemy: 4, ...on(TOWERS.bamboo, 1, -0.5, -2, 0) }], line: 'He practises here. He lets us watch.', farewell: 'They watched well.' },
       { title: 'Bows in the bamboo', needs: 'bow', who: [{ enemy: 5, ...on(TOWERS.bamboo, 2, 0, 3.4), hold: true }, { enemy: 6, ...up('bamboo', 0) }], line: 'Do not move. You will not hear it.', farewell: 'I heard it.' },
@@ -301,7 +303,7 @@ export const PLACES: Record<PlaceId, Place> = {
     enemies: ['veteran', 'brute', 'arslan', 'swordsman', 'veteran', 'marksman', 'archer', 'thrower'],
     camps: [
       { title: 'The honour guard', key: 'bronzeKey', who: [{ enemy: 0, x: -11, z: 8.6, heading: 1.2 }, { enemy: 1, x: -8.4, z: 6, heading: -1.4 }], line: 'The Noyan is busy. You may die here instead.', farewell: 'He can see me now.' },
-      { title: 'Arslan Noyan', boss: true, after: 0, who: [{ enemy: 2, x: 4, z: -7.5, heading: -0.6 }], line: 'I left one beacon standing. I knew that you would come back to it.', last: 'One fire. All this for one fire.', farewell: 'It was the whole of my order.' },
+      { title: 'Arslan Noyan', boss: true, after: 0, who: [{ enemy: 2, x: 4, z: -7.5, heading: -0.6 }], line: 'I left one beacon standing. I knew that you would come back to it.', aside: 'You have not earned this yet.', last: 'One fire. All this for one fire.', farewell: 'It was the whole of my order.' },
       { title: 'The map room', tower: true, who: [{ enemy: 3, ...on(TOWERS.cape, 0, -1.1, 0.9, 0.2) }], line: 'You are not on the list.', farewell: 'There was no list.' },
       { title: 'The letter room', tower: true, who: [{ enemy: 4, ...on(TOWERS.cape, 1, -0.5, -2, 0) }], line: 'Do you know how long it takes to write to a khan?', farewell: 'He can start again.' },
       { title: 'The Noyan\'s bows', needs: 'bow', who: [{ enemy: 5, x: -22, z: -9.6, up: 5.6, heading: 0.9, hold: true }, { enemy: 6, ...on(TOWERS.cape, 2, 0, 3.4), hold: true }, { enemy: 7, x: 17.6, z: 1.4, heading: -1.2 }], line: 'One arrow for every step he takes.', farewell: 'I took more steps than they had arrows.' },
@@ -403,9 +405,9 @@ export const PLACES: Record<PlaceId, Place> = {
       },
     ],
     works: [
-      { kind: 'burn', x: OIL[0]!.x, z: OIL[0]!.z, reach: 3, text: 'burn the ship', line: 'One.', camp: 1 },
-      { kind: 'burn', x: OIL[1]!.x, z: OIL[1]!.z, reach: 3, text: 'burn the ship', line: 'It was a good ship. That is the trouble with it.', camp: 2 },
-      { kind: 'burn', x: OIL[2]!.x, z: OIL[2]!.z, reach: 3, text: 'burn the ship', line: 'Nobody rows this one again.', camp: 3 },
+      { kind: 'burn', x: OIL[0]!.x, z: OIL[0]!.z, reach: 3, text: 'burn the ship', line: 'One.', early: 'Not yet. People first, then ships.', camp: 1 },
+      { kind: 'burn', x: OIL[1]!.x, z: OIL[1]!.z, reach: 3, text: 'burn the ship', line: 'It was a good ship. That is the trouble with it.', early: 'Not yet. People first, then ships.', camp: 2 },
+      { kind: 'burn', x: OIL[2]!.x, z: OIL[2]!.z, reach: 3, text: 'burn the ship', line: 'Nobody rows this one again.', early: 'Not yet. People first, then ships.', camp: 3 },
       { kind: 'free', x: ROWER[0], z: ROWER[1], turn: ROWER[2], reach: 2.6, text: 'open the cage' },
     ],
     towers: [TOWERS.harbour],
@@ -445,7 +447,7 @@ export const PLACES: Record<PlaceId, Place> = {
         ],
       },
     ],
-    works: [{ kind: 'ring', x: BELL_AT[0], z: BELL_AT[1], turn: BELL_AT[2], reach: 3.4, text: 'strike the bell', line: 'Wake up.', camp: 1 }],
+    works: [{ kind: 'ring', x: BELL_AT[0], z: BELL_AT[1], turn: BELL_AT[2], reach: 3.4, text: 'strike the bell', line: 'Wake up.', early: 'Not yet. Enshin should hear of it before the whole hill does.', camp: 1 }],
     towers: [TOWERS.temple],
     chests: [{ x: -14, z: -20, turn: 0.7, rarity: 'common' }, { x: 18, z: -15, turn: -0.8, rarity: 'fine' }, { ...top(TOWERS.temple, -1.9, 3.3), rarity: 'relic', prize: { charm: 'tideEdge' } }],
     bounds: { x: 0, z: 5, r: 34 },
