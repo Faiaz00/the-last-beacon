@@ -68,6 +68,10 @@
   - Playtest round four is fixed: bars, marksman, arrow count, tower stairs, straw at the cape, fires you could stand in, the bar across the window.
   - Playtest round five is fixed: a talk marked `passing` does not count as having spoken (Sada), `journey.way` keeps to open roads, lines that fit the moment, an arrow for the wood, road names readable before red leaves.
   - Draw time of the busiest yard picture with the new bodies: 3.5 ms. Measure with nothing else running, a second game on the same machine doubles it.
+- **Bag and upgrades in symbols**
+  - `src/ui/goods.ts` draws both: `shelf()` says what lies where, `beside()` finds the neighbour for the keys, one panel on the right looks at a thing closely. `book.ts` keeps the pages, keys and mouse.
+  - A rim in pieces is a level or a number, a bar with `+` is what a step or food would add. `GEAR[x].stats(level)` gives the bars, `STEPS` the sign of each step, every charm has an emblem under its own name.
+  - `tests/book.test.ts`: all things can be reached, nothing overlaps. `node tools/book.mjs` plays the pages with keys and mouse.
 
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
@@ -101,7 +105,7 @@ With the towers, stands and shooters the same machine under other load measured,
   - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `journey.mjs works` does every large objective. `boss.mjs` fights the three bosses. `pace.mjs` times every place with everybody awake.
 
 ## Next
-1. Bag and upgrades pages in the style of the new interface: chains of level emblems, one detail panel, fewer words. Trim the how-to-play text.
+1. Trim the how-to-play text, in the manner of the bag.
 2. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
 3. Then M4 of the spec, as far as the island does not cover it already.
 
