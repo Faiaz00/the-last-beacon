@@ -178,6 +178,14 @@ interface Opening {
   y1: number;
 }
 
+/** The way through a floor for the stairs that arrive there, on the side they come up. */
+export const holeOf = (half: number): { x0: number; z0: number; z1: number } => ({ x0: half - WALL - STAIR.half * 2 - 0.08, z0: STAIR.to + 0.02, z1: 1.55 });
+/** The beams under a floor, whose stairs arrive on this side. */
+export function joists(half: number, side: number): { x: number; z: number; half: number }[] {
+  const { x0, z0, z1 } = holeOf(half);
+  return Array.from({ length: 7 }, (_, i) => (i - 3) * 1.15).map((z) => (z > z0 - 0.1 && z < z1 + 0.1 ? { x: (side * (x0 - half)) / 2, z, half: (half + x0) / 2 } : { x: 0, z, half }));
+}
+
 /** Walls, floors, stairs, roofs and everything he can hold on to. */
 export function tower(b: MeshBuilder, solids: Solids, t: Tower, h: H, rng: Rng): void {
   const y = h(t.x, t.z);
@@ -228,12 +236,13 @@ export function tower(b: MeshBuilder, solids: Solids, t: Tower, h: H, rng: Rng):
     if (l > 0) {
       const s = sideOf(l - 1);
       const inX = W - WALL;
-      const hole = { x0: W - WALL - STAIR.half * 2 - 0.08, z0: STAIR.to + 0.02, z1: 1.55 };
+      const hole = holeOf(W);
       const y0 = f - SLAB * 2;
       slab((-s * (inX - hole.x0)) / 2 + (s * 0), 0, y0, (inX + hole.x0) / 2, SLAB * 2, W - 0.02, pale);
       slab(s * ((hole.x0 + inX) / 2), (hole.z1 + W) / 2, y0, (inX - hole.x0) / 2, SLAB * 2, (W - hole.z1) / 2, pale);
       slab(s * ((hole.x0 + inX) / 2), (hole.z0 - W) / 2, y0, (inX - hole.x0) / 2, SLAB * 2, (hole.z0 + W) / 2, pale);
-      for (let i = -3; i <= 3; i++) slab(0, i * 1.15, y0 - 0.16, W, 0.16, 0.07, wood, false);
+      // The beams that carry it stop where the stairs come through.
+      for (const { x, z, half } of joists(W, s)) slab(x, z, y0 - 0.16, half, 0.16, 0.07, wood, false);
       // A rail keeps people out of the hole.
       const mid = (hole.z0 + hole.z1) / 2;
       const long = (hole.z1 - hole.z0) / 2;

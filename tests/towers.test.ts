@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MeshBuilder } from '../src/actors/builder';
 import { Mover, REST_COMMAND, type Command } from '../src/actors/mover';
 import { PLACE_IDS, PLACES } from '../src/content/places';
-import { floorOf, furnish, inside, tower, wayTo, type Tower } from '../src/content/towers';
+import { holeOf, joists, floorOf, furnish, inside, tower, wayTo, type Tower } from '../src/content/towers';
 import type { Action } from '../src/content/controls';
 import { Rng } from '../src/core/rng';
 import { Solids } from '../src/world/solids';
@@ -98,6 +98,13 @@ describe.each(all)('the tower in %s', (id, t) => {
       expect(m.y, `floor ${l}, leaning ${out}`).toBeCloseTo(floorOf(l + 1), 1);
       const [dx, dz] = [m.x - t.x, m.z - t.z];
       expect(Math.max(Math.abs(dx * Math.cos(t.turn) - dz * Math.sin(t.turn)), Math.abs(dx * Math.sin(t.turn) + dz * Math.cos(t.turn)))).toBeLessThan(t.half);
+    }
+  });
+  it('has no beam across a stair opening', () => {
+    for (const side of [-1, 1]) {
+      const hole = holeOf(t.half);
+      const across = joists(t.half, side).filter((j) => j.z > hole.z0 && j.z < hole.z1 && Math.max(side * (j.x + j.half), side * (j.x - j.half)) > hole.x0 + 0.01);
+      expect(across).toEqual([]);
     }
   });
   it('has its straw where he can get to', () => {
