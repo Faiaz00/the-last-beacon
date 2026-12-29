@@ -176,13 +176,16 @@ export class Input {
     addEventListener('keyup', (e) => this.down.lift(e.code));
     addEventListener('blur', () => this.away());
     document.documentElement.addEventListener('mouseleave', () => (this.pointer.inside = false));
-    let since = 0;
+    let since: number | null = null;
     document.addEventListener('pointerlockchange', () => {
       if (this.locked) {
         this.refused = 0;
         return void (since = performance.now());
       }
+      // A browser that refuses also reports a change. Only what was held can be let go.
+      if (since === null) return;
       const brief = performance.now() - since < 300;
+      since = null;
       this.release();
       if (this.free) return;
       this.rest = performance.now() + 1400;

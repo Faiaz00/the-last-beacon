@@ -31,6 +31,17 @@ const calm = (t) => t.page.evaluate(() => { for (const f of window.beacon.play.f
 const unlock = (t) => t.page.evaluate(async () => { const c = document.querySelector('canvas'); c.requestPointerLock = undefined; const { input } = window.beacon.play; const f = input.onLetGo; input.onLetGo = () => {}; document.exitPointerLock(); await new Promise((r) => setTimeout(r, 200)); input.onLetGo = f; });
 
 const checks = {
+  async refused(t) {
+    // The browser will not hold the mouse: the game goes on without it.
+    await unlock(t);
+    await t.page.evaluate(() => { const c = document.querySelector('canvas'); c.requestPointerLock = () => { document.dispatchEvent(new Event('pointerlockchange')); return Promise.reject(new Error('no')); }; });
+    const a = await t.read();
+    await t.page.keyboard.down('w');
+    await t.page.waitForTimeout(900);
+    await t.page.keyboard.up('w');
+    const b = await t.read();
+    return [went(a, b) > 1 && !b.still, `the browser refuses to hold the mouse: he walked ${went(a, b).toFixed(1)} m and the game ${b.still ? 'paused' : 'went on'}`];
+  },
   async edge(t) {
     await unlock(t);
     await t.page.mouse.move(640, 360);
