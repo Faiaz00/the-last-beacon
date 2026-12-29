@@ -31,3 +31,13 @@
 {"at":"2026-12-29T23:17:13.806Z","kind":"bug","who":"director","title":"The game pauses by itself when the browser will not hold the mouse","bad":"blocks","how":"node tools/hands.mjs refused","seen":"every time"}
 {"at":"2026-12-29T23:17:13.833Z","kind":"move","id":10,"to":"solved","by":"director","note":"only a mouse that was held can be let go"}
 {"at":"2026-12-29T23:17:13.855Z","kind":"move","id":10,"to":"checked","by":"director","note":"tools/hands.mjs refused"}
+{"at":"2026-12-29T23:17:40.423Z","kind":"task","key":"studio","title":"This workshop page","state":"done"}
+{"at":"2026-12-29T23:17:40.451Z","kind":"task","key":"team","title":"A playtester for each area, with real keys","state":"done"}
+{"at":"2026-12-29T23:17:40.474Z","kind":"task","key":"finds","title":"Repair what the team finds","state":"now"}
+{"at":"2026-12-29T23:17:40.496Z","kind":"task","key":"round1","title":"First round of the whole team","state":"now","group":"This round"}
+{"at":"2026-12-29T23:18:39.497Z","kind":"move","id":9,"to":"fixing","by":"director","note":"becomes a last stand: three waves while the fire grows"}
+{"at":"2026-12-29T23:24:42.225Z","kind":"task","key":"stand","title":"A last stand at the beacon while the fire grows","state":"now","group":"This round"}
+{"at":"2026-12-29T23:24:42.406Z","kind":"task","key":"trial","title":"Three levels of challenge: calm, even, fierce","state":"now","group":"This round"}
+{"at":"2026-12-29T23:25:20.521Z","kind":"task","key":"seal","title":"A seal shows how well each fight was fought","state":"now","group":"This round"}
+{"at":"2026-12-29T23:28:23.688Z","kind":"task","key":"how","title":"How to play in pictures instead of text","state":"done","group":"This round"}
+{"at":"2026-12-29T23:29:07.842Z","kind":"task","key":"more","title":"Once more: a second, harder journey with everything kept","state":"now","group":"This round"}
