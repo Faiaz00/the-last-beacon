@@ -53,7 +53,7 @@ const main = (from: number, to: number): Edge => ({ bone: Bone.weapon, from, to 
 export const KINDS: Record<KindName, Kind> = {
   toma: { name: 'Toma', health: 100, posture: 100, weak: null, edges: [main(0.16, 0.96)], ring: [0, 0], plans: [], patience: [0, 0], cover: 0, back: 0, rush: 'running', riposte: 0 },
   swordsman: {
-    name: 'Swordsman', health: 58, posture: 100, weak: 'middle', edges: [main(0.14, 0.9)], ring: [2.5, 3.4],
+    name: 'Swordsman', health: 55, posture: 100, weak: 'middle', edges: [main(0.14, 0.9)], ring: [2.5, 3.4],
     plans: [
       { moves: ['sabreSlash', 'sabreReturn'], from: 0, to: 2.5, weight: 5, delay: [6, 24] },
       { moves: ['sabreSlash'], from: 0, to: 2.5, weight: 2 },

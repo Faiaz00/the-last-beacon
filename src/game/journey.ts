@@ -46,6 +46,11 @@ export class Journey implements Facts {
   /** How often he has walked in somewhere. */
   visits = 0;
 
+  /** There is something to go on with. */
+  get begun(): boolean {
+    return this.visited.size > 1 || this.cleared.size > 0 || this.taken.size > 0;
+  }
+
   constructor(private readonly store: Store | null) {
     this.read();
   }

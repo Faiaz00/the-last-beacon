@@ -19,6 +19,8 @@ export class Brain implements Command {
   post: { x: number; z: number; heading: number; walk: readonly (readonly [number, number])[] } = { x: 0, z: 0, heading: 0, walk: [] };
   /** Cannot be surprised: sees anyone who comes near, whichever way he looks. */
   watchful = false;
+  /** Notices nobody. */
+  blind = false;
   private leg = 0;
   private rests = 60;
   private glance = 0;
@@ -70,7 +72,7 @@ export class Brain implements Command {
     const d = me.reach(foe);
     const S = SENSES;
     let gain = 0;
-    if (!foe.dead && d < 22) {
+    if (!foe.dead && d < 22 && !this.blind) {
       const open = fight.place.open(me.x, me.z, foe.x, foe.z);
       const grass = fight.place.hides(foe.x, foe.z);
       const range = m.crouched ? lerp(S.crouched, S.grass, grass) : lerp(S.sight, S.crouched, grass);

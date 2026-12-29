@@ -47,6 +47,10 @@ export class Play {
   private stick = false;
   /** He wants to begin again. */
   restart = false;
+  /** Back to the first page. */
+  home = false;
+  /** The first page is open: the island lives on, and he only stands there. */
+  resting = false;
   /** Seconds since the beacon caught. */
   private since = -1;
   /** 0 dark, 1 fully lit. Used when arriving, leaving and falling. */
@@ -89,6 +93,7 @@ export class Play {
       if (place.fire && !journey.lit) this.night = 1.55;
       const roam = (this.roam = new Roam(place, world, this.fight, this.bout, journey, this.hud, this.effects.bursts));
       this.hud.signs = () => roam.signs();
+      this.hud.goal = () => (this.settings.now.goals && !roam.talking && roam.goal ? { ...roam.goal, lead: roam.lead } : null);
       roam.events.on('leave', ({ exit }) => this.go(exit.to, place.id));
       roam.events.on('lit', () => {
         this.since = 0;
@@ -148,11 +153,17 @@ export class Play {
 
   /** How fast the world runs right now. */
   get rate(): number {
-    return this.still ? 0 : this.flow;
+    return this.resting ? 1 : this.still ? 0 : this.flow;
   }
 
   step(dt: number): void {
     const { input, pilot, fight, bout, wheel, world } = this;
+    if (this.resting) {
+      world.step(dt);
+      this.effects.step();
+      this.roam?.step(dt);
+      return;
+    }
     input.poll(dt);
     const me = fight.player;
     pilot.step(this.rig.yaw);
@@ -217,6 +228,25 @@ export class Play {
     this.menu.begin(sheet);
   }
 
+  /** The first page: the island goes on behind it. */
+  title(): void {
+    this.resting = this.still = this.pilot.idle = this.bout.asleep = true;
+    this.input.page = true;
+    this.menu.begin('main');
+  }
+  private begin(): void {
+    this.resting = this.pilot.idle = this.bout.asleep = false;
+    this.fold();
+    this.look();
+    this.hud.title(this.menu.where.name);
+  }
+  /** Everything is written down, and the window closes if the browser allows it. */
+  private leave(): void {
+    if (this.calm) this.roam?.keep();
+    this.menu.farewell();
+    setTimeout(() => window.close(), 700);
+  }
+
   private get occupied(): boolean {
     return this.bout.phase === 'firstCut' || this.fight.player.dead;
   }
@@ -240,6 +270,13 @@ export class Play {
   /** What he chose behind Esc. */
   private decide(c: Choice): void {
     const { menu, book } = this;
+    if (c.do === 'begin') return this.begin();
+    if (c.do === 'exit') return this.leave();
+    if (c.do === 'title') {
+      if (this.calm) this.roam?.keep();
+      this.home = true;
+      return;
+    }
     if (c.do === 'resume') return this.fold();
     if (c.do === 'again') {
       this.restart = true;
@@ -357,7 +394,8 @@ export class Play {
     else if (!this.still) rig.turn(look.x, look.y);
     const act = fight.player.act;
     const near = fight.hunters().filter((f) => fight.player.reach(f) < 9).length;
-    rig.mode = this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
+    if (this.resting) rig.yaw += dt * 0.05;
+    rig.mode = this.resting ? 'title' : this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
     const other = this.roam?.partner ?? pilot.target ?? (act?.name === 'finisher' ? (act.target!.figure as Actor) : null);
     const target = other ? other.seen(alpha, this.aim) : null;
     rig.update(dt, { at: this.at, heading: m.heading, speed: m.speed }, target);

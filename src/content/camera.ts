@@ -1,4 +1,4 @@
-export type ViewMode = 'explore' | 'run' | 'stealth' | 'duel' | 'group' | 'aim' | 'firstCut' | 'finish' | 'talk' | 'beacon';
+export type ViewMode = 'explore' | 'run' | 'stealth' | 'duel' | 'group' | 'aim' | 'firstCut' | 'finish' | 'talk' | 'beacon' | 'title';
 
 export interface ViewSetting {
   distance: number;
@@ -25,6 +25,7 @@ export const VIEWS: Record<ViewMode, ViewSetting> = {
   firstCut: { distance: 2.5, fov: 47, up: 1.0, side: 0.55, pitch: 0.03, swing: 0.62 },
   finish: { distance: 3.3, fov: 47, up: 1.05, side: 0.1, pitch: 0.12, swing: 0.95 },
   beacon: { distance: 7.5, fov: 64, up: 2.6, side: 0.4, pitch: -0.02 },
+  title: { distance: 5.6, fov: 58, up: 1.7, side: -2.1, pitch: 0.1 },
   talk: { distance: 2.1, fov: 38, up: 1.36, side: 0.12, pitch: 0.04, swing: 0.62, lean: 0.8 },
 };
 

@@ -19,6 +19,7 @@ export const OPTIONS = option({
   shake: { group: 'eyes', name: 'camera shake', note: 'how strongly blows are felt in the picture', start: 10, least: 0, most: 10 },
   bright: { group: 'eyes', name: 'brightness', note: 'darker or lighter, the colours stay the same', start: 5, least: 1, most: 9 },
   words: { group: 'eyes', name: 'words', note: 'also writes what the symbols on screen mean', start: 0 },
+  goals: { group: 'eyes', name: 'objectives', note: 'the next steps of the journey, at the top left', start: 1 },
   hints: { group: 'eyes', name: 'key hints', note: 'small pictures of keys: on the skills, and beside a mark until he knows it', start: 1 },
   sound: { group: 'ears', name: 'sound', note: 'everything at once. N does the same at any time', start: 1 },
   music: { group: 'ears', name: 'music', note: 'drums and flute', start: 7, least: 0, most: 10 },

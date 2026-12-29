@@ -53,6 +53,12 @@ export class Bout {
   readonly cleared: Set<number>;
   readonly events = new Events<{ camp: { index: number; camp: Camp }; cleared: { index: number; camp: Camp }; lost: null; again: null }>();
   deaths = 0;
+  /** Nobody comes and nobody looks up, while the first page is open. */
+  private resting = false;
+  set asleep(on: boolean) {
+    this.resting = on;
+    for (const b of this.brains) b.blind = on;
+  }
   private readonly delay: number;
   private readonly inTurn: boolean;
   private readonly home = new Map<Fighter, number>();
@@ -189,6 +195,7 @@ export class Bout {
   }
 
   step(): void {
+    if (this.resting) return;
     const { player } = this;
     this.frame++;
     const still = this.phase === 'firstCut' && !this.cut?.done;

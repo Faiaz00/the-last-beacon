@@ -15,7 +15,9 @@ import type { Bursts } from '../world/bursts';
 import { Finds, type Thing } from '../world/finds';
 import { code } from '../world/letters';
 import type { World } from '../world/scene';
+import { deed, goal, placeOf, type Goal } from './goals';
 import type { Journey } from './journey';
+import type { Deed } from '../content/objectives';
 
 const GOLD = [2.7, 1.5, 0.35] as const;
 const JADE = [0.7, 2.2, 1.1] as const;
@@ -67,6 +69,7 @@ export class Roam {
         this.earn(CAMP_COINS);
         this.keep();
       }),
+      fight.events.on('riposte', (r) => void (r.stun && r.who.team && this.did('parry'))),
       fight.events.on('blow', (b) => {
         if (b.from.team === 0 && b.unseen && b.outcome === 'hit') journey.darken(5);
         else if (b.move === 'firstCut' && b.from.team === 0 && b.outcome === 'hit') journey.darken(-4);
@@ -104,6 +107,41 @@ export class Roam {
 
   private distance(x: number, z: number): number {
     return Math.hypot(this.me.mover.x - x, this.me.mover.z - z);
+  }
+
+  /** What there is to do now, as it stood a moment ago. */
+  goal: Goal | null = null;
+  private aim(): void {
+    const pack = this.fight.player.pack!;
+    this.goal = goal(this.journey, { upgrades: Object.values(pack.gear).reduce((a, b) => a + b, 0), charms: pack.charms });
+  }
+  /** He has tried something for the first time. */
+  private did(d: Deed): void {
+    if (this.journey.taken.has(deed(d))) return;
+    this.journey.taken.add(deed(d));
+    this.aim();
+  }
+
+  /** Where the next step leads: a man, a friend, a thing, the fire, or the path to another place. */
+  private get spot(): { x: number; z: number } | null {
+    const t = this.goal?.step?.test;
+    if (!t) return null;
+    const { place } = this;
+    const to = placeOf(t);
+    if (to && to !== place.id) return place.exits.find((e) => e.to === this.journey.way(place.id, to)[0]) ?? null;
+    if ('beat' in t) {
+      const m = this.me.mover;
+      const those = this.fight.fighters.filter((f) => f.team === 1 && !f.dead && !f.away && (t.camp === undefined || place.camps[t.camp]!.who.some((w) => this.fight.fighters[w.enemy + 1] === f)));
+      return those.sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0] ?? null;
+    }
+    if ('meet' in t) return this.people.find((p) => p.person.who === t.meet && !p.actor.hidden)?.person ?? null;
+    if ('light' in t) return place.fire ?? null;
+    return null;
+  }
+  /** Which way and how far, for the list of goals. */
+  get lead(): { x: number; z: number; d: number } | null {
+    const s = this.spot;
+    return s && { x: s.x, z: s.z, d: this.distance(s.x, s.z) };
   }
 
   /** What E would do right now. */
@@ -209,6 +247,9 @@ export class Roam {
     const m = this.me.mover;
     this.finds.step(dt, world.time);
     if (this.frame % 30 === 0) this.gather();
+    if (this.frame % 12 === 1) this.aim();
+    if (m.drawn) this.did('draw');
+    if (m.safe && this.fight.hunters().some((f) => f.act?.move?.tell === 'red' && f.act.frame >= f.act.move.windup && f.act.frame <= f.act.move.windup + f.act.move.active && f.reach(this.fight.player) < 4)) this.did('dodge');
     if (this.said && this.distance(this.said.person.x, this.said.person.z) > 4) {
       this.said = null;
       this.hud.speech = null;
@@ -270,7 +311,8 @@ export class Roam {
 
   /** The next place on the way to the mark on his map. */
   private get onward(): PlaceId | null {
-    const { ping } = this.journey;
+    // His own mark comes first, then the next step of the story.
+    const ping = this.journey.ping ?? (this.goal?.step ? placeOf(this.goal.step.test) : null);
     return ping && ping !== this.place.id ? this.journey.way(this.place.id, ping)[0] ?? null : null;
   }
 

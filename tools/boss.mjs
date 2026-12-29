@@ -12,7 +12,7 @@ await Promise.all(want.map(async (who) => {
   page.on('pageerror', (e) => (bad++, console.log(who, e.stack)));
   const id = WHERE[who];
   await page.addInitScript(([p, first]) => localStorage.setItem('the-last-beacon', JSON.stringify({ v: 1, at: p, from: null, visited: [p], cleared: { [p]: first }, taken: [], bag: { items: { riceBall: 6, gourd: 4, salve: 3 }, charms: [], item: 'riceBall', arms: 'sword', coins: 0, gear: { sword: 3, armour: 3, shield: 3 } }, health: 136, shadow: 20, lit: false, help: false })), [id, id === 'shallows' ? [] : [0]]);
-  await page.goto(process.env.BASE ?? 'http://localhost:5173/');
+  await page.goto(`${process.env.BASE ?? 'http://localhost:5173/'}?go`);
   await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 25000 });
   await page.evaluate(() => {
     const { play } = window.beacon;

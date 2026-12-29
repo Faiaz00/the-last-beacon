@@ -286,6 +286,7 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
       });
       return new Play(world, input, pipe, journey, place, settings);
     });
+    now.menu.where.begun = journey.begun;
     now.hud.title(place.name);
     sound.follow(now);
     if (journey.ping === place.id) {
@@ -296,11 +297,24 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
     now.roam!.keep();
   };
   open();
+  // A place asked for by name opens straight away, and so does ?go.
+  if (!['at', 'new', 'go'].some((q) => query.has(q))) now!.title();
+  let silent = false;
   begin(() => {
     if (now.restart) {
       journey.forget();
       journey = new Journey(store);
       return open();
+    }
+    if (now.home) {
+      open();
+      now.title();
+    }
+    // Once he has left, the island is quiet too.
+    if (silent !== now.menu.gone) {
+      silent = now.menu.gone;
+      sound.mix({ music: 0, effects: 0, ambience: 0 }, false);
+      if (!silent) settings.changed();
     }
     const { goal } = now;
     if (!goal || now.light > 0.02) return;

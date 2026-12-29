@@ -6,12 +6,13 @@ import { WEAPONS } from '../content/weapons';
 import { Events } from '../core/events';
 import { smooth } from '../core/math';
 import { range, type Settings } from '../game/settings';
+import { banner } from './banner';
 import { paper } from './paper';
 import type { TEXT_COLORS, TextGrid } from './textgrid';
 
 type Color = keyof typeof TEXT_COLORS;
-export type Sheet = 'pause' | 'settings' | 'how';
-export type Choice = { do: 'resume' } | { do: 'open'; tab: 'bag' | 'upgrades' | 'map' } | { do: 'again' };
+export type Sheet = 'main' | 'pause' | 'settings' | 'how' | 'bye';
+export type Choice = { do: 'resume' } | { do: 'open'; tab: 'bag' | 'upgrades' | 'map' } | { do: 'again' } | { do: 'begin' } | { do: 'title' } | { do: 'exit' };
 interface Row { name: string; note: string; pick: () => Choice | null; danger?: boolean }
 
 const CHAPTERS = ['fighting', 'keys', 'the island'] as const;
@@ -25,8 +26,8 @@ export class Menu {
   sheet: Sheet = 'pause';
   readonly events = new Events<{ page: null; pick: null; deal: null; refuse: null }>();
   /** What the pause page says about where he is. */
-  where: { name: string; note: string; mapped: boolean } = { name: '', note: '', mapped: false };
-  private readonly at: Record<Sheet, number> = { pause: 0, settings: 0, how: 0 };
+  where: { name: string; note: string; mapped: boolean; begun?: boolean } = { name: '', note: '', mapped: false };
+  private readonly at: Record<Sheet, number> = { main: 0, pause: 0, settings: 0, how: 0, bye: 0 };
   private time = 0;
   /** The page that was opened first. Esc leaves from there. */
   private root: Sheet = 'pause';
@@ -40,7 +41,7 @@ export class Menu {
   begin(sheet: Sheet = 'pause'): void {
     this.open = true;
     this.root = sheet;
-    this.at.pause = 0;
+    this.at.pause = this.at.main = 0;
     Object.assign(this.pointer, { col: -1, row: -1, shown: false });
     this.turn(sheet);
   }
@@ -61,7 +62,36 @@ export class Menu {
     this.events.emit('refuse', null);
   }
 
+  /** The page that settings and lessons go back to. */
+  private get base(): Sheet {
+    return this.root === 'main' ? 'main' : 'pause';
+  }
+  farewell(): void {
+    this.turn('bye');
+  }
+  /** He has left. */
+  get gone(): boolean {
+    return this.open && this.sheet === 'bye';
+  }
+
+  private get first(): Row[] {
+    const { begun } = this.where;
+    return [
+      { name: begun ? 'continue' : 'begin', note: begun ? this.where.name.toLowerCase() : 'eight nights after the landing', pick: () => ({ do: 'begin' }) },
+      ...(begun ? [{ name: this.sure ? 'really start again?' : 'new journey', note: this.sure ? 'once more forgets the whole journey. anything else keeps it' : 'forgets the old one and begins in the drill yard. settings stay', danger: this.sure, pick: (): Choice | null => {
+        if (this.sure) return { do: 'again' };
+        this.sure = true;
+        this.events.emit('refuse', null);
+        return null;
+      } }] : []),
+      { name: 'how to play', note: 'the three attacks, every key, and what to do on the island', pick: () => this.turn('how') },
+      { name: 'settings', note: 'look speed, camera, brightness, sound', pick: () => this.turn('settings') },
+      { name: 'exit', note: 'the journey is kept', pick: () => ({ do: 'exit' }) },
+    ];
+  }
+
   private get rows(): Row[] {
+    if (this.sheet === 'main') return this.first;
     const { mapped } = this.where;
     return [
       { name: 'resume', note: 'back to the island', pick: () => ({ do: 'resume' }) },
@@ -71,17 +101,13 @@ export class Menu {
       { name: 'upgrades', note: 'what coins can do', pick: () => ({ do: 'open', tab: 'upgrades' }) },
       ...(mapped ? [
         { name: 'map', note: 'all eight places, and the way there', pick: (): Choice => ({ do: 'open', tab: 'map' }) },
-        { name: this.sure ? 'really start again?' : 'start again', note: this.sure ? 'once more forgets the whole journey. anything else keeps it' : 'forgets the journey and begins at the first gate. settings stay', danger: true, pick: (): Choice | null => {
-          if (this.sure) return { do: 'again' };
-          this.sure = true;
-          this.events.emit('refuse', null);
-          return null;
-        } },
+        { name: 'main menu', note: 'new journey, or leave. everything won so far is kept', pick: (): Choice => ({ do: 'title' }) },
+        { name: 'exit', note: 'leave the game. everything won so far is kept', pick: (): Choice => ({ do: 'exit' }) },
       ] : []),
     ];
   }
   private get count(): number {
-    return this.sheet === 'pause' ? this.rows.length : this.sheet === 'settings' ? OPTION_NAMES.length + 1 : CHAPTERS.length;
+    return this.sheet === 'bye' ? 1 : this.sheet === 'pause' || this.sheet === 'main' ? this.rows.length : this.sheet === 'settings' ? OPTION_NAMES.length + 1 : CHAPTERS.length;
   }
 
   private choose(i: number): void {
@@ -118,10 +144,12 @@ export class Menu {
 
   press(code: string): Choice | null {
     const { sheet, at } = this;
+    if (sheet === 'bye') return code.startsWith('Wheel') ? null : { do: 'title' };
+    if (sheet === 'main' && (code === 'Escape' || code === 'Backspace')) return (this.sure = false), null;
     switch (code) {
-      case 'Escape': return sheet === 'pause' || sheet === this.root ? { do: 'resume' } : this.turn('pause');
-      case 'Backspace': return sheet === 'pause' ? null : this.turn('pause');
-      case 'KeyH': return sheet !== 'how' ? this.turn('how') : this.root === 'how' ? { do: 'resume' } : this.turn('pause');
+      case 'Escape': return sheet === 'pause' || sheet === this.root ? { do: 'resume' } : this.turn(this.base);
+      case 'Backspace': return sheet === 'pause' ? null : this.turn(this.base);
+      case 'KeyH': return sheet !== 'how' ? this.turn('how') : this.root === 'how' ? { do: 'resume' } : this.turn(this.base);
       case 'KeyW': case 'ArrowUp': return this.move(0, -1), null;
       case 'KeyS': case 'ArrowDown': return this.move(0, 1), null;
       case 'KeyA': case 'ArrowLeft': return this.move(-1, 0), null;
@@ -129,7 +157,7 @@ export class Menu {
       case 'WheelUp': return this.wheel(1), null;
       case 'WheelDown': return this.wheel(-1), null;
       case 'KeyE': case 'Enter': case 'Space':
-        if (sheet === 'pause') return this.rows[at.pause]!.pick();
+        if (sheet === 'pause' || sheet === 'main') return this.rows[at[sheet]]!.pick();
         if (sheet === 'how') return this.move(1, 0), null;
         return this.act(at.settings);
       case 'Mouse0': return this.zone()?.click?.() ?? null;
@@ -155,9 +183,12 @@ export class Menu {
     this.time += dt;
     this.zones = [];
     // On the pause page the island still shows through, so he sees where he stands.
-    if (this.sheet === 'pause') this.veil(text);
+    if (this.sheet === 'pause' || this.sheet === 'main') this.veil(text);
+    else if (this.sheet === 'bye') this.night(text);
     else paper(text, this.time);
-    if (this.sheet === 'pause') this.pause(text, me, pad);
+    if (this.sheet === 'bye') return;
+    if (this.sheet === 'main') this.main(text, pad);
+    else if (this.sheet === 'pause') this.pause(text, me, pad);
     else if (this.sheet === 'settings') this.setting(text, pad);
     else this.how(text, pad);
     const { col, row, shown } = this.pointer;
@@ -188,20 +219,10 @@ export class Menu {
   }
 
   private pause(text: TextGrid, me: Fighter, pad: boolean): void {
-    const { time: t, where } = this;
+    const { where } = this;
     this.title(text, 'paused');
     if (where.name) text.write(LEFT, 13, `${where.name.toLowerCase()}${where.note ? `, ${where.note}` : ''}`.slice(0, 68), 'paper', 2, 0.9);
-    const { rows } = this;
-    rows.forEach((r, i) => {
-      const on = i === this.at.pause;
-      const y = 24 + i * 9;
-      const ink: Color = r.danger ? (on ? 'scarlet' : 'red') : on ? 'gold' : 'paper';
-      const slide = on ? 6 + Math.round(1.2 * Math.sin(t * 5)) : 0;
-      if (on) text.write(LEFT, y, '>', ink, 3, 0.95);
-      text.write(LEFT + slide, y, r.name, ink, 3, 0.95);
-      if (on) text.write(LEFT + 6, y + 4, r.note, 'dim', 2, 0.95);
-      this.zones.push({ col: LEFT - 4, row: y - 2, w: 140, h: 9, hover: () => this.choose(i), click: () => (this.choose(i), r.pick()) });
-    });
+    this.choices(text, 22, 8);
     const y = 92;
     const line = (n: number, name: string, s: string): void => {
       text.write(LEFT, y + n * 3, name.padEnd(9), 'dim', 2, 0.9);
@@ -214,10 +235,60 @@ export class Menu {
     this.foot(text, pad ? 'stick: choose    A: open    B: resume' : 'arrows or mouse: choose    Enter: open    Esc: resume');
   }
 
+  /** The first page of all: the name of the game in letters that burn, over the island as it is right now. */
+  private main(text: TextGrid, pad: boolean): void {
+    const t = this.time;
+    text.write(LEFT, 12, 'tsushima, november 1274', 'dim', 2, 0.9);
+    const w = banner(text, LEFT, 17, 'THE LAST', 11, t);
+    banner(text, LEFT, 31, 'BEACON', 15, t + 1.3);
+    // Sparks leave the letters.
+    for (let i = 0; i < 26; i++) {
+      const k = (t * (0.16 + (i % 5) * 0.03) + i * 0.381) % 1;
+      const x = LEFT + ((i * 37) % w) + Math.sin(t * 1.3 + i) * 3 + k * 14;
+      text.write(Math.round(x), Math.round(44 - k * 38), k > 0.7 ? '.' : i % 3 ? "'" : '*', k > 0.55 ? 'red' : 'gold', 1, 0.3);
+    }
+    this.choices(text, 56, 9);
+    this.foot(text, pad ? 'stick: choose    A: open' : 'arrows or mouse: choose    Enter: open');
+  }
+
+  /** The window could not close by itself. */
+  private night(text: TextGrid): void {
+    const t = this.time;
+    for (let y = 0; y < text.rows; y++) {
+      for (let x = 0; x < text.cols; x++) {
+        const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+        const star = s - Math.floor(s);
+        const sea = y > 84 && Math.sin(x * 0.07 + Math.sin(y * 0.9) * 2 + t * (0.4 + (y - 84) * 0.02)) > 0.86;
+        text.put(x, y, sea ? '~' : star > 0.997 && y < 80 && Math.sin(t * 1.7 + star * 9e3) > -0.5 ? (star > 0.9988 ? '+' : '.') : ' ', sea ? 'blue' : 'dim', 1);
+      }
+    }
+    // One small fire on a far shore.
+    for (let i = 0; i < 14; i++) text.write(160 + Math.round(Math.sin(t * 5 + i * 2.3) * (1.6 - i * 0.1)), 82 - Math.floor(i / 2), i > 9 ? "'" : '*', i > 7 ? 'red' : 'gold', 1, 1);
+    const mid = (row: number, s: string, ink: Color, size: 2 | 3): void => text.write(Math.round(text.cols / 2 - (s.length * size) / 2), row, s, ink, size, 1);
+    mid(42, 'the journey is kept', 'paper', 3);
+    mid(49, 'you can close this window now', 'gold', 2);
+    mid(100, 'any key goes back', 'dim', 2);
+  }
+
+  private choices(text: TextGrid, top: number, gap: number): void {
+    const t = this.time;
+    const { rows, sheet } = this;
+    rows.forEach((r, i) => {
+      const on = i === this.at[sheet];
+      const y = top + i * gap;
+      const ink: Color = r.danger ? (on ? 'scarlet' : 'red') : on ? 'gold' : 'paper';
+      const slide = on ? 6 + Math.round(1.2 * Math.sin(t * 5)) : 0;
+      if (on) text.write(LEFT, y, '>', ink, 3, 0.95);
+      text.write(LEFT + slide, y, r.name, ink, 3, 0.95);
+      if (on) text.write(LEFT + 6, y + 4, r.note, 'dim', 2, 0.95);
+      this.zones.push({ col: LEFT - 4, row: y - 2, w: 140, h: gap, hover: () => this.choose(i), click: () => (this.choose(i), r.pick()) });
+    });
+  }
+
   private back(text: TextGrid, pad: boolean, s: string): void {
     this.foot(text, `${s}    ${pad ? 'B' : 'Esc'}: back`);
     text.write(text.cols - 40, 5, '< back', 'paper', 3, 0.97);
-    this.zones.push({ col: text.cols - 44, row: 2, w: 40, h: 9, click: () => (this.sheet === this.root ? { do: 'resume' } : this.turn('pause')) });
+    this.zones.push({ col: text.cols - 44, row: 2, w: 40, h: 9, click: () => (this.sheet === this.root ? { do: 'resume' } : this.turn(this.base)) });
   }
 
   private setting(text: TextGrid, pad: boolean): void {

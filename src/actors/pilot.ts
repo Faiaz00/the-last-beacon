@@ -14,17 +14,19 @@ export class Pilot implements Command {
   threat: () => Actor | null = () => null;
   /** The guard helps itself to the right direction. */
   assist = true;
+  /** He stands still, whatever is pressed. */
+  idle = false;
   /** Frames his block still points somewhere after he let go of it. */
   private raised = 0;
 
   constructor(private readonly input: Input, private readonly me: Actor, private readonly others: () => Actor[]) {}
 
   take(a: Parameters<Command['take']>[0]): boolean {
-    return this.input.presses.take(a);
+    return !this.idle && this.input.presses.take(a);
   }
 
   held(a: Parameters<Command['take']>[0]): boolean {
-    return this.input.held(a);
+    return !this.idle && this.input.held(a);
   }
 
   /** After a kill the eyes go to the next one by themselves. */
