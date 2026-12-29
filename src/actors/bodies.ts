@@ -297,7 +297,7 @@ export function face(b: MeshBuilder, skin: Paint, o: Features = {}): void {
  * and laced plates hang from the chin over the throat.
  */
 function halfMask(b: MeshBuilder, worn: number): void {
-  const lacquer: Paint = { color: worn >= 3 ? 0x8e130d : 0x6e130e, mat: Mat.wood, gloss: 0.6 };
+  const lacquer: Paint = { color: worn >= 3 ? 0x9a160e : 0x82150f, mat: Mat.wood, gloss: 0.6 };
   const dark: Paint = { color: 0x1c0d0e, mat: Mat.skin, gloss: 0.1 };
   const ridge: Paint = { color: 0xa81c10, mat: Mat.wood, gloss: 0.8 };
   const gold: Paint = { color: 0xd2a64c, mat: Mat.steel, gloss: 0.7 };
@@ -317,7 +317,15 @@ function halfMask(b: MeshBuilder, worn: number): void {
     const cheek = 0.007 * hump(Math.abs(k), 0.52, 0.2) * hump(y, 1.632, 0.018);
     return V(Math.sin(a) * (wide + cheek), y, Math.cos(a) ** 0.85 * (deep + cheek) + 0.004);
   };
-  b.sheet(26, 12, 0.2, 0.11, (u, v) => shell((u - 0.5) * 2, v), lacquer);
+  // Bright on the cheekbones and the chin, nearly black in the hollows and round the mouth, so it reads from afar.
+  const worked = (k: number, v: number): number => {
+    const mouth = Math.exp(-((k / 0.42) ** 2) - ((v - 0.45) / 0.26) ** 2);
+    const hollow = Math.exp(-(((Math.abs(k) - 0.6) / 0.2) ** 2) - ((v - 0.42) / 0.24) ** 2);
+    const cheek = Math.exp(-(((Math.abs(k) - 0.5) / 0.24) ** 2) - ((v - 0.86) / 0.12) ** 2);
+    const chin = Math.exp(-((k / 0.3) ** 2) - ((v - 0.1) / 0.12) ** 2);
+    return Math.max(0.12, 1 - 0.75 * mouth - 0.7 * hollow + 0.75 * cheek + 0.6 * chin);
+  };
+  b.sheet(30, 14, 0.2, 0.11, (u, v) => shell((u - 0.5) * 2, v), lacquer, undefined, undefined, (u, v) => worked((u - 0.5) * 2, v));
   // The chin is a cup of its own, closed underneath.
   b.sheet(14, 2, 0.12, 0.04, (u, v) => {
     const k = (u - 0.5) * 1.5;
@@ -327,7 +335,7 @@ function halfMask(b: MeshBuilder, worn: number): void {
     const thin = i === 0 || i === points.length - 1 ? 0.4 : 1;
     return { c: shell(k, v, lift), rx: wide * thin, rz: wide * thin };
   }), paint, { sides: 5, side: V(0.2, 1, 0.1) });
-  seam(Array.from({ length: 17 }, (_, i) => [(i / 16 - 0.5) * 2, 1] as const), 0.0032, gold, 0.001);
+  seam(Array.from({ length: 17 }, (_, i) => [(i / 16 - 0.5) * 2, 1] as const), 0.0044, gold, 0.0015);
   seam(Array.from({ length: 15 }, (_, i) => [(i / 14 - 0.5) * 2, 0] as const), 0.0032, gold, 0.001);
   // A strong nose with flared wings.
   b.tube([{ c: V(0, 1.672, 0.112), rx: 0.009, rz: 0.008 }, { c: V(0, 1.655, 0.1235), rx: 0.0125, rz: 0.0125 }, { c: V(0, 1.6385, 0.1315), rx: 0.0155, rz: 0.0155 }, { c: V(0, 1.625, 0.122), rx: 0.0125, rz: 0.011 }], lacquer, { sides: 11, capStart: true, capEnd: true });
@@ -362,14 +370,14 @@ function halfMask(b: MeshBuilder, worn: number): void {
   }, dark);
   b.tube(Array.from({ length: 19 }, (_, i) => {
     const [k, v] = lip((i / 18) * TAU);
-    return { c: shell(k, v, 0.003), rx: 0.0036, rz: 0.0036 };
-  }), ridge, { sides: 5, side: V(0, 0, 1) });
+    return { c: shell(k, v, 0.003), rx: 0.0033, rz: 0.0033 };
+  }), gold, { sides: 5, side: V(0, 0, 1) });
   for (const row of [1, -1]) for (let i = 0; i < 8; i++) {
     const k = (i - 3.5) / 3.5;
     const fang = i === 1 || i === 6;
     const p = shell(k * 0.24, 0.47 - 0.06 * k * k + row * 0.078 * (1 - 0.3 * k * k), 0.0045);
-    const h = (fang ? 0.0078 : 0.0045) * (row < 0 ? 0.85 : 1);
-    b.tube([{ c: p.clone().add(V(0, row * 0.003, 0)), rx: 0.0029, rz: 0.0026 }, { c: p.clone().add(V(0, -row * h * 0.6, 0.0008)), rx: 0.0026, rz: 0.0024 }, { c: p.clone().add(V(0, -row * h, 0)), rx: fang ? 0.0004 : 0.002, rz: fang ? 0.0004 : 0.0016 }], fang ? gold : bone, { sides: 5, capEnd: true });
+    const h = (fang ? 0.0105 : 0.0048) * (row < 0 ? 0.85 : 1);
+    b.tube([{ c: p.clone().add(V(0, row * 0.003, 0)), rx: 0.0036, rz: 0.003 }, { c: p.clone().add(V(0, -row * h * 0.6, 0.0008)), rx: 0.0026, rz: 0.0024 }, { c: p.clone().add(V(0, -row * h, 0)), rx: fang ? 0.0004 : 0.002, rz: fang ? 0.0004 : 0.0016 }], fang ? gold : bone, { sides: 5, capEnd: true });
   }
   // A tuft on the chin.
   for (let i = 0; i < 5; i++) {
