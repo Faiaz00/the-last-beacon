@@ -218,7 +218,7 @@ export class Roam {
     }
     if ('meet' in t) return this.people.find((p) => p.person.who === t.meet && !p.actor.hidden)?.actor.mover ?? null;
     if ('work' in t) return worksOf(t).filter((i) => !this.journey.worked(place.id, i)).map((i) => place.works![i]!).sort((a, b) => this.distance(a.x, a.z) - this.distance(b.x, b.z))[0] ?? null;
-    if ('light' in t) return place.fire ?? null;
+    if ('light' in t || ('did' in t && t.did === 'wood')) return place.fire ?? null;
     return null;
   }
   /** Which way and how far, for the list of goals. */

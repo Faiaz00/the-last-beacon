@@ -64,7 +64,10 @@ async function walk(from, last) {
     if (problems.length) return;
     if (s.chapter !== title) { title = s.chapter; console.log(`-- ${title}, night ${s.night}, ${Math.round((Date.now() - t0) / 1000)} s`); }
     const t = s.test;
-    const at = await until(`the goal is now "${s.text}"`, (q) => q.goal === s.text || q.lit);
+    // The guards of a cage may have fallen together with the ones before them.
+    const past = t.beat ? steps[i + 1]?.text : null;
+    const at = await until(`the goal is now "${s.text}"`, (q) => q.goal === s.text || q.goal === past || q.lit);
+    if (past && at.goal === past) continue;
     const mine = `${s.chapter}: ${s.text}`;
     if (t.go || (t.light && at.place !== t.light)) {
       const to = t.go ?? t.light;

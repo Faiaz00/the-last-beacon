@@ -151,7 +151,7 @@ export const PLACES: Record<PlaceId, Place> = {
     finds: [{ what: 'riceBall', x: 9.6, z: -8.2, up: 6 }, { what: 'bronzeKey', x: 10.6, z: -5, up: 6 }, { what: 'gourd', x: 7, z: -24.3, up: 2.4 }, { what: 'salve', x: -5.5, z: -23.4, up: 2.4 }],
     people: [
       {
-        who: 'tatsu', name: 'Tatsu', x: 7.4, z: 9.4, heading: -2.4, gift: 'riceBall', after: true,
+        who: 'tatsu', name: 'Tatsu', x: 5.4, z: 7.6, heading: -2.4, gift: 'riceBall', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Tatsu', 'I saw it from the gate. I put the broom down for it.']] },
           { lines: [['Tatsu', 'You are alive. They said nobody came back from the beach.'], ['Toma', 'Is any beacon still standing, grandfather?'], ['Tatsu', 'One. On a hill far in the east. They pulled down all the others.'], ['Tatsu', 'But the east road is full of them. Go west, to the village, and ask for Ise.']] },
