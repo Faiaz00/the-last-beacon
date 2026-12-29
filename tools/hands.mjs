@@ -146,6 +146,46 @@ const checks = {
     }
     return [!bad.length, bad.length ? `after a page something is stuck: ${bad.join(' ')}` : 'map, bag, upgrades, pause and help open, shut and leave no key stuck'];
   },
+  async through(t) {
+    // Keys held down while a page opens and shuts go on counting.
+    const bad = [];
+    await calm(t);
+    for (const [k, way] of [['i', 'd'], ['m', 'a'], ['Escape', 'd']]) {
+      await t.page.keyboard.down('Shift');
+      await t.page.keyboard.down(way);
+      await t.page.waitForTimeout(300);
+      await t.page.keyboard.press(k);
+      await t.page.waitForTimeout(300);
+      const a = await t.read();
+      await t.page.waitForTimeout(200);
+      const b = await t.read();
+      await t.page.keyboard.press('Escape');
+      await t.page.waitForTimeout(900);
+      const c = await t.read();
+      await t.page.keyboard.up(way);
+      await t.page.keyboard.up('Shift');
+      await t.page.waitForTimeout(400);
+      const d = await t.read();
+      if (went(a, b) > 0.05 || went(b, c) < 1.5 || d.speed > 0.3) bad.push(`${k}(moved behind it ${went(a, b).toFixed(2)}, then ran ${went(b, c).toFixed(1)} m, then stood ${d.speed.toFixed(1)})`);
+    }
+    return [!bad.length, bad.length ? `held keys and pages: ${bad.join(' ')}` : 'he runs on when a page shuts and the keys are still down'];
+  },
+  async dash(t) {
+    // A dash right after a strike comes, whenever it was pressed.
+    const lost = [];
+    await t.page.keyboard.press('1');
+    await t.page.waitForTimeout(900);
+    for (const k of ['f', 'j']) for (const ms of [40, 90, 150, 240]) {
+      await t.page.keyboard.press(k);
+      await t.page.waitForTimeout(ms);
+      await t.page.keyboard.press('q');
+      let came = false;
+      for (let i = 0; i < 22 && !came; i++) { await t.page.waitForTimeout(25); came = await t.page.evaluate(() => ['dodge', 'roll'].includes(window.beacon.play.fight.player.mover.mode)); }
+      if (!came) lost.push(`${k} ${ms} ms`);
+      await t.page.waitForTimeout(1300);
+    }
+    return [!lost.length, lost.length ? `a dash was forgotten after: ${lost.join(', ')}` : 'a dash comes after F and J, however soon'];
+  },
   async blows(t) {
     const out = [];
     const tries = { 'left button': () => t.page.mouse.click(640, 360), F: () => t.page.keyboard.press('f'), J: () => t.page.keyboard.press('j') };

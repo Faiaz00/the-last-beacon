@@ -1,11 +1,11 @@
-import { BUFFER_FRAMES, KEYS, LOOK, PAD, type Action } from '../content/controls';
+import { BUFFER_FRAMES, DASH_FRAMES, KEYS, LOOK, PAD, type Action } from '../content/controls';
 
 /** Remembers presses for a few frames, so pressing slightly early still counts. */
 export class PressBuffer {
   private readonly left = new Map<Action, number>();
 
   press(a: Action): void {
-    this.left.set(a, BUFFER_FRAMES);
+    this.left.set(a, a === 'dodge' ? DASH_FRAMES : BUFFER_FRAMES);
   }
 
   /** True once per press. */
@@ -161,12 +161,14 @@ export class Input {
       if (e.metaKey) return void this.down.keys();
       if (['Space', 'Tab'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
       if (e.repeat) {
-        if (!this.free) this.down.again(e.code, performance.now());
+        this.down.again(e.code, performance.now());
         return;
       }
       if (this.free) {
         this.device = 'keys';
         this.raw.push(e.code);
+        // Held through the page and beyond it, it counts again when the page closes.
+        this.down.press(e.code, performance.now());
         return;
       }
       if (e.code !== 'Escape' && performance.now() > this.rest) this.capture();
@@ -225,7 +227,9 @@ export class Input {
   set page(on: boolean) {
     if (on === this.free) return;
     this.free = on;
-    this.release();
+    // What the fingers hold stays held, only nobody listens while the page is open.
+    this.presses.clear();
+    this.eyes.x = this.eyes.y = 0;
     this.raw = [];
     if (on && this.locked) document.exitPointerLock();
     else if (!on) this.capture();
@@ -267,7 +271,7 @@ export class Input {
   }
 
   held(a: Action): boolean {
-    return this.padDown.has(a) || this.bindings[a].some((c) => this.down.has(c));
+    return !this.free && (this.padDown.has(a) || this.bindings[a].some((c) => this.down.has(c)));
   }
 
   /** Once per simulation step. */
@@ -279,7 +283,7 @@ export class Input {
     else if (this.attended) this.away();
     this.down.tick(performance.now());
     this.arrows(dt);
-    const on = (a: Action): number => (this.bindings[a].some((c) => this.down.has(c)) ? 1 : 0);
+    const on = (a: Action): number => (!this.free && this.bindings[a].some((c) => this.down.has(c)) ? 1 : 0);
     let x = on('right') - on('left') + this.padMove.x;
     let y = on('forward') - on('back') + this.padMove.y;
     const l = Math.hypot(x, y);

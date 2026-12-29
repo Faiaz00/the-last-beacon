@@ -30,3 +30,5 @@ export const LOOK = {
 } as const;
 /** A press stays waiting for this many frames until something can use it. */
 export const BUFFER_FRAMES = 11;
+/** A dash waits longer: it is what saves him, and the blade may still be falling. */
+export const DASH_FRAMES = 18;

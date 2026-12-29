@@ -45,10 +45,10 @@ await key('ArrowRight'); await shot('keys'); await key('ArrowRight'); await shot
 await key('Escape'); s = await at(); check('Esc goes back one page', s.menu && s.sheet === 'pause');
 await key('ArrowDown', 'Enter'); await wait(200);
 s = await at(); check('settings', s.sheet === 'settings', JSON.stringify(s));
-await key('ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowRight');
+await key('ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowRight');
 await shot('settings');
-const took = await get(() => { const { play } = window.beacon; return { speed: play.input.speed, flip: play.input.flip, assist: play.pilot.assist, reach: play.rig.reach, shake: play.rig.shake, words: play.hud.words, bright: play.settings.now.bright, hints: play.settings.now.hints }; });
-check('every setting reaches the game', took.speed > 1.5 && took.flip && !took.assist && took.reach > 1.2 && took.shake === 0.8 && took.words && took.bright === 7 && took.hints === 0, JSON.stringify(took));
+const took = await get(() => { const { play } = window.beacon; return { trial: play.settings.now.trial === 2, speed: play.input.speed, flip: play.input.flip, assist: play.pilot.assist, reach: play.rig.reach, shake: play.rig.shake, words: play.hud.words, bright: play.settings.now.bright, hints: play.settings.now.hints }; });
+check('every setting reaches the game', took.speed > 1.5 && took.flip && !took.assist && took.reach > 1.2 && took.shake === 0.8 && took.words && took.bright === 7 && took.hints === 0 && took.trial, JSON.stringify(took));
 await click(142, 81); const music = await get(() => window.beacon.play.settings.now); check('a click sets a scale', JSON.stringify(music) !== '{}', JSON.stringify(music));
 await key('Escape', 'Escape'); await wait(700); await shot('after');
 const kept = await get(() => JSON.parse(localStorage['the-last-beacon-settings']));
