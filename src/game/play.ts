@@ -200,7 +200,7 @@ export class Play {
     }
     me.target = this.target;
     if (this.roam && !bout.mayCall && input.presses.waiting('interact') && this.roam.use()) input.presses.take('interact');
-    for (const tab of ['map', 'bag'] as const) if (input.presses.take(tab) && !wheel.open) this.unroll(tab);
+    for (const tab of ['map', 'bag', 'upgrades'] as const) if (input.presses.take(tab) && !wheel.open) this.unroll(tab);
     if (input.presses.take('menu')) this.pause();
     if (bout.phase === 'firstCut' && bout.rival) pilot.target = bout.rival.figure as Actor;
     if (wheel.open !== (input.held('wheel') && !me.dead)) {
@@ -434,7 +434,7 @@ export class Play {
         break;
       case 'ping': {
         const here = o.to === roam!.place.id;
-        if (!opened(journey!).has(o.to)) return book.answer('the road there is still closed. the story comes to it later', false);
+        if (!opened(journey!).has(o.to)) return book.answer('', false);
         journey!.ping = here || journey!.ping === o.to ? null : o.to;
         book.answer(here ? 'he is standing there' : journey!.ping ? `marked: ${PLACES[o.to].name}. a blue light shows the way` : 'mark taken away', !here);
         break;
@@ -442,7 +442,7 @@ export class Play {
       case 'go':
         if (o.to === roam!.place.id) return this.fold();
         if (later()) return;
-        if (!opened(journey!).has(o.to)) return book.answer('the road there is still closed. the story comes to it later', false);
+        if (!opened(journey!).has(o.to)) return book.answer('', false);
         if (!journey!.visited.has(o.to)) return book.answer('he has never been there. mark it, and walk the path first', false);
         roam!.keep();
         this.fold();

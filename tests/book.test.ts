@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Pack } from '../src/combat/pack';
 import { EMBLEMS } from '../src/content/emblems';
-import { GEAR, GEAR_NAMES, STEPS, TOP } from '../src/content/gear';
+import { GEAR, GEAR_NAMES, TOP } from '../src/content/gear';
 import { CHARMS, type CharmName } from '../src/content/items';
 import { beside, shelf } from '../src/ui/goods';
 
@@ -35,7 +35,6 @@ describe('the bag and the upgrades', () => {
   });
   it('has a sign for every charm and every step, and bars that only grow', () => {
     for (const c of Object.keys(CHARMS)) expect(c in EMBLEMS, c).toBe(true);
-    for (const s of STEPS) expect(s in EMBLEMS).toBe(true);
     for (const g of GEAR_NAMES) for (let l = 0; l < TOP; l++) {
       const [now, next] = [GEAR[g].stats(l), GEAR[g].stats(l + 1)];
       now.forEach((s, i) => {

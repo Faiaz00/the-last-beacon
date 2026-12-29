@@ -2,7 +2,7 @@ import type { Fighter } from '../combat/fighter';
 import type { Pack } from '../combat/pack';
 import { QUIVER } from '../content/bow';
 import type { Emblem } from '../content/emblems';
-import { GEAR, STEPS, TOP, type GearName, type Stat } from '../content/gear';
+import { GEAR, TOP, type GearName, type Stat } from '../content/gear';
 import { CHARMS, ITEM_NAMES, ITEMS, type CharmName, type ItemName } from '../content/items';
 import { COMBAT } from '../content/moves';
 import { WEAPONS, type Arms } from '../content/weapons';
@@ -143,6 +143,7 @@ export class Goods {
       this.medal(x, y, r, signOf(thing), n < of ? 'paper' : 'dim', { n, of, lit: 'green', chosen });
       this.count({ thing, x, y, r } as Slot, quiver ? `+${QUIVER.bundle}` : n, n < of ? 'paper' : 'dim');
       if (n < of) this.price(x + r * WIDE + 7, y - 2, cost, pack.coins);
+      else text.write(x + r * WIDE + 5, y - 2, 'full', 'green', 2, 0.95);
       return;
     }
     const { gear } = thing;
@@ -159,7 +160,7 @@ export class Goods {
       const can = next && pack.coins >= pack.price(gear)!;
       const beat = next && can ? 0.5 + 0.5 * Math.sin(time * 4) : 0;
       sym.crest(cx, y, CHAIN.half, has ? 1 : can ? 0.25 + beat * 0.5 : -1, has ? ink : 'gold', 0.98);
-      sym.emblem(cx, y, 3, STEPS[i]!, has ? ink : next ? 'paper' : 'dim', { shade: 0.98 });
+      text.write(cx - 1, y - 1, `${i + 1}`, has ? ink : next ? 'paper' : 'dim', 3, 0.98);
       if (next) this.price(cx - 6, y + 8, pack.price(gear)!, pack.coins);
     }
   }
@@ -178,6 +179,10 @@ export class Goods {
     const low = me.health < me.kind.health * 0.3;
     sym.emblem(20, y, 2.6, 'life', low ? 'red' : 'green', { shade: 0.95 });
     sym.strip(time, 28, y - 1, 76, 2, me.health / me.kind.health, 0, low ? 'red' : 'green', { lean: 1, soon: me.mending / me.kind.health, light: '@' });
+    const word = (x: number, s: string): void => sym.text.write(x, y - 4, s, 'dim', 2, 0.95);
+    word(28, 'health');
+    word(126, 'block');
+    word(178, 'resolve');
     const { gone, wait, now, most } = me.ward;
     sym.emblem(118, y, 2.6, 'guard', gone ? 'red' : 'gold', { shade: 0.95 });
     sym.strip(time, 126, y - 1, 40, 2, gone ? 1 - gone / wait : now / most, 0, gone ? 'red' : 'gold', { full: gone ? '/' : '=', parts: Math.max(2, Math.round(most / 22)) });
@@ -205,14 +210,15 @@ export class Goods {
     this.medal(mid, 31, 12 + flash, signOf(thing), 'paper', { n, of, lit: 'gear' in thing ? ink : 'green', rim: ink, glint: true });
     const name = 'gear' in thing ? GEAR[thing.gear].names[level]! : 'item' in thing ? ITEMS[thing.item].name : 'charm' in thing ? CHARMS[thing.charm].name : 'Arrows';
     centre(47, name, 'gold', 3);
-    let row = 57;
+    let row = 60;
     const line = (s: Stat, next?: Stat): void => {
       const better = next && next.text !== s.text;
       sym.emblem(PANEL.x + 9, row + 1, 2.8, s.sign, 'paper', { shade: 0.98 });
       sym.strip(time, PANEL.x + 17, row, 46, 2, s.share, 0, ink, { soon: better ? next.share - s.share : 0 });
       text.write(PANEL.x + 66, row, s.text, 'paper', 2, 0.98);
       if (better) text.write(PANEL.x + 66, row + 3, next.text, 'blue', 2, 0.98), text.write(PANEL.x + 62, row + 3, Math.sin(time * 5) > 0 ? '>' : '-', 'blue', 2, 0.98);
-      row += 9;
+      text.write(PANEL.x + 17, row - 3, s.word, 'dim', 2, 0.98);
+      row += 10;
     };
     let act: { sign: Emblem; cost?: number } | null = null;
     if ('gear' in thing) {
@@ -228,14 +234,14 @@ export class Goods {
       const it = ITEMS[thing.item];
       const share = me.health / me.kind.health;
       const heal = it.health + (it.over?.health ?? 0);
-      line({ sign: 'life', share, text: `+${heal}` }, undefined);
+      line({ sign: 'life', word: 'health', share, text: `+${heal}` });
       // On his own blood stands what it would give back.
-      sym.strip(time, PANEL.x + 17, row - 9, 46, 2, share, 0, 'green', { soon: heal / me.kind.health });
-      if (it.stamina) line({ sign: 'breath', share: 1, text: `${it.stamina}%` });
-      if (it.over) line({ sign: 'clock', share: it.over.seconds / 10, text: `${it.over.seconds} s` });
+      sym.strip(time, PANEL.x + 17, row - 10, 46, 2, share, 0, 'green', { soon: heal / me.kind.health });
+      if (it.stamina) line({ sign: 'breath', word: 'stamina', share: 1, text: `${it.stamina}%` });
+      if (it.over) line({ sign: 'clock', word: 'lasts', share: it.over.seconds / 10, text: `${it.over.seconds} s` });
       act = shop ? (n < of ? { sign: 'bag', cost: it.cost } : null) : n && share < 1 ? { sign: thing.item } : null;
     } else if ('arrows' in thing) {
-      line({ sign: 'arrow', share: n / of, text: `${n}` }, shop && n < of ? { sign: 'arrow', share: Math.min(1, (n + QUIVER.bundle) / of), text: `${Math.min(of, n + QUIVER.bundle)}` } : undefined);
+      line({ sign: 'arrow', word: 'arrows', share: n / of, text: `${n}` }, shop && n < of ? { sign: 'arrow', word: 'arrows', share: Math.min(1, (n + QUIVER.bundle) / of), text: `${Math.min(of, n + QUIVER.bundle)}` } : undefined);
       if (shop && n < of) act = { sign: 'arrow', cost: QUIVER.cost };
     } else this.wrap(CHARMS[thing.charm].note).forEach((s, i) => centre(57 + i * 3, s, 'paper'));
     if (note?.text) return centre(100, note.text, note.good ? 'gold' : 'red');
@@ -255,6 +261,7 @@ export class Goods {
       sym.crest(x, y, 7, 1, ink, 0.98);
       sym.emblem(x, y, 3.2, s.move as Emblem, 'paper', { shade: 0.98 });
       sym.text.write(x - 4, y + 9, pad ? 'XYB'[i]! : 'ZXV'[i]!, 'gold', 2, 0.98);
+      if (i === 1) sym.text.write(MID - 7, y + 12, 'resolve', 'dim', 2, 0.98);
       for (let k = 0; k < s.resolve; k++) sym.text.write(x + k * 3, y + 9, Math.sin(time * 4.2 + k * 1.9 + i) > 0 ? ')' : '(', 'gold', 2, 0.98);
     });
   }

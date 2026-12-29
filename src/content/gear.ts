@@ -27,23 +27,21 @@ export interface Gear {
   /** What it is worth at a level, as bars. */
   stats: (level: number) => readonly Stat[];
 }
-/** One thing a piece of gear does: what stands for it, how full its bar is, and the number. */
-export interface Stat { sign: Emblem; share: number; text: string }
-/** What was done to a thing at each step up. */
-export const STEPS: readonly [Emblem, Emblem, Emblem, Emblem] = ['stone', 'drop', 'folds', 'dawn'];
-const harm = (l: number): Stat[] => [{ sign: 'strike', share: (1 + GAIN.weapon * l) / (1 + GAIN.weapon * TOP), text: `+${Math.round(100 * GAIN.weapon * l)}%` }];
+/** One thing a piece of gear does: what stands for it, its name in a word, how full its bar is, and the number. */
+export interface Stat { sign: Emblem; word: string; share: number; text: string }
+const harm = (l: number): Stat[] => [{ sign: 'strike', word: 'harm', share: (1 + GAIN.weapon * l) / (1 + GAIN.weapon * TOP), text: `+${Math.round(100 * GAIN.weapon * l)}%` }];
 export const GEAR: Record<GearName, Gear> = {
   sword: { names: ['Long sword', 'Whetted long sword', 'Oil-quenched long sword', 'Folded long sword', 'Sword of the last watch'], costs: [40, 85, 150, 230], stats: harm },
   daggers: { names: ['Twin daggers', 'Honed daggers', 'Tide-steel daggers', 'Night daggers', 'The two that wait'], costs: [35, 75, 130, 200], stats: harm },
   nunchucks: { names: ['Nunchucks', 'Oak nunchucks', 'Iron-capped nunchucks', 'Bronze nunchucks', 'Thunder and its brother'], costs: [35, 75, 130, 200], stats: harm },
   bow: { names: ['Bow of the last watch', 'Rattan-bound bow', 'Horn-backed bow', 'Lacquered war bow', 'Bow that calls the boats'], costs: [40, 85, 150, 230], stats: harm },
   armour: { names: ['Beach-worn armour', 'Mended armour', 'Laced armour', 'Lacquered armour', 'Armour of thirty-one men'], costs: [50, 100, 170, 260], stats: (l) => [
-    { sign: 'armour', share: l / TOP, text: `-${Math.round(100 * GAIN.armour * l)}%` },
-    { sign: 'life', share: (100 + GAIN.health * l) / (100 + GAIN.health * TOP), text: `+${GAIN.health * l}` },
+    { sign: 'armour', word: 'harm taken', share: l / TOP, text: `-${Math.round(100 * GAIN.armour * l)}%` },
+    { sign: 'life', word: 'health', share: (100 + GAIN.health * l) / (100 + GAIN.health * TOP), text: `+${GAIN.health * l}` },
   ] },
   guard: { names: ['Cracked hand guard', 'Bound hand guard', 'Iron hand guard', 'Bronze hand guard', 'Hand guard of gate iron'], costs: [40, 90, 160, 240], stats: (l) => [
-    { sign: 'guard', share: WARDS[l]!.most / WARDS[TOP]!.most, text: `${WARDS[l]!.most}` },
-    { sign: 'clock', share: WARDS[TOP]!.back / WARDS[l]!.back, text: `${WARDS[l]!.back} s` },
+    { sign: 'guard', word: 'block', share: WARDS[l]!.most / WARDS[TOP]!.most, text: `${WARDS[l]!.most}` },
+    { sign: 'clock', word: 'whole again in', share: WARDS[TOP]!.back / WARDS[l]!.back, text: `${WARDS[l]!.back} s` },
   ] },
 };
 

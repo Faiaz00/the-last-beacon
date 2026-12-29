@@ -251,7 +251,7 @@ export class Scroll {
     text.write(14, 102, ` ${closed ? 'later in the story' : seen ? p.note : 'a path he has not walked'} `, 'paper', 2, 0.97);
     text.write(14, 105, ` ${state} `, left || closed ? 'red' : 'dim', 2, 0.97);
     text.write(14, 108, ` danger ${'#'.repeat(p.danger)}${'.'.repeat(5 - p.danger)} `, p.danger > 3 ? 'red' : p.danger > 1 ? 'gold' : 'paper', 2, 0.97);
-    if (note) text.write(14, 111, ` ${note.text} `, note.good ? 'gold' : 'red', 2, 0.97);
+    if (note?.text) text.write(14, 111, ` ${note.text} `, note.good ? 'gold' : 'red', 2, 0.97);
     text.write(14, 114, pad ? ' stick: choose   X: mark   A: go there   LT RT: page   B: close ' : ' click or P: mark    E: go there    Tab: next page    M: close ', 'dim', 2, 0.97);
     const signs: [string, Color, string][] = [['X', 'red', 'captain, or closed'], ['!', 'paper', 'enemies'], ['=', 'dim', 'quiet'], ['-', 'gold', 'he has been there'], ['@', 'blue', 'a friend'], ['+', 'gold', 'something to find'], ['n', 'gold', 'cage, W ship, U bell'], ['$', 'violet', 'a closed chest']];
     signs.forEach(([ch, color, what], i) => {
