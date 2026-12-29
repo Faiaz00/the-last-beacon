@@ -522,7 +522,9 @@ export class Mover {
     const [dx, dz] = [Math.sin(this.heading), Math.cos(this.heading)];
     const e = this.solids.ledge(this, dx, dz, MOVE.freerun.reach, MOVE.climb.lowest, MOVE.climb.vault);
     if (!e) return false;
-    return !e.hop || this.solids.floor(e.x - e.nx * 1.1, e.z - e.nz * 1.1, e.top, 0).y > this.y - 1.2;
+    const beyond = (far: number): number => this.solids.floor(e.x - e.nx * far, e.z - e.nz * far, e.top, 0).y;
+    // His own speed carries him on. A rail with a narrow eave behind it is still the edge of a tower.
+    return beyond(2.6) > this.y - MOVE.hardFall && (!e.hop || beyond(1.1) > this.y - 1.2);
   }
 
   /** The hold right in front of him, if there is one he can reach from here. */

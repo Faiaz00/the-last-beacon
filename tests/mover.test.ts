@@ -157,6 +157,31 @@ describe('climbing', () => {
   });
 });
 
+describe('a rail', () => {
+  const rail = { kind: 'box', x: 0, z: 3, turn: 0, hx: 6, hz: 0.06, y0: 10, y1: 10.9, ledge: true } as const;
+  const deck = { kind: 'box', x: 0, z: 0, turn: 0, hx: 6, hz: 3, y0: 9, y1: 10 } as const;
+  it('high on a tower holds him, however fast he comes and with an eave behind it or not', () => {
+    for (const eave of [false, true]) {
+      const s = new Solids(flat);
+      s.add(deck, rail);
+      if (eave) s.add({ kind: 'box', x: 0, z: 4, turn: 0, hx: 6, hz: 0.9, y0: 9.2, y1: 9.4 });
+      const m = new Mover(s, dry);
+      m.place(0, 0, 0, 10);
+      run(m, 200, press({ z: 1, run: true }));
+      expect(m.y).toBeCloseTo(10, 2);
+    }
+  });
+  it('is hurdled when the floor goes on behind it', () => {
+    const s = new Solids(flat);
+    s.add(deck, rail, { ...deck, z: 6 });
+    const m = new Mover(s, dry);
+    m.place(0, 0, 0, 10);
+    run(m, 100, press({ z: 1, run: true }));
+    expect(m.z).toBeGreaterThan(3.6);
+    expect(m.y).toBeCloseTo(10, 2);
+  });
+});
+
 describe('camera path', () => {
   it('stops at walls and land, but looks past thin things', () => {
     const s = new Solids(flat);
