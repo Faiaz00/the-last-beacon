@@ -1,0 +1,33 @@
+{"at":"2026-12-29T23:13:31.147Z","kind":"task","key":"m0","title":"Plan, project, tests","state":"done","group":"The game"}
+{"at":"2026-12-29T23:13:31.171Z","kind":"task","key":"m1","title":"The 3D look in letters","state":"done","group":"The game"}
+{"at":"2026-12-29T23:13:31.192Z","kind":"task","key":"m2","title":"Bodies, movement, follow camera","state":"done","group":"The game"}
+{"at":"2026-12-29T23:13:31.214Z","kind":"task","key":"m3","title":"The duel, three attacks, bosses","state":"done","group":"The game","note":"waiting for your verdict, play stop 2"}
+{"at":"2026-12-29T23:13:31.237Z","kind":"task","key":"island","title":"Island of eleven places with a story in order","state":"done","group":"The game"}
+{"at":"2026-12-29T23:13:31.258Z","kind":"task","key":"gear","title":"Bag, upgrades, chests, bow, towers, climbing","state":"done","group":"The game"}
+{"at":"2026-12-29T23:13:31.279Z","kind":"task","key":"crowds","title":"Fights with several men","state":"done","group":"The game"}
+{"at":"2026-12-29T23:13:31.302Z","kind":"task","key":"stuck","title":"Camera, keys and clicks can no longer get stuck","state":"done","group":"This round","note":"your two videos"}
+{"at":"2026-12-29T23:13:31.324Z","kind":"task","key":"studio","title":"This workshop page","state":"now","group":"This round"}
+{"at":"2026-12-29T23:13:31.345Z","kind":"task","key":"team","title":"A playtester for each area, with real keys","state":"now","group":"This round"}
+{"at":"2026-12-29T23:13:31.367Z","kind":"task","key":"finds","title":"Repair what the team finds","state":"next","group":"This round"}
+{"at":"2026-12-29T23:13:31.389Z","kind":"bug","who":"director","title":"The camera spins by itself when the mouse is not held","place":"temple","bad":"blocks","how":"node tools/hands.mjs edge drift","seen":"in your first video"}
+{"at":"2026-12-29T23:13:31.411Z","kind":"bug","who":"director","title":"Toma walks and blocks by himself, a key stays stuck","bad":"blocks","how":"node tools/hands.mjs command trackpad","seen":"in your second video"}
+{"at":"2026-12-29T23:13:31.433Z","kind":"bug","who":"director","title":"No key does anything after the window loses the keyboard","bad":"blocks","how":"node tools/hands.mjs focus","seen":"every time"}
+{"at":"2026-12-29T23:13:31.456Z","kind":"bug","who":"director","title":"Keys are dead while Control or Option is held","bad":"annoys","how":"node tools/hands.mjs control","seen":"every time"}
+{"at":"2026-12-29T23:13:31.479Z","kind":"bug","who":"director","title":"On a trackpad he cannot lock on, and attacking is awkward","bad":"annoys","how":"node tools/hands.mjs handsfree","seen":"every time"}
+{"at":"2026-12-29T23:13:31.501Z","kind":"move","id":1,"to":"solved","by":"director","note":"in 9640fbf"}
+{"at":"2026-12-29T23:13:31.522Z","kind":"move","id":1,"to":"checked","by":"director","note":"tools/hands.mjs passes with real keys"}
+{"at":"2026-12-29T23:13:31.543Z","kind":"move","id":2,"to":"solved","by":"director","note":"in 9640fbf"}
+{"at":"2026-12-29T23:13:31.565Z","kind":"move","id":2,"to":"checked","by":"director","note":"tools/hands.mjs passes with real keys"}
+{"at":"2026-12-29T23:13:31.588Z","kind":"move","id":3,"to":"solved","by":"director","note":"in 9640fbf"}
+{"at":"2026-12-29T23:13:31.609Z","kind":"move","id":3,"to":"checked","by":"director","note":"tools/hands.mjs passes with real keys"}
+{"at":"2026-12-29T23:13:31.631Z","kind":"move","id":4,"to":"solved","by":"director","note":"in 9640fbf"}
+{"at":"2026-12-29T23:13:31.653Z","kind":"move","id":4,"to":"checked","by":"director","note":"tools/hands.mjs passes with real keys"}
+{"at":"2026-12-29T23:13:31.674Z","kind":"move","id":5,"to":"solved","by":"director","note":"in 9640fbf"}
+{"at":"2026-12-29T23:13:31.695Z","kind":"move","id":5,"to":"checked","by":"director","note":"tools/hands.mjs passes with real keys"}
+{"at":"2026-12-29T23:13:31.717Z","kind":"bug","who":"director","title":"A ragged roof edge shows when the camera climbs beside a house","place":"village","bad":"polish"}
+{"at":"2026-12-29T23:13:31.738Z","kind":"bug","who":"director","title":"A post right at the lens leaves two stumps in the picture","bad":"polish"}
+{"at":"2026-12-29T23:13:31.760Z","kind":"bug","who":"director","title":"The tower fire bowl glows large at the lower edge","place":"harbour","bad":"polish"}
+{"at":"2026-12-29T23:13:31.784Z","kind":"bug","who":"director","title":"The last beacon is won 9 times in 10, too easy for the ending","place":"beacon","bad":"annoys","seen":"simulated average player"}
+{"at":"2026-12-29T23:17:13.806Z","kind":"bug","who":"director","title":"The game pauses by itself when the browser will not hold the mouse","bad":"blocks","how":"node tools/hands.mjs refused","seen":"every time"}
+{"at":"2026-12-29T23:17:13.833Z","kind":"move","id":10,"to":"solved","by":"director","note":"only a mouse that was held can be let go"}
+{"at":"2026-12-29T23:17:13.855Z","kind":"move","id":10,"to":"checked","by":"director","note":"tools/hands.mjs refused"}

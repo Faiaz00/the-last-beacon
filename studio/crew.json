@@ -1,0 +1,10 @@
+[
+  { "id": "director", "name": "Director", "job": "builds, repairs and decides", "color": "#f4f1e8", "face": "(o_o)" },
+  { "id": "controls", "name": "Controls", "job": "keys, mouse, trackpad, pages, focus", "color": "#ff6a4d", "face": "[wasd]" },
+  { "id": "movement", "name": "Movement", "job": "running, jumping, climbing, getting stuck", "color": "#7fd6a4", "face": "/o/" },
+  { "id": "combat", "name": "Combat", "job": "blows, parries, bosses, fairness", "color": "#ffd34d", "face": "o-/--" },
+  { "id": "camera", "name": "Camera", "job": "walls, towers, crowds, losing sight", "color": "#6cc7ff", "face": "<(o)>" },
+  { "id": "visuals", "name": "Visuals", "job": "effects, characters, surroundings, screen", "color": "#d69bff", "face": "*'.*" },
+  { "id": "story", "name": "Story", "job": "steps, talks, chests, doors, saving", "color": "#ff9ecb", "face": "\"...\"" },
+  { "id": "performance", "name": "Performance", "job": "frame rate, stutter, errors, long play", "color": "#a9c4d4", "face": "|60|" }
+]

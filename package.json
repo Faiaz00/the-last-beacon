@@ -24,6 +24,7 @@
     "preview": "vite preview --port 4173",
     "test": "vitest run",
     "typecheck": "tsc",
-    "capture": "node tools/capture.mjs"
+    "capture": "node tools/capture.mjs",
+    "studio": "node studio/server.mjs"
   }
 }

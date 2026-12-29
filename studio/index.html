@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Beacon workshop</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230d2b33'/><path d='M16 4c5 6 7 9 7 13a7 7 0 0 1-14 0c0-4 4-6 7-13z' fill='%23ff5a3c'/></svg>">
+<style>
+:root{color-scheme:dark;--sea:#0b262e;--deep:#071c22;--shoal:#12363f;--line:#1f4d58;--ink:#eaf4f2;--soft:#a9c6c8;--fire:#ff5a3c;--good:#7fd6a4;--warn:#ffd34d;--mono:"JetBrains Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--sea);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:start;cursor:pointer}
+:focus-visible{outline:3px solid var(--warn);outline-offset:2px;border-radius:6px}
+h1,h2,h3,p,ul{margin:0;padding:0}
+ul{list-style:none}
+h1{font-size:clamp(24px,2.4vw,34px);line-height:1.05;font-weight:700}
+h2{font-size:clamp(24px,2.4vw,34px);line-height:1.05;font-weight:700}
+.band{padding:clamp(24px,3vw,44px) max(3vw,16px)}
+.in{max-width:1500px;margin:auto}
+header{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between;margin-bottom:18px}
+#now{color:var(--soft);max-width:68ch}
+.sums{display:flex;gap:26px}
+.sums b{display:block;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.sums span{font-size:14px;color:var(--soft)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:24px}
+.sea{position:relative;background:var(--deep);border-radius:14px;overflow:hidden;aspect-ratio:300/176;align-self:start}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.spot{position:absolute;transform:translate(-50%,10px);text-align:center;font-size:13px;line-height:1.2;white-space:nowrap;text-shadow:0 0 4px var(--deep),0 0 4px var(--deep),0 0 8px var(--deep)}
+.spot i{font-style:normal;color:var(--fire);font-weight:700}
+.lamp{position:absolute;width:0;height:0;transition:left 1.2s ease,top 1.2s ease}
+.lamp button{position:absolute;transform:translate(-50%,-100%);padding:3px 9px;border-radius:12px;color:#071c22;font:700 13px/1.4 var(--mono);white-space:nowrap}
+.lamp::before{content:"";position:absolute;left:-5px;top:-1px;width:10px;height:10px;border-radius:50%;background:var(--c);box-shadow:0 0 22px 9px var(--c);animation:burn 2.4s infinite}
+@keyframes burn{50%{opacity:.45}}
+.crew li{border-top:1px solid var(--line)}
+.crew li:first-child{border:0}
+.crew button{display:grid;grid-template-columns:66px 1fr auto;gap:0 12px;width:100%;padding:9px 6px;align-items:center;min-height:62px;border-radius:8px}
+.crew button:hover,.card:hover{background:var(--shoal)}
+.crew .face{grid-row:span 2;font:700 14px var(--mono);color:var(--c)}
+.crew b{line-height:1.2}
+.crew .do{grid-column:2/4;color:var(--soft);font-size:14px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.crew .st{font-size:13px;color:var(--soft)}
+.on .st{color:var(--good)}
+.off{opacity:.62}
+#bugs{background:var(--shoal)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 20px}
+.bar button{min-height:40px;padding:0 14px;border-radius:20px;background:#0b262e;font-size:15px}
+.bar button[aria-pressed=true]{background:var(--ink);color:#071c22}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.cols h3{font-size:17px;display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:3px solid var(--c)}
+.cols ul{max-height:640px;overflow:auto}
+.card{display:block;width:100%;padding:11px 8px;border-bottom:1px solid var(--line);line-height:1.3}
+#bugs .card:hover{background:#0b262e}
+.card small{display:block;color:var(--soft);font-size:13px;margin-top:3px}
+.blocks{color:var(--fire)}.annoys{color:var(--warn)}.polish{color:var(--soft)}
+.none{color:var(--soft);padding:14px 8px;font-size:15px}
+.built{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:40px;margin-top:20px}
+.group{margin-bottom:22px}
+.group h3{font-size:17px;margin-bottom:6px}
+.group li{display:grid;grid-template-columns:22px 1fr;padding:3px 0}
+.group small{display:block;color:var(--soft);font-size:14px}
+.tick{font:700 14px/1.7 var(--mono)}
+.done .tick{color:var(--good)}.now .tick{color:var(--warn)}.next{color:var(--soft)}
+.days{display:flex;align-items:end;gap:6px;height:110px;margin-bottom:6px}
+.days div{flex:1;max-width:64px;background:var(--fire);border-radius:4px 4px 0 0;position:relative;min-height:3px}
+.days span{position:absolute;bottom:100%;left:0;right:0;text-align:center;font-size:13px}
+.names{display:flex;gap:6px;font-size:13px;color:var(--soft);margin-bottom:18px}
+.names span{flex:1;max-width:64px;text-align:center}
+.pushes{max-height:430px;overflow:auto}
+.pushes li{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--line);line-height:1.35}
+.pushes time{color:var(--soft);font-size:14px}
+dialog{width:min(980px,94vw);max-height:90vh;border:0;border-radius:14px;background:var(--deep);color:var(--ink);padding:26px;overflow:auto}
+dialog::backdrop{background:#04141acc}
+dialog img{width:100%;border-radius:8px;margin:14px 0;display:block}
+dialog h2{font-size:26px;padding-right:60px}
+dialog dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:12px 0}
+dialog dt{color:var(--soft)}dialog dd{margin:0;overflow-wrap:anywhere}
+dialog code{font:14px var(--mono)}
+.shut{position:sticky;top:0;float:right;min-width:44px;min-height:44px;border-radius:22px;background:var(--shoal);text-align:center;font-size:20px}
+.story li{padding:8px 0;border-top:1px solid var(--line)}
+.lost{color:var(--fire)}
+@media(max-width:1080px){.top{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}.built{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.cols{grid-template-columns:minmax(0,1fr)}.spot{font-size:0}.spot i{font-size:13px}.sums{gap:18px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band"><div class="in">
+  <header>
+    <div><h1>The Last Beacon workshop</h1><p id="now" aria-live="polite">Opening the log</p></div>
+    <div class="sums" id="sums"></div>
+  </header>
+  <div class="top">
+    <div class="sea" id="sea"><canvas id="land"></canvas><div id="spots"></div><div id="lamps"></div></div>
+    <ul class="crew" id="crew"></ul>
+  </div>
+</div></section>
+<section class="band" id="bugs"><div class="in">
+  <h2>Bugs</h2>
+  <div class="bar" id="bar"></div>
+  <div class="cols" id="cols"></div>
+</div></section>
+<section class="band"><div class="in">
+  <h2>What is being built</h2>
+  <div class="built"><div id="tasks"></div><div><div class="days" id="days"></div><div class="names" id="names"></div><ul class="pushes" id="pushes"></ul></div></div>
+</div></section>
+<dialog id="box"></dialog>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const ago = (at) => { const s = (Date.now() - new Date(at)) / 1000; return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
+const COLS = [['found', 'Found', '#ff5a3c'], ['fixing', 'Being fixed', '#ffd34d'], ['solved', 'Solved, to be checked', '#6cc7ff'], ['checked', 'Checked and closed', '#7fd6a4']];
+const BAD = { blocks: 0, annoys: 1, polish: 2 };
+const WORD = { found: 'found it', fixing: 'started on it', solved: 'solved it', checked: 'checked it', dropped: 'dropped it' };
+let d = null, who = 'all', shown = null;
+
+const put = (el, html) => { if (el.was !== html) { el.was = html; el.innerHTML = html; } };
+const person = (id) => d.crew.find((c) => c.id === id) ?? { name: id, color: '#fff', face: '?' };
+/** Somebody who has not written for some minutes is resting. */
+const busy = (id) => { const p = d.people[id]; return p && p.state !== 'resting' && Date.now() - new Date(p.at) < 6 * 60e3; };
+
+function draw() {
+  const open = d.bugs.filter((b) => ['found', 'fixing'].includes(b.state));
+  const playing = d.crew.filter((c) => busy(c.id));
+  put($('now'), playing.length ? `${playing.length === 1 ? 'One is' : `${playing.length} are`} at work: ${esc(playing.map((c) => c.name).join(', '))}` : 'Everybody rests. The last bugs and pushes are below.');
+  put($('sums'), [[open.length, 'open bugs'], [d.bugs.filter((b) => ['solved', 'checked'].includes(b.state)).length, 'solved'], [d.pushes.length, 'pushes']].map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join(''));
+  put($('spots'), d.places.map((p) => { const n = open.filter((b) => b.place === p.id).length; return `<div class="spot" style="left:${at(p)[0]}%;top:${at(p)[1]}%">${esc(p.name)}${n ? ` <i>${n} open</i>` : ''}</div>`; }).join(''));
+  const seats = {};
+  for (const c of d.crew) {
+    let el = $(`lamp-${c.id}`);
+    const place = d.places.find((p) => p.id === d.people[c.id]?.place);
+    if (!busy(c.id) || !place) { el?.remove(); continue; }
+    if (!el) { el = document.createElement('div'); el.className = 'lamp'; el.id = `lamp-${c.id}`; el.style.setProperty('--c', c.color); el.innerHTML = `<button style="background:${c.color}">${esc(c.name)}</button>`; el.firstChild.onclick = () => show({ who: c.id }); $('lamps').append(el); }
+    const n = (seats[place.id] = (seats[place.id] ?? -1) + 1);
+    el.style.left = `${at(place)[0]}%`; el.style.top = `${at(place)[1] - n * 6}%`; el.firstChild.style.top = '-8px';
+  }
+  put($('crew'), d.crew.map((c) => {
+    const p = d.people[c.id], on = busy(c.id), n = d.bugs.filter((b) => b.who === c.id).length;
+    return `<li class="${on ? 'on' : 'off'}" style="--c:${c.color}"><button data-who="${c.id}"><span class="face">${esc(c.face)}</span><b>${esc(c.name)}</b><span class="st">${on ? 'at work' : p ? 'rests' : 'not in yet'}${n ? `, ${n} found` : ''}</span><span class="do">${esc(on || p?.doing ? p.doing : c.job)}</span></button></li>`;
+  }).join(''));
+  put($('bar'), [['all', 'Everybody'], ...d.crew.filter((c) => d.bugs.some((b) => b.who === c.id)).map((c) => [c.id, c.name])].map(([id, name]) => `<button data-by="${id}" aria-pressed="${who === id}">${esc(name)}</button>`).join(''));
+  const mine = d.bugs.filter((b) => who === 'all' || b.who === who);
+  put($('cols'), COLS.map(([key, name, color]) => {
+    const list = mine.filter((b) => b.state === key).sort((a, b) => (key === 'found' || key === 'fixing' ? BAD[a.bad] - BAD[b.bad] : 0) || b.id - a.id);
+    return `<div style="--c:${color}"><h3><span>${name}</span><span>${list.length}</span></h3><ul>${list.map((b) => `<li><button class="card" data-bug="${b.id}">${esc(b.title)}<small><span class="${b.bad}">${b.bad}</span>, ${esc(person(b.who).name)}${b.place ? `, ${esc(d.places.find((p) => p.id === b.place)?.name ?? b.place)}` : ''}</small></button></li>`).join('') || '<li class="none">Nothing here</li>'}</ul></div>`;
+  }).join(''));
+  const groups = [...new Set(d.tasks.map((t) => t.group ?? 'Work'))];
+  put($('tasks'), groups.map((g) => `<div class="group"><h3>${esc(g)}</h3><ul>${d.tasks.filter((t) => (t.group ?? 'Work') === g).map((t) => `<li class="${t.state}"><span class="tick">${{ done: 'x', now: '>', next: '-' }[t.state]}</span><span>${esc(t.title)}${t.note ? `<small>${esc(t.note)}</small>` : ''}</span></li>`).join('')}</ul></div>`).join('') || '<p class="none">No tasks written down yet</p>');
+  const days = {};
+  for (const p of d.pushes) { const k = new Date(p.at).toDateString(); days[k] = (days[k] ?? 0) + 1; }
+  const row = Object.entries(days).reverse().slice(-10), most = Math.max(1, ...row.map((r) => r[1]));
+  put($('days'), row.map(([, n]) => `<div style="height:${(n / most) * 82}%"><span>${n}</span></div>`).join(''));
+  put($('names'), row.map(([k]) => `<span>${new Date(k).toLocaleDateString('en', { day: 'numeric', month: 'short' })}</span>`).join(''));
+  put($('pushes'), d.pushes.slice(0, 60).map((p) => `<li><time datetime="${esc(p.at)}">${ago(p.at)}</time><span>${esc(p.text)}</span></li>`).join(''));
+  if (shown) show(shown, true);
+}
+
+function show(what, again = false) {
+  shown = what;
+  let html = '<button class="shut" aria-label="Close">x</button>';
+  if (what.bug) {
+    const b = d.bugs[what.bug - 1];
+    html += `<h2>${esc(b.title)}</h2><dl><dt>Number</dt><dd>${b.id}, <span class="${b.bad}">${b.bad}</span></dd><dt>Found by</dt><dd>${esc(person(b.who).name)}${b.seen ? `, seen ${esc(b.seen)}` : ''}</dd>${b.place ? `<dt>Where</dt><dd>${esc(d.places.find((p) => p.id === b.place)?.name ?? b.place)}${b.where ? `, ${esc(b.where)}` : ''}</dd>` : ''}${b.how ? `<dt>To see it</dt><dd><code>${esc(b.how)}</code></dd>` : ''}</dl>${b.shot ? `<img src="/shots/${esc(b.shot)}" alt="Picture of the bug">` : ''}<ul class="story">${b.story.map((s) => `<li>${esc(person(s.by).name)} ${WORD[s.to]}, ${ago(s.at)}${s.note ? `<br>${esc(s.note)}` : ''}</li>`).join('')}</ul>`;
+  } else {
+    const c = person(what.who), p = d.people[what.who];
+    html += `<h2>${esc(c.name)}</h2><p>${esc(c.job)}</p>${p?.seen ? `<img src="/seen/${c.id}.jpg?${p.seen}" alt="What ${esc(c.name)} sees">` : ''}<ul class="story">${(p?.recent ?? []).map((r) => `<li>${esc(r.text)}<br><small>${ago(r.at)}</small></li>`).join('') || '<li>Has not been in yet</li>'}</ul>`;
+  }
+  put($('box'), html);
+  if (!again) $('box').showModal();
+}
+$('box').onclose = () => (shown = null);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (e.target === $('box') || b?.className === 'shut') return $('box').close();
+  if (!b) return;
+  if (b.dataset.by) { who = b.dataset.by; draw(); } else if (b.dataset.who) show({ who: b.dataset.who }); else if (b.dataset.bug) show({ bug: +b.dataset.bug });
+});
+
+// The island, drawn in letters as in the game. Only the sea moves.
+const COLS_N = 150, ROWS = 58, X0 = 3, X1 = 303, Y0 = 0, Y1 = 117;
+function at(p) { return [((p.x - X0) / (X1 - X0)) * 100, ((p.y - Y0) / (Y1 - Y0)) * 100]; }
+const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const noise = (x, y) => { const [i, j] = [Math.floor(x), Math.floor(y)], f = (t) => t * t * (3 - 2 * t), [u, v] = [f(x - i), f(y - j)]; return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
+const GROUND = { temple: ['#e6f0f5', " .'*^"], bamboo: ['#8fb86a', ' |/l!'], ridge: ['#d9b26a', ' /|fY'], beacon: ['#e08a55', ' .^^A'], river: ['#d0604a', ' .%&8'], cape: ['#c98f6a', ' /|wY'], falls: ['#79b3a0', ' .&%('], harbour: ['#8d99a8', ' .,|n'], shallows: ['#6fa3b8', ' ..,o'], village: ['#a8a27c', ' .,_u'], yard: ['#93ad72', ' ..n%'] };
+let land = null;
+function survey() {
+  land = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS_N; c++) {
+    const x = X0 + ((c + .5) / COLS_N) * (X1 - X0), y = Y0 + ((r + .5) / ROWS) * (Y1 - Y0);
+    let low = 1e9, near = d.places[0], way = 1e9;
+    for (const p of d.places) { const o = Math.hypot((x - p.x) * .667, y - p.y); if (o < low) [low, near] = [o, p]; }
+    for (const [a, b] of d.paths) { const [p, q] = [a, b].map((id) => d.places.find((o) => o.id === id)); const [ax, ay, bx, by] = [p.x * .667, p.y, q.x * .667, q.y], t = Math.max(0, Math.min(1, ((x * .667 - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))); way = Math.min(way, Math.hypot(x * .667 - ax - t * (bx - ax), y - ay - t * (by - ay))); }
+    const n = noise(x * .05, y * .075) * .7 + noise(x * .13 + 9, y * .19) * .3;
+    land.push({ up: 13 - Math.min(way, low * .9) + (n - .5) * 22, near, way, g: noise(x * .4 + 40, y * .6) });
+  }
+}
+const canvas = $('land'), pen = canvas.getContext('2d');
+function sea(time) {
+  if (!d || document.hidden) return;
+  if (!land) survey();
+  const k = Math.min(2, devicePixelRatio || 1), w = Math.round(canvas.clientWidth * k), h = Math.round(canvas.clientHeight * k);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  pen.clearRect(0, 0, w, h);
+  const [cw, ch] = [w / COLS_N, h / ROWS];
+  pen.font = `700 ${ch * 1.02}px Menlo,monospace`;
+  pen.textAlign = 'center'; pen.textBaseline = 'middle';
+  for (let i = 0; i < land.length; i++) {
+    const { up, near, way, g } = land[i], c = i % COLS_N, r = (i / COLS_N) | 0;
+    let t = ' ', ink;
+    if (up < 0) {
+      const wave = Math.sin(up * .9 + time * 1.6 + g * 5);
+      if (up > -2.4) [t, ink] = [wave > .1 ? '~' : '-', '#7fc0cc'];
+      else if (wave > .72) [t, ink] = ['~', up > -9 ? '#2f7484' : '#1d5160'];
+    } else if (way < .75) [t, ink] = ['.', '#f0dfb8'];
+    else { const [color, set] = GROUND[near.id] ?? ['#93ad72', ' ..n%']; t = set[Math.min(4, Math.floor(g * 5.2))]; ink = color; pen.globalAlpha = .45 + .5 * g; }
+    if (t !== ' ') { pen.fillStyle = ink; pen.fillText(t, (c + .5) * cw, (r + .5) * ch); }
+    pen.globalAlpha = 1;
+  }
+}
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+setInterval(() => sea(calm ? 0 : performance.now() / 1000), calm ? 2000 : 140);
+
+const take = (t) => { d = JSON.parse(t); draw(); };
+const wire = new EventSource('/live');
+wire.onmessage = (e) => take(e.data);
+wire.onerror = () => { $('now').was = null; $('now').innerHTML = '<span class="lost">The workshop server is not running. Start it again with npm run studio.</span>'; };
+setInterval(() => d && wire.readyState === 1 && draw(), 20000);
+}
+</script>
+</body>
+</html>
