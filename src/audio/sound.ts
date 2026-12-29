@@ -267,7 +267,10 @@ export class Sound {
       let d = 1e3;
       for (const r of water.river) d = Math.min(d, Math.hypot(r.x - c.x, r.z - c.z) - r.w);
       river = 1 - smooth(0, 26, d);
-    } else if (water) sea = 1 - smooth(1, 26, world.terrain.height(c.x, c.z) - (water.level ?? 0));
+    }
+    // Falling water carries further than a brook.
+    for (const f of world.def.falls ?? []) river = Math.max(river, 1 - smooth(3, 34, Math.hypot(f.x - c.x, f.z - c.z)));
+    if (water?.level !== undefined) sea = 1 - smooth(1, 26, world.terrain.height(c.x, c.z) - water.level);
     let fire = 0;
     if (world.burning) for (const f of world.fireSpots) fire = Math.max(fire, Math.min(1, 0.35 + f.radius) * (1 - smooth(1, 12 + f.height * 4, Math.hypot(f.x - c.x, f.y - c.y, f.z - c.z))));
     this.ambience.update(now, {

@@ -1,9 +1,9 @@
-// Milliseconds per frame, simulation and picture together, with everybody in the place awake and fighting. Usage: node tools/pace.mjs
+// Milliseconds per frame, simulation and picture together, with everybody in the place awake and fighting. Usage: node tools/pace.mjs [place,place]
 import { chromium } from '@playwright/test';
 const browser = await chromium.launch({ args: ['--use-angle=metal'] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 page.on('pageerror', (e) => console.log(e.stack));
-for (const id of ['yard', 'village', 'river', 'ridge', 'shallows', 'bamboo', 'cape', 'beacon', 'harbour', 'temple', 'falls']) {
+for (const id of process.argv[2]?.split(',') ?? ['yard', 'village', 'river', 'ridge', 'shallows', 'bamboo', 'cape', 'beacon', 'harbour', 'temple', 'falls']) {
   await page.goto(`${process.env.BASE ?? 'http://localhost:5173/'}?new&at=${id}`);
   await page.waitForSelector('html[data-ready="1"]', { state: 'attached', timeout: 25000 });
   const out = await page.evaluate(() => {

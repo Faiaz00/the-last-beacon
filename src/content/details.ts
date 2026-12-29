@@ -367,6 +367,47 @@ export function jetty(b: MeshBuilder, solids: Solids, x: number, top: number, z:
   solids.add({ kind: 'box', x: x + Math.sin(turn) * long * 0.5, z: z + Math.cos(turn) * long * 0.5, turn, hx: half, hz: long / 2, y0: top - 0.2, y1: top, thin: true, ledge: true });
 }
 
+/** Small arched footbridge. Local +z leads across; `y` is the ground at its ends. */
+export function bridge(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number, long: number, half: number, rng: Rng, paint: Paint = WOOD): void {
+  frame(b, x, y, z, turn);
+  const arch = (t: number): number => 0.1 + 0.2 * Math.sin(Math.PI * t);
+  const n = Math.round(long / 0.26);
+  for (let i = 0; i < n; i++) b.box(V(rng.range(-0.03, 0.03), arch((i + 0.5) / n), (i + 0.5) * (long / n) - long / 2), V(half, 0.035, (long / n) * 0.45), i % 4 ? paint : GREY);
+  for (const s of [-1, 1]) {
+    for (const h of [-0.09, 0.78]) for (let i = 0; i < 5; i++) pole(b, V(s * half, arch(i / 5) + h, (i / 5 - 0.5) * long), V(s * half, arch((i + 1) / 5) + h, ((i + 1) / 5 - 0.5) * long), h > 0 ? 0.05 : 0.08, h > 0 ? paint : DARK, 6, 1);
+    for (let i = 0; i <= 3; i++) pole(b, V(s * half, arch(i / 3) - 0.6, (i / 3 - 0.5) * long), V(s * half, arch(i / 3) + 0.9, (i / 3 - 0.5) * long), 0.065, paint, 7, 1);
+  }
+  b.place(null);
+  solids.add({ kind: 'box', x, z, turn, hx: half, hz: long / 2, y0: y - 0.1, y1: y + 0.26, thin: true, ledge: true });
+  for (const s of [-1, 1]) solids.add({ kind: 'box', x: x + Math.cos(turn) * s * half, z: z - Math.sin(turn) * s * half, turn, hx: 0.06, hz: long / 2, y0: y, y1: y + 1.1, thin: true });
+}
+
+/** A water wheel, turning about its local x. Paddles all round. */
+export function wheelBody(b: MeshBuilder, r: number, half: number): void {
+  const spokes = 10;
+  const at = (a: number, d: number, x: number): THREE.Vector3 => V(x, Math.sin(a) * d, Math.cos(a) * d);
+  pole(b, V(-half - 0.45, 0, 0), V(half + 0.45, 0, 0), 0.1, DARK, 8, 1);
+  for (let i = 0; i < spokes; i++) {
+    const [a, c] = [(i / spokes) * TAU, ((i + 1) / spokes) * TAU];
+    for (const s of [-1, 1]) {
+      pole(b, at(a, 0.08, s * half), at(a, r, s * half), 0.045, WOOD, 6, 1);
+      pole(b, at(a, r * 0.94, s * half), at(c, r * 0.94, s * half), 0.055, DARK, 6, 1);
+    }
+    b.box(at(a, r * 0.93, 0), V(half, 0.03, r * 0.17), GREY, new THREE.Quaternion().setFromEuler(new THREE.Euler(-a, 0, 0)));
+  }
+}
+
+/** What the wheel hangs in: two trestles, one on each bank. */
+export function wheelStand(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, turn: number, half: number, hub: number): void {
+  frame(b, x, y, z, turn);
+  for (const s of [-1, 1]) {
+    for (const q of [-1, 1]) pole(b, V(s * (half + 0.34), -0.6, q * 0.75), V(s * (half + 0.34), hub + 0.1, q * 0.06), 0.085, DARK, 7, 1);
+    pole(b, V(s * (half + 0.34), hub * 0.45, -0.45), V(s * (half + 0.34), hub * 0.45, 0.45), 0.06, WOOD, 6, 1);
+  }
+  b.place(null);
+  solids.add({ kind: 'box', x, z, turn, hx: half + 0.4, hz: 0.9, y0: y - 1, y1: y + hub + 1, thin: true });
+}
+
 /** Flat stones sunk into the ground along a line, some of them missing. */
 export function slabs(b: MeshBuilder, line: (t: number) => readonly [x: number, z: number], count: number, height: (x: number, z: number) => number, rng: Rng, s = 1, colors: readonly number[] = [0x8f897c, 0x7c776c, 0x9a9486]): void {
   for (let i = 0; i < count; i++) {

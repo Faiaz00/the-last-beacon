@@ -55,14 +55,20 @@ export function rock(b: MeshBuilder, x: number, y: number, z: number, r: number,
 const WOOD: Paint = { color: 0x8a6844, mat: Mat.wood };
 const DARK_WOOD: Paint = { color: 0x5a4230, mat: Mat.wood };
 
-/** A small house: posts, plank or paper walls and a heavy thatched roof. */
-export function house(b: MeshBuilder, x: number, y: number, z: number, turn: number, w: number, d: number, lit: boolean, solids?: Solids, roof: Paint = { color: 0x8d7a55, mat: Mat.roof }): void {
+/** A small house: posts, plank or paper walls and a heavy thatched roof. It looks toward local -z; 'warm' has a light behind its paper windows. */
+export function house(b: MeshBuilder, x: number, y: number, z: number, turn: number, w: number, d: number, lit: boolean | 'warm', solids?: Solids, roof: Paint = { color: 0x8d7a55, mat: Mat.roof }): void {
   solids?.add({ kind: 'box', x, z, turn, hx: w, hz: d, y0: y - 1, y1: y + 2.4 });
   roofSolids(solids, x, y, z, turn, w, d, 0.75, 2.35, 2.55 + d * 0.95);
   b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
   b.box(V(0, 0.25, 0), V(w, 0.35, d), { color: 0x6f6a62, mat: Mat.rock });
   b.box(V(0, 1.5, 0), V(w * 0.92, 1.05, d * 0.9), lit ? { color: 0xd8b070, mat: Mat.wood } : WOOD);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box(V(sx * w * 0.93, 1.5, sz * d * 0.92), V(0.09, 1.15, 0.09), DARK_WOOD);
+  if (lit === 'warm') for (const s of [-1, 1]) for (const wx of [-0.5, 0.42]) {
+    const [cx, cz, hx] = [wx * w, s * d * 0.905, w * 0.2];
+    b.box(V(cx, 1.5, cz), V(hx, 0.4, 0.015), { color: 0xffa850, mat: Mat.cloth, gloss: 1.55 });
+    for (const k of [-1, -0.33, 0.33, 1]) b.box(V(cx + k * hx, 1.5, cz + s * 0.02), V(0.025, 0.42, 0.02), DARK_WOOD);
+    for (const k of [-1, 0, 1]) b.box(V(cx, 1.5 + k * 0.4, cz + s * 0.02), V(hx + 0.03, 0.025, 0.02), DARK_WOOD);
+  }
   const eave = 0.75;
   const ridge = 2.55 + d * 0.95;
   for (const s of [1, -1]) {

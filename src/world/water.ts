@@ -24,7 +24,7 @@ export interface Obstacle {
 }
 
 export interface WaterDef {
-  /** A river follows points; still water covers everything below `level`. */
+  /** A river follows points; still water covers everything below `level`. A place can have both: a brook that runs into the sea. */
   river?: RiverPoint[];
   level?: number;
   /** Mean speed in metres per second. */
@@ -218,11 +218,12 @@ export class Water {
   }
 
   levelAt(x: number, z: number): number {
-    if (!this.def.river) return (this.def.level ?? -Infinity) + this.tide.value;
+    const still = (this.def.level ?? -Infinity) + this.tide.value;
+    if (!this.def.river) return still;
     const a = this.area;
     const i = Math.floor(((x - a.x) / a.z) * LEVEL_RES);
     const j = Math.floor(((z - a.y) / a.w) * LEVEL_RES);
-    return i < 0 || j < 0 || i >= LEVEL_RES || j >= LEVEL_RES ? -Infinity : this.levels[j * LEVEL_RES + i]!;
+    return i < 0 || j < 0 || i >= LEVEL_RES || j >= LEVEL_RES ? still : Math.max(still, this.levels[j * LEVEL_RES + i]!);
   }
 
   private bakeLevels(river: RiverPoint[]): void {
@@ -261,7 +262,7 @@ export class Water {
    * river narrows and curls around whatever stands in it.
    */
   private solve(): void {
-    const { river, obstacles = [], speed, drift } = this.def;
+    const { river, obstacles = [], speed, drift, level } = this.def;
     const cell = this.area.z / RES;
     const psi = new Float32Array(RES * RES);
     const fixed = new Uint8Array(RES * RES);
@@ -327,6 +328,11 @@ export class Water {
         this.flow.set([vx, vz, 0, 0], k * 4);
       }
     }
+    if (river && level !== undefined) {
+      // The sea around a brook drifts on as it would without one.
+      const l = Math.max(0.01, Math.hypot(drift?.x ?? 1, drift?.z ?? 0));
+      for (let k = 0; k < RES * RES; k++) if (!wet[k]) this.flow.set([((drift?.x ?? 1) / l) * speed, ((drift?.z ?? 0) / l) * speed, 0, 0], k * 4);
+    }
     // Foam trails downstream of every rock and gathers in fast water.
     for (let j = 1; j < RES - 1; j++) {
       for (let i = 1; i < RES - 1; i++) {
@@ -374,11 +380,13 @@ export class Water {
           }
         }
       });
-    } else {
+    }
+    if (!river || this.def.level !== undefined) {
       const y = this.def.level ?? 0;
       const s = 2000;
+      const n = pos.length / 3;
       pos.push(-s, y, -s, s, y, -s, s, y, s, -s, y, s);
-      idx.push(0, 2, 1, 0, 3, 2);
+      idx.push(n, n + 2, n + 1, n, n + 3, n + 2);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -425,7 +433,7 @@ export class Water {
       const v = Math.hypot(f.x, f.z);
       s.foam = rng.next() < f.foam * 0.9;
       // Fast water gets more streaks: calm places reject some of them.
-      if (!s.foam && this.def.river && rng.next() > 0.3 + v / this.def.speed) continue;
+      if (!s.foam && this.def.river && this.def.level === undefined && rng.next() > 0.3 + v / this.def.speed) continue;
       s.x = x;
       s.z = z;
       s.calm = clamp(1.4 - v / (this.def.speed * 1.2), 0.25, 1);

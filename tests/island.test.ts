@@ -44,7 +44,14 @@ function walk(id: PlaceId) {
       queue.push([i + a, j + b]);
     }
   }
-  return (x: number, z: number): number => Math.min(...spots.map(([a, b]) => Math.hypot(a - x, b - z)));
+  return {
+    near: (x: number, z: number): number => Math.min(...spots.map(([a, b]) => Math.hypot(a - x, b - z))),
+    /** Of eight steps around a spot, how many have nothing standing on them. */
+    free: (x: number, z: number): number => Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4).filter((a) => {
+      const [px, pz] = [x + Math.sin(a) * 1.2, z + Math.cos(a) * 1.2];
+      return !solids.covers(px, pz, height(px, pz), 0.15);
+    }).length,
+  };
 }
 
 describe('the island', () => {
@@ -63,7 +70,7 @@ describe('the island', () => {
 
   it.each(PLACE_IDS)('%s: everybody can be reached on foot, and so can everything else', (id) => {
     const place = PLACES[id];
-    const near = walk(id);
+    const { near, free } = walk(id);
     for (const e of place.exits) {
       expect(near(e.x, e.z), `path to ${e.to}`).toBeLessThan(1.2);
       expect(Math.hypot(e.x - place.bounds.x, e.z - place.bounds.z), `path to ${e.to} is inside`).toBeLessThan(place.bounds.r);
@@ -71,7 +78,10 @@ describe('the island', () => {
     for (const c of place.camps) for (const w of c.who) expect(near(w.x, w.z), `${c.title} ${w.enemy}`).toBeLessThan(1.2);
     for (const p of place.people) expect(near(p.x, p.z), p.name).toBeLessThan(1.2);
     for (const w of place.works ?? []) expect(near(w.x, w.z), `${w.text} at ${w.x}, ${w.z}`).toBeLessThan(w.reach - 0.8);
-    for (const f of place.finds) if (f.up === undefined) expect(near(f.x, f.z), `${f.what} at ${f.x}, ${f.z}`).toBeLessThan(1.2);
+    for (const f of place.finds) if (f.up === undefined) {
+      expect(near(f.x, f.z), `${f.what} at ${f.x}, ${f.z}`).toBeLessThan(1.2);
+      expect(free(f.x, f.z), `room around ${f.what} at ${f.x}, ${f.z}`).toBeGreaterThanOrEqual(4);
+    }
   });
 
   it('has a fighter for every enemy, nobody twice, and room when he comes in', () => {

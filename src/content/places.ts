@@ -8,6 +8,7 @@ import { Rng } from '../core/rng';
 import { signpost } from './kit';
 import { bamboo } from './scenes/bamboo';
 import { cape } from './scenes/cape';
+import { well } from './springs';
 import { CAGES, gorge } from './scenes/falls';
 import { harbour, OIL, ROWER } from './scenes/harbour';
 import { BELL_AT, temple } from './scenes/temple';
@@ -377,9 +378,12 @@ export function entrance(place: Place, from: PlaceId | null): { x: number; z: nu
 
 /** The scene with everybody in it, ready to be played. */
 export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; done?: readonly number[] } = {}): SceneDef {
-  const base = place.scene();
-  const at = entrance(place, o.from ?? null);
   const dress = DRESSING[place.id];
+  const bare = place.scene();
+  // Springs belong to the island, not to the first pictures of a place.
+  const spring = dress?.spring ? well(dress.spring, bare) : null;
+  const base = spring ? { ...bare, terrain: spring.terrain, water: spring.water } : bare;
+  const at = entrance(place, o.from ?? null);
   const lights = dress?.fires;
   const { trees } = base;
   return {
@@ -389,13 +393,16 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
     ...(base.water && place.tide ? { water: { ...base.water, tide: place.tide } } : {}),
     ...(place.fire ? { igniteAt: o.lit ? 0 : Infinity } : {}),
     ...(trees && dress?.room ? { trees: { ...trees, spots: (h, rng) => trees.spots(h, rng).filter((t) => !dress.room!.some(([x, z, r]) => Math.hypot(t.x - x, t.z - z) < r)) } } : {}),
-    ...(dress ? { flora: { patches: dress.flora, bounds: place.bounds }, life: dress.life, falls: dress.falls ?? [] } : {}),
+    ...(dress ? { flora: { patches: dress.flora, bounds: place.bounds }, life: dress.life, wheels: dress.wheels, falls: [...(dress.falls ?? []), ...(spring?.falls ?? [])] } : {}),
     ...(lights ? { fires: (h) => [...(base.fires?.(h) ?? []), ...lights(h)] } : {}),
     ...(base.cloth || dress?.cloth ? { cloth: (b, h) => {
       base.cloth?.(b, h);
       dress?.cloth?.(b, h, new Rng(base.seed + 511));
     } } : {}),
-    ...(dress?.props ? { things: (b, h, _, solids) => dress.props!(b, h, new Rng(base.seed + 313), solids) } : {}),
+    ...(dress?.props ? { things: (b, h, _, solids) => {
+      spring?.props(b, h, new Rng(base.seed + 419), solids);
+      dress.props!(b, h, new Rng(base.seed + 313), solids);
+    } } : {}),
     props: (b, h, rng, solids) => {
       base.props?.(b, h, rng, solids);
 

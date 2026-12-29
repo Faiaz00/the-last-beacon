@@ -182,7 +182,8 @@ void main() {
   float gloss = vSurf.y, cavity = 1.0;
   pattern(mat, vUv, vWorld, n, vSurf.w, c, gloss, cavity);
   if (uActor < 0.5) c *= marks(abs(n.y) > 0.7 ? vWorld.xz : vec2(vWorld.x + vWorld.z, vWorld.y));
-  o0 = vec4(sqrt(clamp(c, 0.0, 1.0)), uEmissive / 8.0);
+  /* Gloss above 1 is light from behind, as in a paper window. */
+  o0 = vec4(sqrt(clamp(c, 0.0, 1.0)), max(uEmissive, vSurf.y - 1.0) / 8.0);
   o1 = vec4(octEncode(n), float(mat), uActor);
   o2 = vec4(clamp(gloss, 0.0, 1.0), vSurf.z, clamp(cavity, 0.0, 1.0), 1.0);
 }`;

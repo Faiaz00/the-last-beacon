@@ -30,6 +30,7 @@ import type { Arms } from '../content/weapons';
 import { foeDamage, foeHealth } from '../content/gear';
 import { Trees, type TreeKind, type TreeSpot } from './trees';
 import { Water, type WaterDef } from './water';
+import { Wheel, type WheelDef } from './wheel';
 import { Wind } from './wind';
 import { Works, type WorkSpot } from './works';
 
@@ -77,6 +78,8 @@ export interface SceneDef {
   flora?: { patches: readonly FloraPatch[]; bounds: { x: number; z: number; r: number } };
   life?: readonly LifeDef[];
   falls?: readonly FallDef[];
+  /** Water wheels: the hub, how far round, and how many turns a minute. */
+  wheels?: readonly WheelDef[];
   /** The first one is the player. Without a pose they stand in their own way. */
   actors: { who: Who; x: number; z: number; heading: number; pose?: PoseName; worn?: number }[];
   camera: { yaw: number; pitch: number; distance: number; fov: number; side: number; up: number };
@@ -100,6 +103,7 @@ export class World {
   private readonly leaves: DriftingLeaves | null;
   private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number]; level: number }[];
   readonly works: Works;
+  private readonly wheels: readonly Wheel[];
   private readonly lampColor = new THREE.Color();
   private stepRing = 0;
   private readonly shed: Shed | null;
@@ -141,6 +145,7 @@ export class World {
       list.add({ mesh: new THREE.Mesh(b.build()), ...surfaceMaterials({ doubleSided: true, sway: true }), lamps: false });
     }
     this.works = new Works(def.works ?? [], height, this.solids, list);
+    this.wheels = (def.wheels ?? []).map((w) => new Wheel(w, height, list));
     this.water = def.water ? new Water(def.water, this.terrain, rng, big, list) : null;
     this.grass = new Grass(def.grass, this.terrain, big, list);
     const spots = def.trees?.spots(height, rng) ?? [];
@@ -280,6 +285,7 @@ export class World {
         for (const s of a.animator.landed) if (this.water.levelAt(s.x, s.z) > s.y + 0.02) this.water.splash(s.x, s.z, Math.min(1.6, s.force * 1.4));
       }
     }
+    for (const w of this.wheels) w.step(dt);
     this.shed?.step(dt, this.time);
     this.water?.step(dt);
     this.leaves?.step(dt, this.time);

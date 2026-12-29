@@ -32,6 +32,7 @@
   - Objectives on the top left: chapters in `src/content/objectives.ts`, what counts as done in `src/game/goals.ts`.
   - Fights balanced around the yellow and red attacks, checked by `tests/balance.test.ts` and `tools/boss.mjs`.
   - Surroundings: props, cloth, undergrowth, animals and waterfalls per place in `src/content/dressing.ts`.
+  - Springs (rock, falls, pool, brook, worn path) as data: `src/content/springs.ts`. A place can hold a brook and the sea. Water wheel: `src/world/wheel.ts`.
   - Toma wears a lacquered half mask. Eleven islanders in `src/actors/folk.ts`.
   - Three large places in `src/content/scenes/`: `harbour` (free the rower, burn three ships), `temple` (ring the bell, hold three waves), `falls` (three cages). Work to do in a place is `works` in `places.ts`, its moving parts are `src/world/works.ts`. A camp with `waits` stays away until work calls it, `then` names the wave after it.
 
@@ -49,7 +50,7 @@ M2 repeated these four within 0.1 ms and 0.7 points of the numbers above. The sa
 
 Movement, measured by the tests on the real skeleton, 15 moves, all 14 characters: planted feet slide less than 2 cm, no bone jumps, cloth never tears off. The two most alike silhouettes at 20 rows share less than 75% of their shape.
 
-Places with everybody awake and fighting, `pace.mjs`, ms per picture: yard 3.1, village 4.7, river 3.7, ridge 3.5, shallows 3.4, bamboo 3.4, cape 4.3, beacon 3.7, harbour 4.0, temple 3.6, falls 4.8. The falls and the village have little room left.
+Places with everybody awake and fighting, `pace.mjs`, ms per picture: yard 3.1, village 4.7, river 3.7, ridge 3.5, shallows 3.4, bamboo 3.4, cape 4.3, beacon 3.7, harbour 4.0, temple 3.6, falls 4.8. The falls and the village have little room left. The springs add at most 0.2, measured side by side with the version before.
 
 ## How to look and check
 - `npm run dev`, then http://localhost:5173 plays the drill yard. Keys are listed on screen. `[` and `]` change place.
