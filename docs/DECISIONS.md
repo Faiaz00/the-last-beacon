@@ -71,3 +71,7 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - The parry window for a yellow blow is wider than for a plain one, because the sign asks the player to react.
 - Chests have four rarities, each with its own light and column of letters. Bronze and gold keys are carried by leaders of groups, and there are always at least as many keys as locks.
 - While somebody speaks, both stand still, the weapon is put away and the objectives are hidden.
+- The bow is a find, not a starting weapon. Enemies who shoot come only after he has it, as the user asked, and they too are optional.
+- Every shot is announced: yellow can be parried back, red has to be dodged, also from off screen. Only one enemy draws at a time.
+- W under a window goes on up. Only E goes in, because players climbed into rooms by accident. Space alone climbs on, S with Space lets go of the wall.
+- Up to 21 people stand in a place instead of 15.

@@ -43,6 +43,13 @@
   - Chests and keys: `src/content/chests.ts` (rarities, loot), `src/world/chests.ts` (meshes, lids), `chests` per place in `places.ts`, `key` on a camp. Nine charms come only from chests.
   - `tools/spot.mjs` takes a picture from any spot in a place.
 
+- **The bow, shooters and more to climb:**
+  - Bow: rules in `src/combat/archer.ts` and `arrows.ts`, numbers in `src/content/bow.ts`. Arrows fly, drop, stick and are picked up. It lies in the relic chest at the top of the harbour tower (gold key).
+  - Archers, marksmen and fire throwers: kinds in `fighters.ts`, moves in `moves.ts`, brain in `brain.ts shoot()`. Only one of them winds up at a time. A camp with `needs: 'bow'` stands there once he owns the bow, and never has to be beaten.
+  - Shooting stands, rope walks and free bars: `src/content/climbs.ts`, data per place in `CLIMBS`. Towers also in shallows, bamboo and cape.
+  - `tests/climbs.test.ts` builds every place whole: room around everybody, every stand climbable, every rope walk crossable.
+  - `look.mjs` takes `:bow`, `pace.mjs` takes `BOW=1`, `tester.mjs` has `bow` and `give goldKey`.
+
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
 |---|---|---|---|---|
@@ -59,6 +66,8 @@ Movement, measured by the tests on the real skeleton, 15 moves, all 14 character
 
 Places with everybody awake and fighting, `pace.mjs`, ms per picture: yard 3.1, village 4.7, river 3.7, ridge 3.5, shallows 3.4, bamboo 3.4, cape 4.3, beacon 3.7, harbour 4.0, temple 3.6, falls 4.8. The falls and the village have little room left. The springs add at most 0.2, measured side by side with the version before.
 
+With the towers, stands and shooters the same machine under other load measured, compared with the version before in the same minute: village and falls about the same, cape 12% more, and up to 6% (village, falls) or 27% (cape) more once the archers are there. To be measured again on a quiet machine.
+
 ## How to look and check
 - `npm run dev`, then http://localhost:5173 plays the drill yard. Keys are listed on screen. `[` and `]` change place.
 - `?shot=9` looks around a hero shot. `?turntable` shows everyone doing everything, arrow keys pick person and move. `?silhouettes` and `?silhouettes=2` show the flat shapes.
@@ -73,7 +82,7 @@ Places with everybody awake and fighting, `pace.mjs`, ms per picture: yard 3.1, 
   - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `journey.mjs works` does every large objective. `boss.mjs` fights the three bosses. `pace.mjs` times every place with everybody awake.
 
 ## Next
-0. In work, in this order: the bow (a hidden weapon out of the gold chest in the harbour tower), tougher enemies who shoot from a distance, more bridges, buildings and climbing spots. The playtester goes in after each.
+0. In work: findings of the playtester about the bow, the shooters and the new things to climb.
 1. Bag and upgrades pages in the style of the new interface: chains of level emblems, one detail panel, fewer words. Trim the how-to-play text.
 2. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
 3. Then M4 of the spec, as far as the island does not cover it already.
