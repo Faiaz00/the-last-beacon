@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Actor } from '../actors/actor';
 import { Pilot } from '../actors/pilot';
 import { setVeil, setVeilToo } from '../actors/shed';
+import { VIEW } from '../content/camera';
 import { CameraRig } from '../camera/rig';
 import type { Bout } from '../combat/bout';
 import type { Fight } from '../combat/fight';
@@ -305,6 +306,31 @@ export class Play {
     return this.bout.phase === 'firstCut' || this.fight.player.dead;
   }
 
+  /** Whoever stands between the eye and Toma, or right at the lens, thins out into loose letters. */
+  private clear(dt: number): void {
+    const eye = this.rig.camera.position;
+    const { world, at } = this;
+    const [dx, dz] = [at.x - eye.x, at.z - eye.z];
+    const far = Math.max(0.1, Math.hypot(dx, dz));
+    for (const [a, f] of world.fighters) {
+      if (f.team === 0) continue;
+      let want = 0;
+      if (!f.dead && !f.away && !this.still) {
+        const { x, y, z } = a.position;
+        const s = f.figure.manner.scale;
+        const along = ((x - eye.x) * dx + (z - eye.z) * dz) / far;
+        const aside = Math.abs((x - eye.x) * dz - (z - eye.z) * dx) / far;
+        // The line from the eye to his chest passes over somebody's head, or it does not.
+        const line = eye.y + (at.y + 1.1 - eye.y) * clamp(along / far, 0, 1);
+        const tall = 1 - smooth(1.75 * s, 2.05 * s, line - y);
+        const before = (1 - smooth(0.3 * s, 0.75 * s, aside)) * smooth(0.2, 0.7, far - along) * smooth(-0.2, 0.3, along) * tall;
+        const lens = 1 - smooth(0.9 * s, 1.7 * s, Math.hypot(x - eye.x, z - eye.z));
+        want = Math.max(before * VIEW.thin.before, lens * tall * VIEW.thin.lens);
+      }
+      a.thin = damp(a.thin, want, want > a.thin ? 9 : 5, dt);
+    }
+  }
+
   unroll(tab: Tab): void {
     if (this.still || this.goal || this.dark || this.ended || this.occupied) return;
     this.nested = false;
@@ -468,6 +494,7 @@ export class Play {
     const near = fight.hunters().filter((f) => fight.player.reach(f) < 9).length;
     if (this.resting) rig.yaw += dt * 0.05;
     if (this.tale) rig.yaw += dt * this.tale.picture.drift;
+    rig.crowd = clamp((fight.hunters().filter((f) => fight.player.reach(f) < VIEW.crowd.within).length - 1) / 2, 0, 1);
     rig.wall = m.mode === 'hang';
     rig.through = m.passing;
     rig.mode = this.tale ? 'tale' : this.resting ? 'title' : this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : aiming ? 'aim' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.mode === 'hang' ? 'climb' : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
@@ -476,6 +503,7 @@ export class Play {
     rig.update(dt, { at: this.at, heading: m.heading, speed: m.speed }, target);
     // With a wall right behind him the view is inside his collar: better without him.
     if (this.world.player.hidden !== rig.close) this.world.player.hidden = rig.close;
+    this.clear(dt);
     const d = rig.camera.position.distanceTo(this.at);
     setVeil(this.at.x, this.at.y + (m.crouched ? 0.75 : 1.15), this.at.z, clamp(d * 0.2, 0.3, 0.75));
     // Whoever fights him must not vanish behind a banner either.

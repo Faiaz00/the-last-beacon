@@ -340,7 +340,7 @@ export class World {
   private fade(dt: number): void {
     for (const [a, f] of this.fighters) {
       if (f.team === 0) continue;
-      if (!f.dead) a.loss.value = 0;
+      if (!f.dead) a.loss.value = a.thin;
       else if (f.act && f.act.frame >= f.act.frames) a.loss.value = Math.min(1.2, a.loss.value + dt * 0.22);
       a.hidden = f.away || a.loss.value >= 1.2;
     }

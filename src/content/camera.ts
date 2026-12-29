@@ -35,4 +35,8 @@ export const VIEW = {
   minPitch: -0.85, maxPitch: 1.2, radius: 0.2,
   /** Seconds without steering before the view drifts behind him, and how fast it does. */
   driftAfter: 1.1, drift: 1.15,
+  /** With several men close to him the view steps back, rises and looks down a little more. Counted within so many metres. */
+  crowd: { within: 7, distance: 1.6, up: 0.28, tilt: 0.1 },
+  /** Whoever stands in front of Toma, or right at the lens, loses this share of his letters. */
+  thin: { before: 0.78, lens: 1 },
 } as const;

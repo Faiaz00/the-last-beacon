@@ -48,6 +48,9 @@ export class CameraRig {
   private zoomV = 0;
   /** How strongly blows are felt, 0 to 1. */
   shake = 1;
+  /** How many men press around him, 0 to 1. */
+  crowd = 0;
+  private many = 0;
   /** Share of the usual distance he wants to be seen from. */
   reach = 1;
 
@@ -77,7 +80,7 @@ export class CameraRig {
     this.pitch = VIEWS[this.mode].pitch;
     this.spot.copy(s.at);
     this.open = 1;
-    this.pair = 0;
+    this.pair = this.many = 0;
     Object.assign(this.now, { swing: 0, lean: 0.3 }, VIEWS[this.mode]);
   }
 
@@ -104,6 +107,11 @@ export class CameraRig {
     now.side = damp(now.side, want.side, speed, dt);
     now.swing = damp(now.swing, want.swing ?? 0, speed, dt);
     now.lean = damp(now.lean, want.lean ?? 0.3, speed, dt);
+
+    // Out quickly enough to help, back slowly, so it does not breathe with every man who falls.
+    const packed = this.mode === 'explore' || this.mode === 'run' || this.mode === 'duel' || this.mode === 'group' ? this.crowd : 0;
+    this.many = damp(this.many, packed, packed > this.many ? 2.6 : 1, dt);
+    const tilt = Math.max(this.pitch, Math.min(VIEW.maxPitch, this.pitch + VIEW.crowd.tilt * this.many));
 
     // Sideways the view keeps up closely. Up and down it is softer, so jumps and stairs do not shake it.
     this.spot.x = damp(this.spot.x, s.at.x, 13, dt);
@@ -138,9 +146,9 @@ export class CameraRig {
     }
 
     const { dir, right, look, head } = this;
-    dir.set(Math.sin(this.yaw) * Math.cos(this.pitch), -Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
+    dir.set(Math.sin(this.yaw) * Math.cos(tilt), -Math.sin(tilt), Math.cos(this.yaw) * Math.cos(tilt));
     right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
-    head.copy(this.spot).setY(this.spot.y + now.up);
+    head.copy(this.spot).setY(this.spot.y + now.up + VIEW.crowd.up * this.many);
     look.copy(head).addScaledVector(right, now.side);
     if (this.pair > 0.01) {
       // Leans toward the middle of the pair so both stay in the frame.
@@ -150,7 +158,7 @@ export class CameraRig {
       look.z += (this.foe.z - this.spot.z) * k * gap;
       look.y += clamp(this.foe.y - this.spot.y, -2, 2) * k;
     }
-    this.want.copy(look).addScaledVector(dir, -(now.distance + extra) * this.reach);
+    this.want.copy(look).addScaledVector(dir, -(now.distance + extra + VIEW.crowd.distance * this.many) * this.reach);
     const free = this.solids.clear(head.x, head.y, head.z, this.want.x, this.want.y, this.want.z, VIEW.radius);
     if (free < 0.45 && !target && !this.wall && this.follow && this.idle > 0.35 && s.speed < 0.5) {
       // With his back to a wall the view slides round to where there is room. Never while he walks: that would turn him about.

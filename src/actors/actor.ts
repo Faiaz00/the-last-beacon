@@ -144,6 +144,9 @@ export class Actor extends Figure {
     }
   }
 
+  /** Letters he gives up for the moment, because he stands in the way of the view. */
+  thin = 0;
+
   /** Smooth position between the last two steps, for the camera. */
   seen(alpha: number, out: THREE.Vector3): THREE.Vector3 {
     return out.lerpVectors(this.place[0]!, this.place[1]!, alpha);

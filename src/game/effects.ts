@@ -222,7 +222,9 @@ export class Effects {
   }
 
   private put(at: THREE.Vector3, code: number, color: Rgb, size: number, life: number): void {
-    this.bursts.add({ x: at.x, y: at.y, z: at.z, life, code, color, size, glow: true, spin: 2 }, this.world.time);
+    // Right in front of the lens a spark stays a spark.
+    const most = this.rig.camera.position.distanceTo(at) * 0.09;
+    this.bursts.add({ x: at.x, y: at.y, z: at.z, life, code, color, size: Math.min(size, most), glow: true, spin: 2 }, this.world.time);
   }
 
   /** Letters flying off in all directions, or mostly along one. */
