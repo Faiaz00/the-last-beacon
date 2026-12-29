@@ -527,10 +527,11 @@ export class Hud {
       p.project(camera);
       const outside = p.z > 1 || Math.abs(p.x) > 0.97;
       const told = this.tells.get(f);
-      const urgent = !!told && (d < 7 || !!told.act?.move?.shoot);
-      if (urgent && outside) this.aside(told, f, aside);
+      const shoots = !!told?.act?.move?.shoot;
+      const urgent = !!told && (d < 7 || shoots);
+      if (told && urgent && outside) this.aside(told, f, aside);
       // Whoever is about to hit him is shown through a wall as well.
-      if (outside || (hidden && !urgent)) continue;
+      if (outside || (hidden && !(told && (d < 3.2 || shoots)))) continue;
       const col = Math.round((p.x * 0.5 + 0.5) * text.cols);
       const row = clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 12, text.rows - 24);
       const boss = !!f.kind.phases && f.aware;

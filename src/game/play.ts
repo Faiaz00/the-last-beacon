@@ -65,6 +65,9 @@ export class Play {
   private readonly aim = new THREE.Vector3();
   private readonly base: { exposure: number; saturation: number };
   private hurt = 0;
+  /** The gap in cloth and leaves through which he sees the man he fights: where, and how wide. */
+  private readonly foeAt = new THREE.Vector3();
+  private gap = 0;
 
   constructor(readonly world: World, readonly input: Input, private readonly pipe: Pipeline, readonly journey: Journey | null = null, place: Place | null = null, readonly settings = new Settings(null)) {
     if (!world.fight || !world.bout) throw new Error('This place was not opened to be played');
@@ -433,7 +436,13 @@ export class Play {
     setVeil(this.at.x, this.at.y + (m.crouched ? 0.75 : 1.15), this.at.z, clamp(d * 0.2, 0.3, 0.75));
     // Whoever fights him must not vanish behind a banner either.
     const foe = (bout.phase === 'firstCut' ? bout.rival : null) ?? fight.hunters().filter((f) => fight.player.reach(f) < 9).sort((a, b) => fight.player.reach(a) - fight.player.reach(b))[0];
-    if (foe) setVeilToo(foe.x, foe.mover.y + 1.2, foe.z, clamp(d * 0.2, 0.3, 0.7));
+    // Through cloth and leaves only: a wall hides whoever is behind it.
+    const eye = rig.camera.position;
+    const seen = !!foe && this.world.solids.clear(eye.x, eye.y, eye.z, foe.x, foe.mover.y + 1.2, foe.z, 0.02) > 0.97;
+    if (foe && seen) this.foeAt.set(foe.x, foe.mover.y + 1.2, foe.z);
+    // A wall closes the gap at once, otherwise it opens and closes softly.
+    this.gap = foe && !seen ? 0 : damp(this.gap, seen ? clamp(d * 0.2, 0.3, 0.7) : 0, 8, dt);
+    if (this.gap > 0.05) setVeilToo(this.foeAt.x, this.foeAt.y, this.foeAt.z, this.gap);
     else setVeilToo(0, 0, 0, 0);
     // The picture itself reacts: a hit drains it, falling darkens it.
     const L = this.pipe.look;
