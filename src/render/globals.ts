@@ -98,7 +98,7 @@ float gap(vec3 p, vec4 to) {
   float len = length(ray);
   ray /= len;
   float a = dot(p - uCamPos, ray);
-  if (a > len - 0.75) return 0.0;
+  if (a > len - 0.38) return 0.0;
   float r = to.w * (0.4 + 0.6 * clamp(a / len, 0.0, 1.0));
   return 1.0 - smoothstep(r * 0.65, r * 1.15, length(p - uCamPos - ray * a));
 }

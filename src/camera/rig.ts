@@ -152,8 +152,8 @@ export class CameraRig {
     }
     this.want.copy(look).addScaledVector(dir, -(now.distance + extra) * this.reach);
     const free = this.solids.clear(head.x, head.y, head.z, this.want.x, this.want.y, this.want.z, VIEW.radius);
-    if (free < 0.45 && !target && !this.wall && this.follow && this.idle > 0.35) {
-      // With his back to a wall the view slides round to where there is room.
+    if (free < 0.45 && !target && !this.wall && this.follow && this.idle > 0.35 && s.speed < 0.5) {
+      // With his back to a wall the view slides round to where there is room. Never while he walks: that would turn him about.
       const room = (by: number): number => {
         const [sx, sz] = [Math.sin(this.yaw + by) * Math.cos(this.pitch), Math.cos(this.yaw + by) * Math.cos(this.pitch)];
         const d = now.distance * this.reach;
