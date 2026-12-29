@@ -43,7 +43,7 @@ const parts = {
   let a; 
     await put(5.05, -6.2, N / 2); await page.keyboard.press('e'); await page.waitForTimeout(230);
     check('E climbs the crate', (await state()).mode === 'climb'); await shot('play-vault'); await page.waitForTimeout(700);
-    await hold(['w'], 350); await page.keyboard.press('e'); await page.waitForTimeout(380); await shot('play-climb'); await page.waitForTimeout(900);
+    await hold(['w'], 160); await page.waitForTimeout(200); await page.keyboard.press('e'); await page.waitForTimeout(380); await shot('play-climb'); await page.waitForTimeout(900);
     a = await state(); check('then the roof', a.y > 4.2, JSON.stringify(a)); await shot('play-roof');
     await put(0, -15, N); await hold(['w'], 2300, () => shot('play-steps')); a = await state(); check('steps lead to the terrace', Math.abs(a.y - 4) < 0.15, JSON.stringify(a));
     await put(4.75, 12.4, 0.21); await hold(['w'], 1500, () => shot('play-beam')); check('balances on the log', (await state()).beam, JSON.stringify(await state()));
@@ -53,8 +53,11 @@ const parts = {
   let a; 
     await page.evaluate(() => { window.beacon.play.bout.frame = 999; }); await put(-2, -4.5, N); await page.keyboard.press('1'); await page.waitForTimeout(700); await page.mouse.click(960, 540, { button: 'middle' }); await page.waitForTimeout(900);
     a = await state(); check('sword out, locked on', a.drawn && a.target && a.view === 'duel', JSON.stringify(a)); await shot('play-duel');
-    await page.mouse.wheel(0, -120); await page.waitForTimeout(500); check('wheel raises the guard', (await state()).guard === 'high'); await shot('play-high');
-    await page.mouse.wheel(0, 120); await page.waitForTimeout(250); await page.mouse.wheel(0, 120); await page.waitForTimeout(500); check('and lowers it', (await state()).guard === 'low'); await shot('play-low');
+    const arms = () => page.evaluate(() => window.beacon.play.fight.player.arms);
+    await page.keyboard.press('g'); await page.waitForTimeout(500); const one = (await state()).guard; check('G changes the guard', one !== a.guard, one); await shot('play-high');
+    await page.keyboard.press('g'); await page.waitForTimeout(500); const two = (await state()).guard; check('and again', two !== one && two !== a.guard, two); await shot('play-low');
+    await page.mouse.wheel(0, 120); await page.waitForTimeout(900); check('the wheel changes the weapon', (await arms()) !== 'sword', await arms());
+    await page.mouse.wheel(0, -120); await page.waitForTimeout(900); check('and changes it back', (await arms()) === 'sword', await arms());
     await page.mouse.down({ button: 'right' }); await page.waitForTimeout(400); await shot('play-block'); await page.mouse.up({ button: 'right' });
     await page.mouse.click(960, 540, { button: 'middle' }); await page.keyboard.press('1'); await page.waitForTimeout(800); check('1 sheathes', !(await state()).drawn);
   },

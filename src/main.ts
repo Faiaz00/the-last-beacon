@@ -169,7 +169,7 @@ function spin(pipe: Pipeline, noise: Uint8Array, query: URLSearchParams): void {
   document.documentElement.dataset.ready = '1';
 }
 
-/** ?silhouettes: the whole cast as flat shapes 20 rows tall. */
+/** ?silhouettes and ?silhouettes=2: the whole cast as flat shapes 20 rows tall, fourteen to a page. */
 function shapes(pipe: Pipeline, noise: Uint8Array): void {
   setVeil(0, 0, 0, 0);
   const world = new World(turntable(['toma'], 0), pipe, noise);
@@ -177,7 +177,8 @@ function shapes(pipe: Pipeline, noise: Uint8Array): void {
   const wind = new Wind(noise, 0.4, 0.7);
   const { text } = pipe;
   for (let r = 0; r < text.rows; r++) text.write(0, r, ' '.repeat(text.cols), 'paper', 1, 1);
-  EVERYONE.forEach((who, i) => {
+  const page = Math.max(1, Number(new URLSearchParams(location.search).get('silhouettes')) || 1);
+  EVERYONE.slice((page - 1) * 14, page * 14).forEach((who, i) => {
     const x = (i % 7) * 45 + 3;
     const y = Math.floor(i / 7) * 58 + 1;
     [0, 0.7].forEach((turn, k) => {

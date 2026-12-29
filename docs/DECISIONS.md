@@ -49,3 +49,20 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 ## Since M3
 
 - Triangle budget per person raised to 19,000 (soldiers 17,000, Toma in full armour 23,000) for the armour pieces. Measured cost: at most 0.3 ms per frame, the busiest place takes 4.6 ms of the 5 allowed.
+- Q dashes and Space only jumps, so nobody jumps by accident. This replaces decision 6. F is the heavy attack, T the next enemy, Tab the weapon wheel, the mouse wheel changes weapons and G the guard.
+- The view turns with the mouse alone, without a button or a lock.
+- The block is a sword block, not a shield: it has a limit, needs time to come back, and turns to the enemy by itself. A parry is a tap in time, works from any side, hurts and stuns. A second tap too soon does not count.
+- Enemies have three attacks: plain, yellow asterisk (parry it, 3 s stun), red asterisk (dodge only). Once the asterisk shows, the swing is not called off.
+- Enemies who are not attacking wait at 5.6 m, so the one who is can be read.
+- Bosses are not ended by one finisher. They have a composure of their own to wear down.
+- Nunchucks and daggers join the sword. Coins buy upgrades and healing. Every place has a danger that scales its enemies, and beaten patrols come back.
+- The island is open and walkable instead of a chain of levels. The beacon needs the three captains only. The larger places are worth doing but never required, and old saves keep working.
+- The interface is always visible but made of symbols, because the user found the words too many. The corners were made smaller on request.
+- PLAY STOP 2 was passed without an answer because the user was away. It is still open.
+- Drawing, changing and putting away a weapon never stops his feet.
+- Objectives are listed step by step on the top left, and point at the next place.
+- The title page has an exit. A browser does not let a page close itself, so it goes dark and says the tab can be closed.
+- Toma wears a half mask of our own drawing. His eyes stay free, so his face still speaks.
+- Every place has undergrowth, animals and things left lying about, and most have falling water.
+- Big objectives are work with the hands (cages, ships, a bell), and the enemies come because of it, in waves.
+- Lamp shadows leave out the face that looks up and people the light cannot reach. A lamp far from Toma refreshes six times less often. This pays for the fuller places.

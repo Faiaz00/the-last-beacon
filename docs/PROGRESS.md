@@ -1,6 +1,6 @@
 # Progress
 
-**Current state:** the duel (M3) and an open island are built and playable. The look is approved and must stay as it is. The user was away at PLAY STOP 2, so it has not been judged by playing yet.
+**Current state:** the duel (M3) and an open island of eleven places are built and playable, with a title page, objectives step by step and eleven islanders. The look is approved and must stay as it is. The user was away at PLAY STOP 2, so it has not been judged by playing yet.
 
 ## Done
 - **M0:** spec, plan, decisions, project, tests, repository.
@@ -27,6 +27,13 @@
   - Interface of symbols: `src/ui/hud.ts`, `src/ui/symbols.ts`, emblems in `src/content/emblems.ts`. Stun is shown by the body and stars around the head.
   - Armour piece by piece: shared parts in `src/actors/pieces.ts` (laced plates, knee, shin and elbow guards, buckles, bags, knots, chains), fitted in `bodies.ts` and `cast.ts`. Toma's five armour levels each add parts to him (`buildToma(worn)`, put on by `World.dress`). See them with `?turntable&who=toma,toma,toma,toma,toma&worn=0,1,2,3,4`.
   - Esc: pause, settings, how to play (`src/ui/menu.ts`).
+  - Title page with an exit. `?go` skips it, `?at=<place>` starts in a place, `?new` begins again without the save.
+  - Weapons are drawn, changed and put away in any gait, running and crouching included.
+  - Objectives on the top left: chapters in `src/content/objectives.ts`, what counts as done in `src/game/goals.ts`.
+  - Fights balanced around the yellow and red attacks, checked by `tests/balance.test.ts` and `tools/boss.mjs`.
+  - Surroundings: props, cloth, undergrowth, animals and waterfalls per place in `src/content/dressing.ts`.
+  - Toma wears a lacquered half mask. Eleven islanders in `src/actors/folk.ts`.
+  - Three large places in `src/content/scenes/`: `harbour` (free the rower, burn three ships), `temple` (ring the bell, hold three waves), `falls` (three cages). Work to do in a place is `works` in `places.ts`, its moving parts are `src/world/works.ts`. A camp with `waits` stays away until work calls it, `then` names the wave after it.
 
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
@@ -42,9 +49,11 @@ M2 repeated these four within 0.1 ms and 0.7 points of the numbers above. The sa
 
 Movement, measured by the tests on the real skeleton, 15 moves, all 14 characters: planted feet slide less than 2 cm, no bone jumps, cloth never tears off. The two most alike silhouettes at 20 rows share less than 75% of their shape.
 
+Places with everybody awake and fighting, `pace.mjs`, ms per picture: yard 3.1, village 4.7, river 3.7, ridge 3.5, shallows 3.4, bamboo 3.4, cape 4.3, beacon 3.7, harbour 4.0, temple 3.6, falls 4.8. The falls and the village have little room left.
+
 ## How to look and check
 - `npm run dev`, then http://localhost:5173 plays the drill yard. Keys are listed on screen. `[` and `]` change place.
-- `?shot=9` looks around a hero shot. `?turntable` shows everyone doing everything, arrow keys pick person and move. `?silhouettes` shows the flat shapes.
+- `?shot=9` looks around a hero shot. `?turntable` shows everyone doing everything, arrow keys pick person and move. `?silhouettes` and `?silhouettes=2` show the flat shapes.
 - `npm test` runs the tests. `VITE_DIAG=1 npx vitest run --silent=false` prints the measurements.
 - The tools use the running server. Only one dev server can run per project:
   - `node tools/play.mjs` plays the yard with real keys and takes pictures.
@@ -53,12 +62,12 @@ Movement, measured by the tests on the real skeleton, 15 moves, all 14 character
   - `node tools/measure.mjs` checks motion, flicker, shimmer and frame time. Run it alone.
   - `node tools/circle.mjs 1` takes eight views around Toma.
   - `node tools/controls.mjs` presses every key of the look-around build.
-  - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `boss.mjs` fights the three bosses.
+  - `menu.mjs`, `book.mjs` and `journey.mjs` play the menus, the bag with block and parry, and the island. `journey.mjs works` does every large objective. `boss.mjs` fights the three bosses. `pace.mjs` times every place with everybody awake.
 
 ## Next
 1. Bag and upgrades pages in the style of the new interface: chains of level emblems, one detail panel, fewer words. Trim the how-to-play text.
-2. Run `boss.mjs`, `pace.mjs`, `play.mjs`, `island.mjs` and `measure.mjs` against the new attacks and balance the fights.
-3. Add the decisions since M3 to `docs/DECISIONS.md`.
+2. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
+3. Then M4 of the spec, as far as the island does not cover it already.
 
 ## Known limits
 - Combat sound has not been judged by ear.
