@@ -72,6 +72,7 @@ export class Hud {
   /** While something else fills the middle, lines and prompts wait. */
   quiet = false;
   prompt: { key: string; text: string; sign: Emblem } | null = null;
+  private readonly crowns = new WeakMap<Fighter, THREE.Vector3>();
   private readonly p = new THREE.Vector3();
   private readonly q = new THREE.Vector3();
   /** Puts one great letter into the world. */
@@ -509,7 +510,7 @@ export class Hud {
       const was = this.was(f, dt);
       const d = me.reach(f);
       if (d > (f.kind.range ? 38 : 24)) continue;
-      p.set(f.x, f.mover.y + (f.mover.crouched ? 1.5 : 2.02) * f.figure.manner.scale, f.z);
+      p.copy(this.crown(f, dt));
       const { x, y, z } = camera.position;
       const aside = this.q.copy(p).applyMatrix4(camera.matrixWorldInverse).x;
       const hidden = world.solids.clear(x, y, z, p.x, p.y, p.z, 0.02) < 0.97;
@@ -530,6 +531,18 @@ export class Hud {
       else if (this.woke.has(f)) text.write(col - 1, top - 3, '!', 'red', 3, 0.4);
       else if (!f.aware && f.notice > 0.04) text.write(col - 1, top - 3, '?', f.notice > 0.6 ? 'gold' : 'paper', f.notice > 0.4 ? 3 : 2, 0.4);
     }
+  }
+
+  /** A hand above his real head, for he leans and crouches when he strikes. It follows softly, so nothing shakes. */
+  private crown(f: Fighter, dt: number): THREE.Vector3 {
+    const now = this.q.setFromMatrixPosition(f.figure.skeleton.frames[Bone.head]!);
+    now.y += 0.46 * f.figure.manner.scale;
+    let at = this.crowns.get(f);
+    if (!at) this.crowns.set(f, (at = now.clone()));
+    if (at.distanceToSquared(now) > 4) at.copy(now);
+    // It keeps up with his feet and only smooths his bowing.
+    at.set(now.x, at.y + (now.y - at.y) * (1 - Math.exp(-9 * dt)), now.z);
+    return at;
   }
 
   /** A thin line between two points: health, and under it his balance. */
@@ -576,6 +589,7 @@ export class Hud {
     // High up in the view it stands beside him, so it never leaves the picture.
     let [cx, cy] = top - 6 < 14 ? [col + (col < text.cols / 2 ? 26 : -26), Math.max(20, top + 4)] : [col, top - 6];
     const depth = -this.q.copy(p.set(f.x, f.mover.y + 2, f.z)).applyMatrix4(camera.matrixWorldInverse).z;
+    const row = top + 6;
     // A man between the camera and him would hang his mark right over him: then it moves to the side.
     const me = this.fight.player.mover;
     const mine = -this.q.set(me.x, me.y + 1.7, me.z).applyMatrix4(camera.matrixWorldInverse).z;
@@ -588,6 +602,8 @@ export class Hud {
       const off = (cx - at) * told.side;
       cx += told.side * Math.max(0, 28 - off) * over;
     }
+    // The whole ring stays in the picture.
+    cx = clamp(cx, 25, text.cols - 25);
     p.set(f.x, f.mover.y + 2, f.z).project(camera);
     p.set((cx / text.cols) * 2 - 1, 1 - (cy / text.rows) * 2, p.z).unproject(camera);
     // It hangs right in front of the eye, so no banner or branch can cover it.
@@ -597,11 +613,16 @@ export class Hud {
     // The ring closes on the mark. It turns white while a parry counts.
     const r = 5.6 * big + left * 9;
     for (const o of [0, 0.8, 1.6]) this.sym.arc(cx, cy, r + o, 0, 1, ripe ? '#' : '*', ripe ? 'paper' : color, 0.7);
+    // Away from his head, a trail of marks leads back to him.
+    const [ax, ay] = [(cx - col) / WIDE, cy - row];
+    const away = Math.hypot(ax, ay);
+    if (Math.abs(ax) > 8) for (let k = r + 2.6; k < away - 1; k += 1.8) text.write(Math.round(cx - (ax / away) * k * WIDE), Math.round(cy - (ay / away) * k), '*', color, 1, 0.6);
+    const hint = Math.round(cx + (cx > text.cols - 48 ? -30 : 30));
     // Until he has done it a few times, the button is shown, and it goes down when it should.
-    if (cutting) this.sym.press(Math.round(cx + 30), Math.round(cy), this.input.device === 'pad' ? 'X' : 'left', false, color, 2);
+    if (cutting) this.sym.press(hint, Math.round(cy), this.input.device === 'pad' ? 'X' : 'left', false, color, 2);
     else if ((d < 11 || move?.shoot) && this.hints && this.learnt[gold ? 'parry' : 'dodge'] < LEARNT) {
       const pad = this.input.device === 'pad';
-      this.sym.press(Math.round(cx + 30), Math.round(cy), gold ? (pad ? 'LB' : 'right') : pad ? 'LT' : 'Q', gold ? ripe : left < 0.22, color, 2);
+      this.sym.press(hint, Math.round(cy), gold ? (pad ? 'LB' : 'right') : pad ? 'LT' : 'Q', gold ? ripe : left < 0.22, color, 2);
     }
     if (d < 11 && this.words) text.write(Math.round(cx - 7), Math.round(cy) - 11, cutting ? ' let go ' : gold ? ' parry ' : ' dodge ', color, 2, 0.6);
   }
