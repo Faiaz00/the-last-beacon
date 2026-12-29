@@ -29,7 +29,7 @@ export interface Gear {
 }
 /** One thing a piece of gear does: what stands for it, its name in a word, how full its bar is, and the number. */
 export interface Stat { sign: Emblem; word: string; share: number; text: string }
-const harm = (l: number): Stat[] => [{ sign: 'strike', word: 'harm', share: (1 + GAIN.weapon * l) / (1 + GAIN.weapon * TOP), text: `+${Math.round(100 * GAIN.weapon * l)}%` }];
+const harm = (l: number): Stat[] => [{ sign: 'strike', word: 'harm', share: l / TOP, text: `+${Math.round(100 * GAIN.weapon * l)}%` }];
 export const GEAR: Record<GearName, Gear> = {
   sword: { names: ['Long sword', 'Whetted long sword', 'Oil-quenched long sword', 'Folded long sword', 'Sword of the last watch'], costs: [40, 85, 150, 230], stats: harm },
   daggers: { names: ['Twin daggers', 'Honed daggers', 'Tide-steel daggers', 'Night daggers', 'The two that wait'], costs: [35, 75, 130, 200], stats: harm },

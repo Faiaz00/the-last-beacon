@@ -22,7 +22,7 @@ const ALONG = [34, 80, 126, 172] as const;
 const charmAt = (i: number): [number, number] => [116 + (i % 5) * 21, 74 + Math.floor(i / 5) * 13];
 /** A chain of steps begins beside the thing it belongs to. */
 const CHAIN = { from: 33, step: 19, half: 6, w: 100 } as const;
-const PANEL = { x: 220, y: 14, w: 88, h: 93 } as const;
+export const PANEL = { x: 220, y: 14, w: 88, h: 93 } as const;
 const MID = PANEL.x + PANEL.w / 2;
 
 const round = (thing: Thing, x: number, y: number, r: number): Slot => ({ thing, x, y, r, col: Math.round(x - (r + 2) * WIDE), row: y - r - 2, w: Math.round((r + 2) * 2 * WIDE), h: r * 2 + 5 });
@@ -66,7 +66,7 @@ export function beside(slots: readonly Slot[], at: number, dx: number, dy: numbe
 
 const signOf = (t: Thing): Emblem => ('gear' in t ? t.gear : 'item' in t ? t.item : 'charm' in t ? t.charm : 'arrow');
 
-export interface Leaf { on: Shelf; slots: readonly Slot[]; at: number; note: { text: string; good: boolean } | null; /** 1 just after he bought something, then falling. */ flash: number; /** The same for a no. */ shake: number; pad: boolean }
+export interface Leaf { on: Shelf; slots: readonly Slot[]; at: number; note: { text: string; good: boolean } | null; /** 1 just after he bought something, then falling. */ flash: number; /** The same for a no. */ shake: number; /** One click pointed it out, the next one buys. */ ready: boolean; pad: boolean }
 
 /** Draws the bag and the upgrades: round guards, crests and bars instead of sentences. */
 export class Goods {
@@ -143,7 +143,7 @@ export class Goods {
       this.medal(x, y, r, signOf(thing), n < of ? 'paper' : 'dim', { n, of, lit: 'green', chosen });
       this.count({ thing, x, y, r } as Slot, quiver ? `+${QUIVER.bundle}` : n, n < of ? 'paper' : 'dim');
       if (n < of) this.price(x + r * WIDE + 7, y - 2, cost, pack.coins);
-      else text.write(x + r * WIDE + 5, y - 2, 'full', 'green', 2, 0.95);
+      else text.write(x + r * WIDE + 8, y - 2, 'full', 'green', 2, 0.95);
       return;
     }
     const { gear } = thing;
@@ -194,7 +194,7 @@ export class Goods {
   }
 
   /** The one place where a thing is looked at closely. */
-  private panel(me: Fighter, { slots, at, on, note, shake, flash, pad }: Leaf): void {
+  private panel(me: Fighter, { slots, at, on, note, shake, flash, ready, pad }: Leaf): void {
     const { sym, time } = this;
     const { text } = sym;
     const pack = me.pack!;
@@ -247,6 +247,12 @@ export class Goods {
     if (note?.text) return centre(100, note.text, note.good ? 'gold' : 'red');
     if (!act) return;
     const wide = act.cost === undefined ? 0 : 9;
+    // Arrows close in on the line that waits for a second click.
+    if (ready) for (let i = 0; i < 4; i++) {
+      const lit = Math.floor(time * 6) % 4 === i;
+      text.write(Math.round(mid) - 40 + i * 4, 101, '>', lit ? 'paper' : 'gold', 2, 0.98);
+      text.write(Math.round(mid) + 38 - i * 4, 101, '<', lit ? 'paper' : 'gold', 2, 0.98);
+    }
     sym.key(mid - 8 - wide, 101, pad ? 'A' : 'E', 'gold', Math.sin(time * 3) > 0.8);
     sym.emblem(mid + 4 - wide, 101, 3, act.sign, 'paper', { shade: 0.98 });
     if (act.cost !== undefined) this.price(mid + 9, 100, act.cost, pack.coins);
@@ -261,7 +267,7 @@ export class Goods {
       sym.crest(x, y, 7, 1, ink, 0.98);
       sym.emblem(x, y, 3.2, s.move as Emblem, 'paper', { shade: 0.98 });
       sym.text.write(x - 4, y + 9, pad ? 'XYB'[i]! : 'ZXV'[i]!, 'gold', 2, 0.98);
-      if (i === 1) sym.text.write(MID - 7, y + 12, 'resolve', 'dim', 2, 0.98);
+      if (i === 1) sym.text.write(MID - 14, y + 12, 'costs ( resolve', 'dim', 2, 0.98);
       for (let k = 0; k < s.resolve; k++) sym.text.write(x + k * 3, y + 9, Math.sin(time * 4.2 + k * 1.9 + i) > 0 ? ')' : '(', 'gold', 2, 0.98);
     });
   }

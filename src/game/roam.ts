@@ -30,6 +30,8 @@ const JADE = [0.7, 2.2, 1.1] as const;
 const EMBER = [2.5, 0.8, 0.2] as const;
 const SIGN = [0.6, 1.5, 3.0] as const;
 const DROP_CHANCE = 0.3;
+/** Frames after a talk in which nobody new notices him. */
+const AFTER_TALK = 360;
 const isCharm = (t: Thing): t is CharmName => t in CHARMS;
 const isKey = (t: Thing): t is KeyName => t in KEYS;
 export const nameOf = (t: Thing): string => (isCharm(t) ? CHARMS[t].name : isKey(t) ? KEYS[t].name : ITEMS[t].name);
@@ -281,6 +283,7 @@ export class Roam {
     this.events.emit('soon', { work: w, at: this.world.terrain.height(w.x, w.z) });
   }
   private touched = -240;
+  private quiet = 0;
 
   /** Something to be done here whose turn has come. */
   private due(i: number): boolean {
@@ -475,7 +478,9 @@ export class Roam {
       this.spill = this.spill.filter((s) => s.at > this.clock);
       for (const s of now) s.act();
     }
-    this.bout.polite = !!this.said;
+    // A few quiet seconds afterwards as well, so that a farewell is no trap.
+    this.quiet = this.said ? AFTER_TALK : Math.max(0, this.quiet - 1);
+    this.bout.polite = this.quiet > 0;
     this.shine();
     if (this.frame % 30 === 0) this.gather();
     if (this.frame % 12 === 1) this.aim();

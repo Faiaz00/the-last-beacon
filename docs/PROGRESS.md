@@ -69,6 +69,7 @@
   - Playtest round five is fixed: a talk marked `passing` does not count as having spoken (Sada), `journey.way` keeps to open roads, lines that fit the moment, an arrow for the wood, road names readable before red leaves.
   - Draw time of the busiest yard picture with the new bodies: 3.5 ms. Measure with nothing else running, a second game on the same machine doubles it.
   - Playtest round six is fixed: nobody notices him or comes while he talks (`Bout.polite`), no beam crosses the tower stairs (`joists`), a captain whose turn has not come says why (`Camp.aside`), bell and ships answer when it is too early (`Work.early`), U opens the upgrades.
+  - Playtest round seven is fixed: six quiet seconds after a talk (`AFTER_TALK`), a first click on the upgrades only looks and a second one buys.
 - **Bag and upgrades in symbols**
   - `src/ui/goods.ts` draws both: `shelf()` says what lies where, `beside()` finds the neighbour for the keys, one panel on the right looks at a thing closely. `book.ts` keeps the pages, keys and mouse.
   - A rim in pieces is a level or a number, a bar with `+` is what a step or food would add. `GEAR[x].stats(level)` gives the bars with one word each, the steps are numbered, every charm has an emblem under its own name.
@@ -111,6 +112,7 @@ With the towers, stands and shooters the same machine under other load measured,
 3. Then M4 of the spec, as far as the island does not cover it already.
 
 ## Known limits
+- Fights with several men: after a hit, a second man's blow can land before Toma stands again. `mayAttack` in `fight.ts` has no pause after a hit, `mayShoot` has one (`breath`). Men near the camera can also cover Toma. Waits for the user's yes, because they asked to leave the fights alone.
 - Combat sound has not been judged by ear.
 - Gamepad code is written but has not been tried with a real gamepad.
 - Shot 3 draws 1.17 million triangles counting shadows, above the 800 thousand planned in `docs/PLAN.md`, but inside the time budget. Far pines there need a cheaper mesh.

@@ -7,7 +7,7 @@ import type { PlaceId } from '../content/places';
 import type { Arms } from '../content/weapons';
 import { Events } from '../core/events';
 import type { Journey } from '../game/journey';
-import { beside, Goods, isArms, shelf, type Slot } from './goods';
+import { beside, Goods, isArms, PANEL, shelf, type Slot } from './goods';
 import { paper } from './paper';
 import { Scroll } from './scroll';
 import { Symbols } from './symbols';
@@ -40,6 +40,8 @@ export class Book {
   private shake = 0;
   private sym!: Symbols;
   private zones: { col: number; row: number; w: number; h: number; hover?: () => void; click?: () => Order | null }[] = [];
+  /** What one click has already pointed out, and the next will buy. */
+  private ready = -1;
   private pointer = { col: -1, row: -1, shown: false };
 
   begin(tab: Tab, here: PlaceId | null, pack: Pack): void {
@@ -60,6 +62,7 @@ export class Book {
     this.events.emit('page', null);
   }
   turn(tab: Tab): void {
+    this.ready = -1;
     this.tab = tab === 'map' && !this.mapped ? 'bag' : tab;
     this.note = null;
     this.zones = [];
@@ -86,9 +89,22 @@ export class Book {
   }
   private choose(i: number): void {
     if (this.tab === 'map' || i === this.at[this.tab]) return;
+    this.ready = -1;
     this.at[this.tab] = i;
     this.note = null;
     this.events.emit('pick', null);
+  }
+
+  /** A click. What costs coins wants a second one, so that nobody pays for a look. */
+  private touch(i: number, me: Fighter): Order | null {
+    this.choose(i);
+    if (this.tab === 'upgrades' && this.ready !== i) {
+      this.ready = i;
+      this.note = null;
+      this.events.emit('pick', null);
+      return null;
+    }
+    return this.act(me);
   }
 
   /** The pointer moved to this cell. */
@@ -161,8 +177,10 @@ export class Book {
       const on = this.tab;
       const slots = this.slots[on];
       paper(text, this.time, 0.97, true);
-      this.goods.draw(text, this.time, me, { on, slots, at: this.at[on], note: this.note, flash: this.flash, shake: this.shake, pad });
-      slots.forEach((z, i) => this.zones.push({ ...z, hover: () => this.choose(i), click: () => (this.choose(i), this.act(me)) }));
+      this.goods.draw(text, this.time, me, { on, slots, at: this.at[on], note: this.note, flash: this.flash, shake: this.shake, ready: this.ready === this.at[on], pad });
+      slots.forEach((z, i) => this.zones.push({ ...z, hover: () => this.choose(i), click: () => this.touch(i, me) }));
+      // The line at the foot of the panel is a button too.
+      if (!this.note?.text) this.zones.push({ col: PANEL.x, row: PANEL.y + PANEL.h - 11, w: PANEL.w, h: 11, click: () => this.act(me) });
       this.foot(pad);
     }
     this.head(text, me);
