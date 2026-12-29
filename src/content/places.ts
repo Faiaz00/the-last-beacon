@@ -9,7 +9,7 @@ import { Rng } from '../core/rng';
 import { beside, CLIMBS, climbs, roomFor, type Stand } from './climbs';
 import { signpost } from './kit';
 import { bamboo } from './scenes/bamboo';
-import { cape } from './scenes/cape';
+import { cape, CAPE_CAGES } from './scenes/cape';
 import { well } from './springs';
 import { CAGES, gorge } from './scenes/falls';
 import { harbour, OIL, ROWER } from './scenes/harbour';
@@ -66,6 +66,7 @@ export interface Find {
 /** What the story knows when somebody opens their mouth. */
 export interface Facts {
   beaten(place: PlaceId): boolean;
+  worked(place: PlaceId, work: number): boolean;
   bosses: number;
   boats: number;
   shadow: number;
@@ -86,6 +87,8 @@ export interface Person {
   gift?: ItemName;
   /** Only here once the enemy has gone from this place. */
   after?: boolean;
+  /** Only here once this is true. */
+  since?: (f: Facts) => boolean;
   /** Locked up until this work of the place is done: how he stands then, and where he walks to. */
   held?: { work: number; pose: PoseName; to: readonly [x: number, z: number] };
 }
@@ -140,7 +143,7 @@ const bend = (z: number): number => Math.sin(z * 0.13) * 3.2;
 
 export const PLACES: Record<PlaceId, Place> = {
   yard: {
-    id: 'yard', danger: 1, name: 'The drill yard', note: 'where he learned to stand still', map: [146, 76], scene: drillYard,
+    id: 'yard', danger: 1, name: 'The drill yard', note: 'where he woke, the night after the battle', map: [146, 76], scene: drillYard,
     enemies: ['swordsman', 'spearman', 'swordsman'], camps: drillYard().fight!.camps, inTurn: true,
     exits: [{ to: 'river', x: 5.4, z: 27.5, heading: Math.PI }, { to: 'village', x: -25, z: -1.4, heading: E }],
     finds: [{ what: 'riceBall', x: 9.6, z: -8.2, up: 6 }, { what: 'bronzeKey', x: 10.6, z: -5, up: 6 }, { what: 'gourd', x: 7, z: -24.3, up: 2.4 }, { what: 'salve', x: -5.5, z: -23.4, up: 2.4 }],
@@ -149,8 +152,7 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'tatsu', name: 'Tatsu', x: 7.4, z: 9.4, heading: -2.4, gift: 'riceBall', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Tatsu', 'I saw it from the gate. I put the broom down for it.']] },
-          { when: (f) => f.bosses >= 2, lines: [['Tatsu', 'They come through quieter now. They wipe their feet.']] },
-          { lines: [['Tatsu', 'Mind the step. I have just done the step.'], ['Toma', 'There was fighting here, grandfather.'], ['Tatsu', 'There was dirt here. Now there is less. The village is west, past the wall.']] },
+          { lines: [['Tatsu', 'You are alive. They said nobody came back from the beach.'], ['Toma', 'Is any beacon still standing, grandfather?'], ['Tatsu', 'One. On a hill far in the east. They pulled down all the others.'], ['Tatsu', 'But the east road is full of them. Go west, to the village, and ask for Ise.']] },
         ],
       },
     ],
@@ -176,7 +178,7 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'hana', name: 'Hana', x: 3.8, z: 13.2, heading: -2.6, gift: 'riceBall', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Hana', 'They can see that from the far shore. Good. Let them wonder who is cooking.']] },
-          { lines: [['Hana', 'They ate the seed radishes. The seed ones. Who eats next year?'], ['Toma', 'They are gone now.'], ['Hana', 'Then I plant again. Take this. It is not a gift, you look like a rake.']] },
+          { lines: [['Hana', 'Three of them on one rope. An old woman, a fisherman and a small girl.'], ['Toma', 'Where to?'], ['Hana', 'Up the water, to the falls. Take this with you. It is not a gift, you look like a rake.']] },
         ],
       },
     ],
@@ -190,18 +192,18 @@ export const PLACES: Record<PlaceId, Place> = {
     camps: [
       { title: 'Two on the crest', who: [{ enemy: 0, x: crest(-14), z: -14, heading: 0.4, walk: [[crest(-14), -14], [crest(-5) + 3, -5]] }, { enemy: 1, x: crest(-19) - 2.4, z: -19, heading: 2.2 }], line: 'The grass moved. That was not the wind.', farewell: 'It was not the wind.' },
       { title: 'The lookout', who: [{ enemy: 2, x: crest(-33) + 1.2, z: -33, heading: Math.PI, walk: [[crest(-33) + 1.2, -33], [crest(-40), -40]] }, { enemy: 3, x: crest(-37) - 2.2, z: -37, heading: 0.2 }], line: 'Below you, everything burns. Look at it.', farewell: 'I looked.' },
-      { title: 'The iron face', key: 'bronzeKey', who: [{ enemy: 4, x: crest(-50.5), z: -50.5, heading: 0 }], line: 'Mm.', farewell: 'He never said his name. I would have asked.' },
+      { title: 'The iron face', key: 'bronzeKey', who: [{ enemy: 4, x: crest(-50.5), z: -50.5, heading: 0 }], line: 'Mm.', farewell: 'He never said his name.' },
       { title: 'Eyes on the ridge', needs: 'bow', who: [{ enemy: 5, x: crest(-40) - 6.6, z: -39.6, up: 5.6, heading: 0, hold: true }, { enemy: 6, x: crest(-29) + 3.4, z: -29, heading: 0.3 }, { enemy: 7, x: crest(-45) + 1.4, z: -45, heading: 0.1 }], line: 'Let him come up. The wind is with us.', farewell: 'The wind is with nobody.' },
     ],
     exits: [{ to: 'river', x: crest(24) + 0.4, z: 24, heading: Math.PI }, { to: 'shallows', x: crest(-26) - 25, z: -26, heading: E }, { to: 'temple', x: crest(-50) - 21, z: -50, heading: E }, { to: 'cape', x: crest(-66), z: -66, heading: 0 }],
     finds: [{ what: 'mending', x: crest(-42) + 5.5, z: -43 }, { what: 'riceBall', x: crest(-8) + 5, z: -9 }, { what: 'salve', x: crest(-56) - 3, z: -57 }],
     people: [
       {
-        who: 'otsu', name: 'Otsu', x: crest(9) + 2.4, z: 9, heading: -1.9, gift: 'salve', after: true,
+        who: 'otsu', name: 'Otsu', x: crest(-46) + 3, z: -46, heading: 1.2, gift: 'salve', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Otsu', 'Every deer on the ridge looked up. So did I.']] },
           { when: (f) => f.beaten('cape'), lines: [['Otsu', 'You walked through his fire and came out the other side. I would not hunt you.']] },
-          { lines: [['Otsu', 'I had an arrow on you from the bend to here.'], ['Toma', 'Why did you not loose it?'], ['Otsu', 'You step around the nests. They do not. Go north when you are ready, the cape is burning.']] },
+          { lines: [['Otsu', 'See the dark hill in the east? That is your beacon.'], ['Toma', 'And the smoke below it?'], ['Otsu', 'Villages. The ones up in the snow are still asleep. Nobody has warned them.'], ['Otsu', 'The temple has a bell they would all hear. It is up that stair.']] },
         ],
       },
     ],
@@ -212,9 +214,9 @@ export const PLACES: Record<PlaceId, Place> = {
     id: 'village', danger: 2, name: 'The fishing village', note: 'rain, smoke, and nobody at the nets', map: [92, 84], scene: village,
     enemies: ['swordsman', 'spearman', 'brute', 'swordsman', 'veteran', 'spearman', 'swordsman', 'spearman', 'swordsman', 'veteran', 'archer', 'archer', 'thrower'],
     camps: [
-      { title: 'The gate', who: [{ enemy: 0, x: 13, z: 3.5, heading: -1.9 }, { enemy: 1, x: 14.2, z: -0.6, heading: 2.9 }], line: 'Closed. Come back when the war is over.', farewell: 'Open.' },
+      { title: 'The gate', who: [{ enemy: 0, x: 13, z: 3.5, heading: -1.9 }, { enemy: 1, x: 14.2, z: -0.6, heading: 2.9 }], line: 'The village is closed. So is the sea.', farewell: 'Open.' },
       { title: 'The square', who: [{ enemy: 2, x: -4.6, z: 0.8, heading: 1.5 }, { enemy: 3, x: -1.6, z: 1.8, heading: -2, walk: [[-1.6, 1.8], [-6.4, -2.6]] }], line: 'Break him. Mind the pots.', farewell: 'You can come out now.' },
-      { title: 'The boats', who: [{ enemy: 4, x: -11.3, z: -10.8, heading: 0.6, walk: [[-11.3, -10.8], [-6.2, -10.4]] }, { enemy: 5, x: -15.6, z: -2.2, heading: 0.8 }], line: 'He wants the boats. Burn them if I fall.', farewell: 'Four boats. All of them float.', fakes: 1 },
+      { title: 'The boats', who: [{ enemy: 4, x: -11.3, z: -10.8, heading: 0.6, walk: [[-11.3, -10.8], [-6.2, -10.4]] }, { enemy: 5, x: -15.6, z: -2.2, heading: 0.8 }], line: 'He wants the boats. Burn them if I fall.', farewell: 'The boats still float. Good.', fakes: 1 },
       { title: 'The net loft', tower: true, who: [{ enemy: 6, ...on(TOWERS.village, 0, 0.6, 0.2, 0.3) }], line: 'The nets are ours now. So is the roof.', farewell: 'They kept the nets dry, at least.' },
       { title: 'The sleepers', key: 'bronzeKey', tower: true, who: [{ enemy: 7, ...on(TOWERS.village, 1, -0.5, -1.9, 0.1) }, { enemy: 8, ...on(TOWERS.village, 1, 1.2, 1.6, 0.5) }], line: 'Up! He is on the stairs!', farewell: 'They can sleep now.' },
       { title: 'The drummer', key: 'goldKey', tower: true, who: [{ enemy: 9, ...on(TOWERS.village, 2, 0.2, -0.9, 0) }], line: 'One stroke on this and the whole bay hears it.', farewell: 'He never lifted the stick.' },
@@ -228,15 +230,16 @@ export const PLACES: Record<PlaceId, Place> = {
         talk: [
           { when: (f) => f.lit, lines: [['Ise', 'So that is what it looks like.'], ['Ise', 'I had imagined it smaller.']] },
           { when: (f) => f.bosses >= 3, lines: [['Ise', 'All three. And you still stand like a man waiting to be told off.'], ['Ise', 'Go and light it. Nobody is stopping you now but you.']] },
-          { when: (f) => f.shadow > 45, lines: [['Ise', 'You move better. You look worse.'], ['Toma', 'You taught me the first part.'], ['Ise', 'I dive for shells. The second part was already in the basket.']] },
-          { lines: [['Ise', 'You fought bravely on that beach. I watched. It took less time than cooking rice.'], ['Toma', 'I had one fire to light.'], ['Ise', 'Then you still have it. Kneel in the grass, breathe out, and cut from behind.'], ['Ise', 'Pride is loud. Leave it here with the nets.']] },
+          { when: (f) => f.shadow > 45 && f.bosses > 0, lines: [['Ise', 'You move better. You look worse.'], ['Toma', 'You taught me the first part.'], ['Ise', 'I dive for shells. The second part was already in the basket.']] },
+          { lines: [['Ise', 'So you are the one from the signal fire. We waited for it all morning.'], ['Toma', 'I left it. I wanted to fight beside my lord.'], ['Ise', 'And now they sail on to Iki, and nobody there knows. There is one beacon left. Light that one.'], ['Ise', 'Speak to Kiku first. She has a plan for the people here.']] },
         ],
       },
       {
         who: 'kiku', name: 'Kiku', x: -2.4, z: 4.4, heading: -2.2, gift: 'riceBall', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Kiku', (f) => `${f.boats}. I counted twice.`], ['Kiku', 'The small one has a dog in it.']] },
-          { lines: [['Kiku', (f) => `${f.boats} boats have somebody to row them now.`], ['Toma', 'Is that enough?'], ['Kiku', 'No. Clear more paths. People only walk where nobody is shouting.']] },
+          { when: (f) => f.beaten('harbour'), lines: [['Kiku', (f) => `The rowers came! ${f.boats} boats can go now.`], ['Toma', 'Is that enough?'], ['Kiku', 'No. Free more people. I will keep counting.']] },
+          { lines: [['Kiku', 'We have boats to get everybody away. We have nobody to row them.'], ['Toma', 'Where are the rowers?'], ['Kiku', 'Chained up in the harbour, west of here, where the black ships are.'], ['Kiku', (f) => `${f.boats} boats can go tonight. Bring me rowers, and I count again.`]] },
         ],
       },
     ],
@@ -245,9 +248,9 @@ export const PLACES: Record<PlaceId, Place> = {
     bounds: { x: 0, z: 0, r: 37 },
   },
   shallows: {
-    id: 'shallows', danger: 3, name: 'Moonlit shallows', note: 'the tide comes in whether he is ready or not', map: [66, 46], scene: moonwater, boss: 'naidan', tide: 0.2,
+    id: 'shallows', danger: 3, name: 'Moonlit shallows', note: 'the only road north, and Naidan stands on it', map: [66, 46], scene: moonwater, boss: 'naidan', tide: 0.2,
     enemies: ['naidan', 'swordsman', 'spearman', 'archer', 'archer', 'thrower'],
-    camps: [{ title: 'Naidan, the Spear on the Shore', key: 'goldKey', boss: true, who: [{ enemy: 0, x: 0, z: -3.5, heading: Math.PI }], line: 'I waited on the beach for you. You were late then, too.', farewell: 'He was right. I was late.' },
+    camps: [{ title: 'Naidan, the Spear on the Shore', key: 'goldKey', boss: true, who: [{ enemy: 0, x: 0, z: -3.5, heading: Math.PI }], line: 'You burned my ships. This is the only road north, and I am standing on it.', last: 'The road is yours. The sea is not.', farewell: 'The road north is open.' },
       { title: 'The drying house', tower: true, who: [{ enemy: 1, ...on(TOWERS.shallows, 0, 0.6, 0.4, 0.2) }], line: 'This is where the fish go. You can go with them.', farewell: 'It smells the same as before.' },
       { title: 'The net menders', tower: true, who: [{ enemy: 2, ...on(TOWERS.shallows, 1, -0.5, -1.9, 0) }], line: 'I was told to mend these. I do not know how.', farewell: 'I would have shown him.' },
       { title: 'Bows over the beach', needs: 'bow', who: [{ enemy: 3, ...on(TOWERS.shallows, 2, 0, 3.4), hold: true }, { enemy: 4, ...up('shallows', 0) }, { enemy: 5, x: 2.4, z: -25.4, heading: 0 }], line: 'Wait until he is in the water. He is slow in the water.', farewell: 'I was slow. They were slower.' }],
@@ -258,7 +261,7 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'seoyun', name: 'Seo-yun', x: -9.4, z: -17.4, heading: 0.4, gift: 'gourd', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Seo-yun', 'I built forty of those ships. I hope the wind is unkind to every plank.']] },
-          { lines: [['Seo-yun', 'Do not draw. I build the ships. I did not ask to.'], ['Toma', 'Then why are you still here?'], ['Seo-yun', 'Because the men who row them are chained, and I know where the pins are.'], ['Seo-yun', 'The commander is on the cape. He watches the hand you like best. Change it.']] },
+          { lines: [['Seo-yun', 'Do not draw. I build their ships. I did not ask to.'], ['Toma', 'When do they sail for Iki?'], ['Seo-yun', 'On the eighth night. Burning three ships cost them their head start, not more.'], ['Toma', 'Five nights left, then.'], ['Seo-yun', 'Take the ridge. From up there you can see your beacon.']] },
         ],
       },
     ],
@@ -267,11 +270,11 @@ export const PLACES: Record<PlaceId, Place> = {
     bounds: { x: 0, z: -9, r: 36 },
   },
   bamboo: {
-    id: 'bamboo', danger: 4, name: 'The bamboo grove', note: 'somebody has swept the path', map: [248, 84], scene: bamboo, boss: 'masanari',
+    id: 'bamboo', danger: 4, name: 'The bamboo grove', note: 'his own captain keeps this path clean', map: [248, 84], scene: bamboo, boss: 'masanari',
     enemies: ['spearman', 'swordsman', 'masanari', 'spearman', 'veteran', 'archer', 'marksman'],
     camps: [
       { title: 'The sweepers', who: [{ enemy: 0, x: bend(13.6) - 0.7, z: 13.6, heading: 2.9 }, { enemy: 1, x: bend(10.6) + 0.8, z: 10.6, heading: Math.PI, walk: [[bend(10.6) + 0.8, 10.6], [bend(14) + 0.9, 14]] }], line: 'He said you would come. He said let you tire yourself.', farewell: 'I am not tired.' },
-      { title: 'Kuga Masanari', key: 'goldKey', boss: true, who: [{ enemy: 2, x: 0, z: -6.2, heading: 0 }], line: 'Thirty-one men ate breakfast today. Tell me which one you would like back in the sea.', farewell: 'All thirty-one, Captain. I am taking them all home.' },
+      { title: 'Kuga Masanari', key: 'goldKey', boss: true, after: 0, who: [{ enemy: 2, x: 0, z: -6.2, heading: 0 }], line: 'They have thirty-one of our men, Toma. As long as I show them the paths, those men live.', last: 'The cape. Arslan keeps them on the cape. All thirty-one. Bring them home.', farewell: 'All of them, Captain.' },
       { title: 'The tea room', tower: true, who: [{ enemy: 3, ...on(TOWERS.bamboo, 0, 0.6, 0.6, 0.2) }], line: 'The captain takes his tea at noon. You are early.', farewell: 'The water is still hot.' },
       { title: 'The sword room', tower: true, who: [{ enemy: 4, ...on(TOWERS.bamboo, 1, -0.5, -2, 0) }], line: 'He practises here. He lets us watch.', farewell: 'They watched well.' },
       { title: 'Bows in the bamboo', needs: 'bow', who: [{ enemy: 5, ...on(TOWERS.bamboo, 2, 0, 3.4), hold: true }, { enemy: 6, ...up('bamboo', 0) }], line: 'Do not move. You will not hear it.', farewell: 'I heard it.' },
@@ -283,7 +286,7 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'rokuro', name: 'Rokuro', x: 3.6, z: 17.6, heading: -2.2, gift: 'gourd', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Rokuro', 'Dry wood. I told them to stack it dry.']] },
-          { lines: [['Rokuro', 'Your captain had me sweep the path. Every morning. In a forest.'], ['Toma', 'He is not my captain.'], ['Rokuro', 'No. The hill is behind the grove. I cut the wood for that fire myself. It will burn.']] },
+          { lines: [['Rokuro', 'He had me sweep this path every morning. In a forest.'], ['Toma', 'Is the beacon behind it?'], ['Rokuro', 'Up the hill. I cut the wood myself. It will burn.'], ['Rokuro', 'Strange, though. They pulled down every other beacon. This one they guard.']] },
         ],
       },
     ],
@@ -292,11 +295,11 @@ export const PLACES: Record<PlaceId, Place> = {
     bounds: { x: 0, z: 0, r: 33 },
   },
   cape: {
-    id: 'cape', danger: 5, name: 'The eastern cape', note: 'the grass is on fire and he has not moved', map: [222, 28], scene: cape, boss: 'arslan',
+    id: 'cape', danger: 5, name: 'The eastern cape', note: 'Arslan waits here, with thirty-one men in cages', map: [222, 28], scene: cape, boss: 'arslan',
     enemies: ['veteran', 'brute', 'arslan', 'swordsman', 'veteran', 'marksman', 'archer', 'thrower'],
     camps: [
       { title: 'The honour guard', key: 'bronzeKey', who: [{ enemy: 0, x: -11, z: 8.6, heading: 1.2 }, { enemy: 1, x: -8.4, z: 6, heading: -1.4 }], line: 'The Noyan is busy. You may die here instead.', farewell: 'He can see me now.' },
-      { title: 'Arslan Noyan', boss: true, who: [{ enemy: 2, x: 4, z: -7.5, heading: -0.6 }], line: 'I left your beacons standing. A man who is running toward something is easy to find.', farewell: 'So is a man who stands still.' },
+      { title: 'Arslan Noyan', boss: true, after: 0, who: [{ enemy: 2, x: 4, z: -7.5, heading: -0.6 }], line: 'I left one beacon standing. I knew that you would come back to it.', last: 'One fire. All this for one fire.', farewell: 'It was the whole of my order.' },
       { title: 'The map room', tower: true, who: [{ enemy: 3, ...on(TOWERS.cape, 0, -1.1, 0.9, 0.2) }], line: 'You are not on the list.', farewell: 'There was no list.' },
       { title: 'The letter room', tower: true, who: [{ enemy: 4, ...on(TOWERS.cape, 1, -0.5, -2, 0) }], line: 'Do you know how long it takes to write to a khan?', farewell: 'He can start again.' },
       { title: 'The Noyan\'s bows', needs: 'bow', who: [{ enemy: 5, x: -22, z: -9.6, up: 5.6, heading: 0.9, hold: true }, { enemy: 6, ...on(TOWERS.cape, 2, 0, 3.4), hold: true }, { enemy: 7, x: 17.6, z: 1.4, heading: -1.2 }], line: 'One arrow for every step he takes.', farewell: 'I took more steps than they had arrows.' },
@@ -308,32 +311,77 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'chiyo', name: 'Chiyo', x: 16.8, z: 7.4, heading: -1.4, gift: 'salve', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Chiyo', 'Now sit down. That is not advice, that is medicine.']] },
-          { lines: [['Chiyo', 'Hold still. No, the other arm.'], ['Toma', 'It is not deep.'], ['Chiyo', 'They all say that. The ones who are right say it more quietly.']] },
+          { lines: [['Chiyo', 'Hold still. No, the other arm.'], ['Toma', 'It is not deep.'], ['Chiyo', 'They all say that. Go and open those cages. I will look at the men.']] },
+        ],
+      },
+      {
+        who: 'heizo', name: 'Heizo', x: CAPE_CAGES[0][0], z: CAPE_CAGES[0][1], heading: 1.2, gift: 'riceBall', held: { work: 0, pose: 'stand', to: [-0.6, 15] },
+        talk: [
+          { when: (f) => f.lit, lines: [['Heizo', 'So that is what we were kept away from.']] },
+          { lines: [['Heizo', 'Thirty-one, and nobody is missing. Where is the captain?'], ['Toma', 'He is dead. He showed them the paths so that they kept you alive.'], ['Heizo', 'Then he shall have something for it. We hold the hill. You light the fire.']] },
+        ],
+      },
+      {
+        who: 'denzo', name: 'Denzo', x: CAPE_CAGES[1][0], z: CAPE_CAGES[1][1], heading: 1.4, held: { work: 1, pose: 'folded', to: [-1.2, 18] },
+        talk: [
+          { when: (f) => f.lit, lines: [['Denzo', 'I could sleep now. I will not. But I could.']] },
+          { lines: [['Denzo', 'They fed us every day. I did not ask why. I should have asked.']] },
+        ],
+      },
+      {
+        who: 'matsu', name: 'Matsu', x: CAPE_CAGES[2][0], z: CAPE_CAGES[2][1], heading: -1.4, held: { work: 2, pose: 'staff', to: [3.2, 15.8] },
+        talk: [
+          { when: (f) => f.lit, lines: [['Matsu', 'I am going to tell everybody that I stood here.']] },
+          { lines: [['Matsu', 'I was sure that nobody would come.'], ['Toma', 'So was I.']] },
         ],
       },
     ],
+    works: CAPE_CAGES.map(([x, z, turn], i) => ({ kind: 'free' as const, x, z, turn, reach: 2.6, text: 'open the cage', ...(i ? {} : { line: 'Eight nights. I am sorry it took so long.' }) })),
     towers: [TOWERS.cape],
     chests: [{ ...top(TOWERS.cape, 1.9, 3.1), rarity: 'fine' }, { x: 8, z: 17, turn: 2.8, rarity: 'common' }, { x: 19, z: -11, turn: -1, rarity: 'fine' }, { x: -21, z: -12, up: 5.6, turn: 0, rarity: 'rare', prize: { charm: 'gateIron' } }],
     bounds: { x: 0, z: -1, r: 33 },
   },
   beacon: {
-    id: 'beacon', danger: 5, name: 'The last beacon', note: 'one fire. it was the whole of his order', map: [272, 50], scene: beaconHill,
+    id: 'beacon', danger: 5, name: 'The last beacon', note: 'the only one they left standing', map: [272, 50], scene: beaconHill,
     enemies: ['veteran', 'spearman', 'swordsman', 'archer', 'archer', 'marksman', 'thrower'],
-    camps: [{ title: 'The last watch', who: [{ enemy: 0, x: 1.6, z: -1.2, heading: 0.1 }, { enemy: 1, x: -3.2, z: -2.2, heading: -0.6 }, { enemy: 2, x: 4.6, z: 1.4, heading: 0.7, walk: [[4.6, 1.4], [-3.6, 2.6]] }], line: 'It is only wood. Why does everybody want this wood?', farewell: 'It is only wood.', fakes: 1 },
+    camps: [{ title: 'The last watch', who: [{ enemy: 0, x: 1.6, z: -1.2, heading: 0.1 }, { enemy: 1, x: -3.2, z: -2.2, heading: -0.6 }, { enemy: 2, x: 4.6, z: 1.4, heading: 0.7, walk: [[4.6, 1.4], [-3.6, 2.6]] }], line: 'Nobody touches the wood! The Noyan wants it left as it is!', farewell: 'Why would he leave it standing?', fakes: 1 },
       { title: 'The last bows', needs: 'bow', who: [{ enemy: 3, ...up('beacon', 0) }, { enemy: 4, ...up('beacon', 1) }, { enemy: 5, x: -1.6, z: -8.8, heading: 0 }, { enemy: 6, x: 8, z: 7.4, heading: 0.4 }], line: 'Keep him away from the wood!', farewell: 'The wood is dry. The hill is quiet.' }],
     exits: [{ to: 'bamboo', x: 0.6, z: 25, heading: Math.PI }, { to: 'cape', x: -24.5, z: 4, heading: E }],
     finds: [{ what: 'riceBall', x: -4.2, z: 0.8 }, { what: 'gourd', x: 5.2, z: -2 }],
-    people: [], chests: [{ x: -11, z: -8, turn: 0.9, rarity: 'common' }, { x: 0, z: 16, turn: 3.1, rarity: 'relic', prize: { charm: 'watchSash' } }],
+    people: [
+      {
+        who: 'heizo', name: 'Heizo', x: 2.6, z: 11.6, heading: 0.2, since: (f) => f.worked('cape', 0) && f.worked('cape', 1) && f.worked('cape', 2),
+        talk: [
+          { when: (f) => f.lit, lines: [['Heizo', 'So that is what we were kept away from.']] },
+          { lines: [['Heizo', 'Ten men on each path, and one of them is afraid. Go on up. Nobody gets past us.']] },
+        ],
+      },
+      {
+        who: 'denzo', name: 'Denzo', x: -2.4, z: 12.2, heading: -0.3, since: (f) => f.worked('cape', 0) && f.worked('cape', 1) && f.worked('cape', 2),
+        talk: [
+          { when: (f) => f.lit, lines: [['Denzo', 'I could sleep now. I will not. But I could.']] },
+          { lines: [['Denzo', 'I carried wood up here in the summer. I complained the whole way.']] },
+        ],
+      },
+      {
+        who: 'matsu', name: 'Matsu', x: -12.6, z: 3.2, heading: -1.4, since: (f) => f.worked('cape', 0) && f.worked('cape', 1) && f.worked('cape', 2),
+        talk: [
+          { when: (f) => f.lit, lines: [['Matsu', 'I am going to tell everybody that I stood here.']] },
+          { lines: [['Matsu', 'Is it true that they can see it from Iki?'], ['Toma', 'We will find out.']] },
+        ],
+      },
+    ],
+    chests: [{ x: -11, z: -8, turn: 0.9, rarity: 'common' }, { x: 0, z: 16, turn: 3.1, rarity: 'relic', prize: { charm: 'watchSash' } }],
     bounds: { x: 0, z: 0, r: 30 }, fire: { x: 0, z: -6, reach: 3.4 },
   },
   harbour: {
-    id: 'harbour', danger: 3, name: 'The black ships', note: 'eleven days, three ships, and nobody asked the trees', map: [34, 76], scene: harbour,
+    id: 'harbour', danger: 3, name: 'The black ships', note: 'three ships, and the men who were chained to them', map: [34, 76], scene: harbour,
     enemies: ['swordsman', 'spearman', 'spearman', 'swordsman', 'veteran', 'swordsman', 'brute', 'veteran', 'spearman', 'spearman', 'swordsman', 'veteran', 'spearman', 'brute', 'marksman', 'archer', 'thrower'],
     camps: [
       { title: 'The quay guard', who: [{ enemy: 0, x: 3.4, z: 3.6, heading: 2.6 }, { enemy: 1, x: -5.6, z: 1.6, heading: 0.9, walk: [[-5.6, 1.6], [8.4, 0.6]] }], line: 'No boats go out tonight.', farewell: 'Three will. A short way.' },
       { title: 'The first alarm', waits: true, who: [{ enemy: 2, x: -23.6, z: 8.2, heading: 1.6 }, { enemy: 3, x: -22, z: 5.4, heading: 1.4 }], line: 'Fire! Fire on the water!', farewell: 'It is on the water. Let it stay there.' },
       { title: 'The second alarm', waits: true, who: [{ enemy: 4, x: 7.4, z: 15.4, heading: 3 }, { enemy: 5, x: 9.6, z: 16, heading: 3 }], line: 'He is on the planks! Cut him off!', farewell: 'I can swim. They could not.' },
-      { title: 'The whole harbour', waits: true, who: [{ enemy: 6, x: -4.6, z: 17.2, heading: 3 }, { enemy: 7, x: -2, z: 18, heading: 3 }, { enemy: 8, x: 0.4, z: 17.2, heading: 3 }], line: 'All of them. Wake all of them!', farewell: 'Now it is quiet enough to hear the oars.', fakes: 1 },
+      { title: 'The whole harbour', waits: true, who: [{ enemy: 6, x: -4.6, z: 17.2, heading: 3 }, { enemy: 7, x: -2, z: 18, heading: 3 }, { enemy: 8, x: 0.4, z: 17.2, heading: 3 }], line: 'All of them. Wake all of them!', farewell: 'Three ships less. Somebody will have seen that.', fakes: 1 },
       { title: 'The armoury', tower: true, who: [{ enemy: 9, ...on(TOWERS.harbour, 0, 0.6, 0.6, 0.2) }], line: 'Those spears are counted!', farewell: 'One short.' },
       { title: 'The tally room', tower: true, who: [{ enemy: 10, ...on(TOWERS.harbour, 1, -0.5, -2, 0) }, { enemy: 11, ...on(TOWERS.harbour, 1, 1.6, 1.8, 0.5) }], line: 'He is inside. How is he inside?', farewell: 'Through the window, like the rain.' },
       { title: 'The late watch', key: 'bronzeKey', tower: true, who: [{ enemy: 12, ...on(TOWERS.harbour, 2, 0.5, -2, 0) }], line: 'I only just lay down.', farewell: 'Lie down, then.' },
@@ -347,8 +395,8 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'goro', name: 'Goro', x: ROWER[0], z: ROWER[1], heading: E, gift: 'salve', held: { work: 3, pose: 'folded', to: [-6.2, 7.4] },
         talk: [
           { when: (f) => f.lit, lines: [['Goro', 'I can row by that. I could row by half of that.']] },
-          { when: (f) => f.beaten('harbour'), lines: [['Goro', 'Forty of us sat under those decks. We knew the ship by its nails.'], ['Toma', 'And now?'], ['Goro', 'Now we have forty backs and nothing to pull. Find me boats. I will bring the arms.']] },
-          { lines: [['Goro', 'The woman who builds them told us about the pins. We pulled them. Nobody told us about the cage.'], ['Toma', 'Can you walk?'], ['Goro', 'I can carry you. Oil stands at the end of every jetty. Burn it and they will all come.']] },
+          { when: (f) => f.beaten('harbour'), lines: [['Goro', 'Three ships less. My forty men are on their way to Kiku.'], ['Toma', 'What will they do now?'], ['Goro', 'Naidan heard the alarm. He waits for you in the shallows, north of the village.']] },
+          { lines: [['Goro', 'Forty of us rowed those ships in chains. The others got away. I got a cage.'], ['Toma', 'There is a village with boats and nobody to row them.'], ['Goro', 'Then we row for them. But burn the three ships first, or they hunt us on the water.'], ['Goro', 'Oil stands at the end of every jetty. They will all come running.']] },
         ],
       },
     ],
@@ -363,7 +411,7 @@ export const PLACES: Record<PlaceId, Place> = {
     bounds: { x: 0, z: 3, r: 35 },
   },
   temple: {
-    id: 'temple', danger: 4, name: 'The temple in the snow', note: 'the bell has not spoken since the beach', map: [104, 16], scene: temple,
+    id: 'temple', danger: 4, name: 'The temple in the snow', note: 'one bell, and every village in the snow would hear it', map: [104, 16], scene: temple,
     enemies: ['veteran', 'spearman', 'swordsman', 'spearman', 'veteran', 'swordsman', 'brute', 'veteran', 'spearman', 'spearman', 'veteran', 'swordsman', 'veteran', 'archer', 'thrower', 'marksman'],
     camps: [
       { title: 'The stair guard', who: [{ enemy: 0, x: -1.8, z: 9.6, heading: 0.2 }, { enemy: 1, x: 2.2, z: 7, heading: -0.3, walk: [[2.2, 7], [1.4, 12.4]] }], line: 'The monks are praying. Go and pray somewhere else.', farewell: 'I was never good at it.' },
@@ -383,15 +431,15 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'enshin', name: 'Enshin', x: 2.4, z: -10.6, heading: 0, gift: 'gourd',
         talk: [
           { when: (f) => f.lit, lines: [['Enshin', 'First the bell, then the fire. You have been loud, for a quiet man.']] },
-          { when: (f) => f.beaten('temple'), lines: [['Enshin', 'They came up the hill three times. You were there three times.'], ['Toma', 'I only stood where the stair is narrow.'], ['Enshin', 'Yes. That is most of the teaching.']] },
-          { lines: [['Enshin', 'There are villages in the snow that do not know who is winning.'], ['Toma', 'Nobody is winning.'], ['Enshin', 'Then tell them that. Strike the bell. It will bring the wrong people first.'], ['Toma', 'And after them?'], ['Enshin', 'The right ones walk more slowly.']] },
+          { when: (f) => f.beaten('temple'), lines: [['Enshin', 'They came up the hill three times. You were there three times.'], ['Toma', 'Are the villages awake?'], ['Enshin', 'Look down. Every one of those lights is walking to the boats.']] },
+          { lines: [['Enshin', 'The soldiers let us keep our heads, as long as the bell is quiet.'], ['Toma', 'And if it rings?'], ['Enshin', 'Then every village in the snow walks down to the sea. But the soldiers will be here first.'], ['Toma', 'Good. Then they come to me, and not to them.']] },
         ],
       },
       {
         who: 'kaku', name: 'Kaku', x: -3.4, z: -12.2, heading: 0.4, gift: 'riceBall', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Kaku', 'I was supposed to be asleep. Everyone was supposed to be asleep.']] },
-          { lines: [['Kaku', 'I hid in the bell once. It was a bad day to choose.'], ['Toma', 'Today would have been worse.'], ['Kaku', 'I kept this for whoever rang it. It has only been in my sleeve since the morning.']] },
+          { lines: [['Kaku', 'They took Sada. And Mio, and Jiro. Down to the river, and up to the falls.'], ['Toma', 'Why them?'], ['Kaku', 'Sada saw who shows the soldiers our paths. She said it was one of ours.'], ['Toma', 'One of ours.']] },
         ],
       },
     ],
@@ -401,7 +449,7 @@ export const PLACES: Record<PlaceId, Place> = {
     bounds: { x: 0, z: 5, r: 34 },
   },
   falls: {
-    id: 'falls', danger: 3, name: 'The white falls', note: 'a good place to shout. nobody would know', map: [182, 101], scene: gorge,
+    id: 'falls', danger: 3, name: 'The white falls', note: 'three prisoners, and nobody to hear them', map: [182, 101], scene: gorge,
     enemies: ['spearman', 'swordsman', 'swordsman', 'spearman', 'veteran', 'brute', 'swordsman', 'swordsman', 'spearman', 'swordsman', 'brute', 'archer', 'archer', 'thrower'],
     camps: [
       { title: 'The first cage', who: [{ enemy: 0, x: -7.4, z: 8.8, heading: 0.4 }, { enemy: 1, x: -9.4, z: 3.6, heading: 1, walk: [[-9.4, 3.6], [-6.4, 0.4]] }], line: 'You there! Prisoners go on the left!', farewell: 'Stay where you are, grandmother. I have the pin.' },
@@ -419,14 +467,15 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'sada', name: 'Sada', x: CAGES[0][0], z: CAGES[0][1], heading: 1.4, gift: 'riceBall', held: { work: 0, pose: 'staff', to: [-8.4, 6.2] },
         talk: [
           { when: (f) => f.lit, lines: [['Sada', 'I have seen that fire twice now. The first time I was as tall as Mio.']] },
-          { lines: [['Sada', 'You took your time.'], ['Toma', 'I am sorry, grandmother.'], ['Sada', 'Do not be sorry, be quick. The boy is over the water and the girl is up by the falls.']] },
+          { when: (f) => !f.worked('falls', 2), lines: [['Sada', 'You took your time.'], ['Toma', 'I am sorry, grandmother.'], ['Sada', 'Do not be sorry, be quick. Jiro is over the water, and the girl is up by the falls.']] },
+          { lines: [['Sada', 'All three of us. Good. Now listen. I saw the man who shows them our paths.'], ['Toma', 'Who is he?'], ['Sada', 'He wears your armour. They call him captain. He keeps the bamboo grove, below your beacon.'], ['Toma', 'Kuga Masanari. He gave me the order to stay at the fire.']] },
         ],
       },
       {
         who: 'jiro', name: 'Jiro', x: CAGES[1][0], z: CAGES[1][1], heading: -1.4, gift: 'gourd', held: { work: 1, pose: 'plain', to: [9.6, -6.2] },
         talk: [
           { when: (f) => f.lit, lines: [['Jiro', 'I have a boat again. It is not mine. Nobody has complained.']] },
-          { lines: [['Jiro', 'They wanted somebody who knows the currents. I told them all the wrong ones.'], ['Toma', 'And they believed you?'], ['Jiro', 'Two ships did. Tell Kiku I can row. She will know what to do with that.']] },
+          { lines: [['Jiro', 'They wanted somebody who knows the currents. I told them all the wrong ones.'], ['Toma', 'And they believed you?'], ['Jiro', 'Two ships did. I am going to Kiku. I can row.']] },
         ],
       },
       {
@@ -462,7 +511,9 @@ export function entrance(place: Place, from: PlaceId | null): { x: number; z: nu
 }
 
 /** The scene with everybody in it, ready to be played. */
-export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; done?: readonly number[] } = {}): SceneDef {
+/** How far inside the end of a road its barrier stands. */
+const BLOCK = 1.7;
+export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; done?: readonly number[]; shut?: readonly PlaceId[] } = {}): SceneDef {
   const dress = DRESSING[place.id];
   const bare = place.scene();
   // Springs belong to the island, not to the first pictures of a place.
@@ -479,6 +530,7 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
     ...base,
     title: place.name,
     ...(place.works ? { works: place.works.map((w, i) => ({ kind: w.kind, x: w.x, z: w.z, turn: w.turn ?? 0, done: !!o.done?.includes(i) })) } : {}),
+    gates: place.exits.filter((e) => o.shut?.includes(e.to)).map((e) => ({ x: e.x + Math.sin(e.heading) * BLOCK, z: e.z + Math.cos(e.heading) * BLOCK, turn: e.heading })),
     ...(base.water && place.tide ? { water: { ...base.water, tide: place.tide } } : {}),
     ...(place.fire ? { igniteAt: o.lit ? 0 : Infinity } : {}),
     ...(trees && room.length ? { trees: { ...trees, spots: (h, rng) => trees.spots(h, rng).filter((t) => !room.some(([x, z, r]) => Math.hypot(t.x - x, t.z - z) < r)) } } : {}),

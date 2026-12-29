@@ -46,6 +46,8 @@ export class Journey implements Facts {
   ping: PlaceId | null = null;
   /** How often he has walked in somewhere. */
   visits = 0;
+  /** Nothing is closed: for looking around while building. Never written down. */
+  free = false;
 
   /** There is something to go on with. */
   get begun(): boolean {

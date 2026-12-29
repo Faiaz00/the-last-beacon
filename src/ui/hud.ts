@@ -44,7 +44,7 @@ export class Hud {
   /** Signs that appear in the middle for a moment. Some then fly to the corner they belong to. */
   private pops: { what: Emblem; ink: Ink; age: number; to: 'food' | 'purse' | null; no: boolean }[] = [];
   private lines: { who: string; text: string; left: number }[] = [];
-  private card: { title: string; left: number } | null = null;
+  private card: { title: string; under: string; left: number } | null = null;
   /** Seconds the skills stay in view after they mattered, and how far they are out. */
   private busy = 0;
   private out = 0;
@@ -57,7 +57,7 @@ export class Hud {
   /** What somebody is saying to him right now. Stays until he goes on. */
   speech: { who: string; text: string } | null = null;
   /** Names of paths, and the way to the mark on his map. */
-  signs: () => Iterable<{ at: THREE.Vector3; text: string; d: number; goal?: boolean }> = () => [];
+  signs: () => Iterable<{ at: THREE.Vector3; text: string; d: number; goal?: boolean; shut?: boolean }> = () => [];
   /** What to do next. */
   /** What there is to do. Undefined while the list is put away, null when all of it is done. */
   goal: () => Aims | null | undefined = () => null;
@@ -106,6 +106,11 @@ export class Hud {
       if (camp.line && camp.boss) this.say(this.fight.fighters[(camp.who[0]?.enemy ?? 0) + 1]?.kind.name ?? '', camp.line, 4);
     });
     bout.events.on('cleared', ({ camp }) => void (camp.farewell && this.say('Toma', camp.farewell, 3.5)));
+    // The last words of a captain, before Toma answers them.
+    events.on('dead', ({ who }) => {
+      const last = who.team ? bout.camps.find((c) => c.last && c.who.some((w) => fight.fighters[w.enemy + 1] === who))?.last : undefined;
+      if (last) this.say(who.kind.name, last, 5);
+    });
   }
 
   /** Shows a sign for a moment. `no` shakes it: that does not work. */
@@ -118,8 +123,8 @@ export class Hud {
   say(who: string, text: string, seconds = 4): void {
     this.lines.push({ who, text, left: seconds });
   }
-  title(title: string): void {
-    this.card = { title, left: 3 };
+  title(title: string, under = ''): void {
+    this.card = { title, under, left: 3.4 };
   }
 
   private centre(row: number, text: string, color: Ink, size: 1 | 2 | 3 = 2, shade?: number): void {
@@ -231,12 +236,17 @@ export class Hud {
     const w = Math.round((show.title.length + 2) * 2 * smooth(0, 0.6, a.age));
     for (let i = 0; i < w; i++) text.write(x + i, y + 2, Math.sin(i * 0.3 - time * 3) > 0.55 ? '=' : '-', over ? 'green' : 'gold', 1, 0.4);
     y += row + 1;
+    // What was done goes, and only the next thing after this one is announced.
+    const next = show.lines.find((l, i) => !l.done && !l.now && !l.extra && i > show.lines.findIndex((o) => o.now));
+    let place = 0;
     let needle = null as { x: number; y: number; at: NonNullable<Aims['lead']> } | null;
-    show.lines.forEach((l, i) => {
+    const shown = show.lines.filter((l) => l.now || l.extra || l.done || l === next);
+    shown.forEach((l) => {
       const age = l.done ? a.ticked.get(l.text.split('  ')[0]!)! : 0;
       const old = l.done && age > 1.9;
       // In a fight only what matters now stays.
-      if ((fighting && !over && (old || (!l.now && !l.extra))) || (old && !over && l.extra)) return;
+      if ((fighting && !over && (old || (!l.now && !l.extra))) || (old && !over)) return;
+      const i = place++;
       const k = clamp(a.age * 40 - 8 - i * 7, 0, l.text.length);
       const ink: Ink = l.done ? (old ? 'dim' : 'green') : l.now ? 'paper' : 'dim';
       const box = l.done ? '[x]' : l.now ? (time % 1.2 > 0.6 ? '[>]' : '[ ]') : l.extra ? '( )' : '[ ]';
@@ -244,7 +254,7 @@ export class Hud {
       text.write(x, y, s, ink, 2, 0.74);
       // A stroke runs through what is done.
       if (l.done && !old) for (let c = 0; c < l.text.length * 2 * smooth(0, 0.35, age); c++) text.write(x + 10 + c, y + 1, '-', 'green', 1, 0.5);
-      if (l.now && show.lead && !over && k >= l.text.length) needle = { x: x + Math.max(...show.lines.map((o) => o.text.length + 6)) * 2 + 5, y: y + 1, at: show.lead };
+      if (l.now && show.lead && !over && k >= l.text.length) needle = { x: x + Math.max(...shown.map((o) => o.text.length + 6)) * 2 + 5, y: y + 1, at: show.lead };
       y += row;
     });
     if (needle) this.lead(needle.x, needle.y, needle.at, camera);
@@ -297,13 +307,14 @@ export class Hud {
       if (line.left <= 0) this.lines.shift();
     }
     if (this.card) {
-      const { title } = this.card;
+      const { title, under } = this.card;
       this.card.left -= dt * (this.fight.hunters().length ? 4 : 1);
-      const age = 3 - this.card.left;
+      const age = 3.4 - this.card.left;
       this.centre(26, ` ${title.slice(0, Math.ceil(age * 26))} `, 'paper', 3, 0.5);
       // One stroke of a brush under it.
       const w = Math.round(title.length * 3.4 * smooth(0.1, 0.9, age));
       for (let i = 0; i < w; i++) text.write(Math.round(text.cols / 2 - title.length * 1.7) + i, 30 + (Math.sin(i * 0.12) > 0.5 ? 1 : 0), i < 4 ? '#' : i > w - 6 ? '-' : Math.sin(i * 0.5 - time * 5) > 0.7 ? '%' : '=', 'gold', 1, 0.3);
+      if (under && age > 0.7) this.centre(33, ` ${under.slice(0, Math.ceil((age - 0.7) * 26))} `, 'gold', 2, 0.5);
       if (this.card.left <= 0) this.card = null;
     }
     const cut = this.bout.phase === 'firstCut' ? this.bout.cut : null;
@@ -342,12 +353,12 @@ export class Hud {
   private names(camera: THREE.PerspectiveCamera): void {
     const { text, p } = this;
     if (this.fight.hunters().length) return;
-    for (const { at, text: name, d, goal } of this.signs()) {
+    for (const { at, text: name, d, goal, shut } of this.signs()) {
       if (goal) this.way(camera, at, d);
       if (d > 20) continue;
       p.copy(at).project(camera);
       if (p.z > 1 || Math.abs(p.x) > 0.95 || Math.abs(p.y) > 0.9) continue;
-      text.write(Math.round((p.x * 0.5 + 0.5) * text.cols - name.length - 2), clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 4, 88), ` ${name} `, goal ? 'blue' : 'paper', 2, 0.45);
+      text.write(Math.round((p.x * 0.5 + 0.5) * text.cols - name.length - 2), clamp(Math.round((0.5 - p.y * 0.5) * text.rows), 4, 88), shut ? `X ${name} X` : ` ${name} `, shut ? 'red' : goal ? 'blue' : 'paper', 2, 0.45);
     }
   }
 

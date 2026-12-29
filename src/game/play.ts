@@ -21,6 +21,8 @@ import { Settings } from './settings';
 import { Roam } from './roam';
 import { BOW, QUIVER } from '../content/bow';
 import { FINAL } from '../content/ending';
+import type { Picture } from '../content/prologue';
+import { opened } from './goals';
 import { GAIN, GEAR } from '../content/gear';
 import { VIEW_REACH } from '../content/settings';
 import { ITEMS } from '../content/items';
@@ -52,6 +54,10 @@ export class Play {
   home = false;
   /** The first page is open: the island lives on, and he only stands there. */
   resting = false;
+  /** A picture of how it began: nobody plays, he only looks. */
+  private tale: { picture: Picture; t: number } | null = null;
+  /** The picture has been seen, or all of them have been waved away. */
+  told: 'one' | 'all' | null = null;
   /** Seconds since the beacon caught. */
   private since = -1;
   /** 0 dark, 1 fully lit. Used when arriving, leaving and falling. */
@@ -172,6 +178,7 @@ export class Play {
 
   step(dt: number): void {
     const { input, pilot, fight, bout, wheel, world } = this;
+    if (this.tale) return this.telling(dt);
     if (this.resting) {
       world.step(dt);
       this.effects.step();
@@ -242,11 +249,37 @@ export class Play {
 
   /** Esc, or the window lost the mouse. This works at any time, even in the middle of a blow. */
   pause(sheet: Sheet = 'pause'): void {
-    if (this.still || this.goal || this.dark || this.ended) return;
+    if (this.still || this.tale || this.goal || this.dark || this.ended) return;
     if (this.wheel.open) this.wheel.end();
     this.still = true;
     this.input.page = true;
     this.menu.begin(sheet);
+  }
+
+  /** Shows one picture of how it began. E or Esc goes straight to the first night. */
+  tell(picture: Picture): void {
+    this.tale = { picture, t: 0 };
+    this.pilot.idle = this.bout.asleep = true;
+    const m = this.world.player.mover;
+    m.place(picture.x, picture.z, picture.heading);
+    if (picture.walks) m.drawn = true;
+    this.look();
+    this.rig.yaw = picture.heading + picture.turn;
+  }
+  private telling(dt: number): void {
+    const { tale, input, pilot, world } = this;
+    const { picture } = tale!;
+    tale!.t += dt;
+    input.poll(dt);
+    pilot.x = picture.walks ? Math.sin(picture.heading) * 0.55 : 0;
+    pilot.z = picture.walks ? Math.cos(picture.heading) * 0.55 : 0;
+    world.step(dt);
+    this.effects.step();
+    if (this.told) return;
+    if ((['interact', 'menu', 'jump', 'light'] as const).some((k) => input.presses.take(k))) this.told = 'all';
+    else if (tale!.t > picture.seconds) this.told = 'one';
+    // It closes before the next one opens.
+    this.dark = tale!.t > picture.seconds - 0.6;
   }
 
   /** The first page: the island goes on behind it. */
@@ -259,7 +292,7 @@ export class Play {
     this.resting = this.pilot.idle = this.bout.asleep = false;
     this.fold();
     this.look();
-    this.hud.title(this.menu.where.name);
+    this.hud.title(this.menu.where.name, this.menu.where.night);
   }
   /** Everything is written down, and the window closes if the browser allows it. */
   private leave(): void {
@@ -291,7 +324,15 @@ export class Play {
   /** What he chose behind Esc. */
   private decide(c: Choice): void {
     const { menu, book } = this;
-    if (c.do === 'begin') return this.begin();
+    if (c.do === 'begin') {
+      // Somebody who begins hears first what happened.
+      if (this.journey && !this.menu.where.begun) {
+        this.restart = true;
+        this.input.page = false;
+        return;
+      }
+      return this.begin();
+    }
     if (c.do === 'exit') return this.leave();
     if (c.do === 'title') {
       if (this.calm) this.roam?.keep();
@@ -393,6 +434,7 @@ export class Play {
         break;
       case 'ping': {
         const here = o.to === roam!.place.id;
+        if (!opened(journey!).has(o.to)) return book.answer('the road there is still closed. the story comes to it later', false);
         journey!.ping = here || journey!.ping === o.to ? null : o.to;
         book.answer(here ? 'he is standing there' : journey!.ping ? `marked: ${PLACES[o.to].name}. a blue light shows the way` : 'mark taken away', !here);
         break;
@@ -400,6 +442,7 @@ export class Play {
       case 'go':
         if (o.to === roam!.place.id) return this.fold();
         if (later()) return;
+        if (!opened(journey!).has(o.to)) return book.answer('the road there is still closed. the story comes to it later', false);
         if (!journey!.visited.has(o.to)) return book.answer('he has never been there. mark it, and walk the path first', false);
         roam!.keep();
         this.fold();
@@ -424,9 +467,10 @@ export class Play {
     const act = fight.player.act;
     const near = fight.hunters().filter((f) => fight.player.reach(f) < 9).length;
     if (this.resting) rig.yaw += dt * 0.05;
+    if (this.tale) rig.yaw += dt * this.tale.picture.drift;
     rig.wall = m.mode === 'hang';
     rig.through = m.passing;
-    rig.mode = this.resting ? 'title' : this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : aiming ? 'aim' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.mode === 'hang' ? 'climb' : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
+    rig.mode = this.tale ? 'tale' : this.resting ? 'title' : this.since > 1.5 ? 'beacon' : this.roam?.talking ? 'talk' : act?.name === 'finisher' || act?.name === 'firstCut' ? 'finish' : bout.phase === 'firstCut' ? 'firstCut' : aiming ? 'aim' : pilot.target ? (near > 1 || bout.boss ? 'group' : 'duel') : m.mode === 'hang' ? 'climb' : m.crouched ? 'stealth' : m.running && m.speed > 3 ? 'run' : near > 1 ? 'group' : 'explore';
     const other = this.roam?.partner ?? pilot.target ?? (act?.name === 'finisher' ? (act.target!.figure as Actor) : null);
     const target = other && !(aiming && other === pilot.target) ? other.seen(alpha, this.aim) : null;
     rig.update(dt, { at: this.at, heading: m.heading, speed: m.speed }, target);
@@ -465,6 +509,7 @@ export class Play {
       return;
     }
     if (this.menu.open) return this.menu.draw(text, dt, this.fight.player, input.device === 'pad');
+    if (this.tale) return this.caption();
     if (this.dark) return;
     if (this.since >= 0) {
       this.ending();
@@ -475,6 +520,28 @@ export class Play {
     if (this.wheel.open) this.wheel.draw(text, dt, this.fight.player.arms, this.fight.player.pack!);
     this.effects.dizzy();
     this.effects.flying();
+  }
+
+  private caption(): void {
+    const { text } = this.pipe;
+    const { picture, t } = this.tale!;
+    if (t > picture.seconds - 0.2) return;
+    let row = 100;
+    for (const [from, to, words, color] of picture.lines) {
+      if (t >= to) continue;
+      const size = 2;
+      const rows: string[] = [''];
+      for (const w of words.split(' ')) {
+        if (rows.at(-1)!.length + w.length > 58) rows.push('');
+        rows[rows.length - 1] += `${rows.at(-1) ? ' ' : ''}${w}`;
+      }
+      for (const r of rows) {
+        const line = ` ${r} `;
+        if (t >= from) text.write(Math.round(text.cols / 2 - (line.length * size) / 2), row, line.slice(0, Math.ceil((t - from) * 44)), color ?? 'paper', size, 0.7);
+        row += 4;
+      }
+    }
+    text.write(text.cols - 26, text.rows - 6, this.input.device === 'pad' ? ' B: skip ' : ' E: skip ', 'dim', 2, 0.6);
   }
 
   /** The fire has caught. What it was for is told in a few lines, and then he may go on walking. */

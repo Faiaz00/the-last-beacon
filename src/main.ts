@@ -4,6 +4,8 @@ import { OrbitCamera } from './camera/orbit';
 import { SHOTS } from './content/shots';
 import { drillYard } from './content/yard';
 import { PLACE_IDS, PLACES, stage, type PlaceId } from './content/places';
+import { night, opened, whereabouts } from './game/goals';
+import { PROLOGUE } from './content/prologue';
 import { Journey } from './game/journey';
 import { Input } from './core/input';
 import { Play } from './game/play';
@@ -266,10 +268,20 @@ function memory(): Storage | null {
 /** The island: eleven places joined by paths, and everything he did there. ?at=name starts somewhere else, ?new forgets. */
 function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, query: URLSearchParams): void {
   const { input, sound, seat, begin, store, settings } = table(pipe, canvas);
-  let journey = new Journey(store);
+  /** For building and testing: every road is open. */
+  const free = query.has('at') || query.has('open');
+  const fresh = (): Journey => {
+    const j = new Journey(store);
+    j.free = free;
+    // An older journey may stand where the story has not led yet.
+    const at = whereabouts(j);
+    if (at !== j.at) [j.at, j.from] = [at, null];
+    return j;
+  };
+  let journey = fresh();
   if (query.has('new')) {
     journey.forget();
-    journey = new Journey(store);
+    journey = fresh();
   }
   const want = query.get('at');
   if (want && (PLACE_IDS as string[]).includes(want)) {
@@ -284,13 +296,14 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
     now = seat(() => {
       const cleared = [...(journey.cleared.get(place.id) ?? [])].filter((c) => c !== back);
       const done = (place.works ?? []).map((_, i) => i).filter((i) => journey.worked(place.id, i));
-      const world = new World(stage(place, { lit: journey.lit, from: journey.from, done }), pipe, noise, {
+      const world = new World(stage(place, { lit: journey.lit, from: journey.from, done, shut: place.exits.filter((e) => !opened(journey).has(e.to)).map((e) => e.to) }), pipe, noise, {
         cleared, called: journey.called(place.id, new Set(cleared)), pack: journey.pack(), arms: journey.arms, health: journey.health,
       });
       return new Play(world, input, pipe, journey, place, settings);
     });
     now.menu.where.begun = journey.begun;
-    now.hud.title(place.name);
+    now.hud.title(place.name, journey.lit ? '' : night(journey));
+    now.menu.where.night = journey.lit ? '' : night(journey);
     sound.follow(now);
     if (journey.ping === place.id) {
       journey.ping = null;
@@ -299,16 +312,30 @@ function roam(pipe: Pipeline, noise: Uint8Array, canvas: HTMLCanvasElement, quer
     if (back !== null) now.hud.pop('foes', { ink: 'red' });
     now.roam!.keep();
   };
+  /** How it began, one picture after the other. Then the first night. */
+  const tell = (n: number): void => {
+    const picture = PROLOGUE[n];
+    if (!picture) return open();
+    const place = PLACES[picture.at];
+    const cleared = place.camps.map((_, i) => i).filter((i) => !picture.foes?.includes(i));
+    const def = stage(place);
+    now = seat(() => new Play(new World({ ...def, actors: def.actors.slice(0, 1 + place.enemies.length) }, pipe, noise, { cleared }), input, pipe, null, null, settings));
+    now.tell(picture);
+    sound.follow(now);
+  };
+  let page = -1;
   open();
   // A place asked for by name opens straight away, and so does ?go.
   if (!['at', 'new', 'go'].some((q) => query.has(q))) now!.title();
   let silent = false;
+  if (query.has('tale')) tell((page = 0));
   begin(() => {
     if (now.restart) {
       journey.forget();
-      journey = new Journey(store);
-      return open();
+      journey = fresh();
+      return tell((page = 0));
     }
+    if (now.told) return tell((page = now.told === 'all' ? PROLOGUE.length : page + 1));
     if (now.home) {
       open();
       now.title();

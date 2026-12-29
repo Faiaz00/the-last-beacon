@@ -26,7 +26,7 @@ export class Menu {
   sheet: Sheet = 'pause';
   readonly events = new Events<{ page: null; pick: null; deal: null; refuse: null }>();
   /** What the pause page says about where he is. */
-  where: { name: string; note: string; mapped: boolean; begun?: boolean } = { name: '', note: '', mapped: false };
+  where: { name: string; note: string; mapped: boolean; begun?: boolean; night?: string } = { name: '', note: '', mapped: false };
   private readonly at: Record<Sheet, number> = { main: 0, pause: 0, settings: 0, how: 0, bye: 0 };
   private time = 0;
   /** The page that was opened first. Esc leaves from there. */
@@ -77,7 +77,7 @@ export class Menu {
   private get first(): Row[] {
     const { begun } = this.where;
     return [
-      { name: begun ? 'continue' : 'begin', note: begun ? this.where.name.toLowerCase() : 'eight nights after the landing', pick: () => ({ do: 'begin' }) },
+      { name: begun ? 'continue' : 'begin', note: begun ? this.where.name.toLowerCase() : 'eight nights to light one fire', pick: () => ({ do: 'begin' }) },
       ...(begun ? [{ name: this.sure ? 'really start again?' : 'new journey', note: this.sure ? 'once more forgets the whole journey. anything else keeps it' : 'forgets the old one and begins in the drill yard. settings stay', danger: this.sure, pick: (): Choice | null => {
         if (this.sure) return { do: 'again' };
         this.sure = true;
@@ -100,7 +100,7 @@ export class Menu {
       { name: 'bag', note: 'weapons and food', pick: () => ({ do: 'open', tab: 'bag' }) },
       { name: 'upgrades', note: 'what coins can do', pick: () => ({ do: 'open', tab: 'upgrades' }) },
       ...(mapped ? [
-        { name: 'map', note: 'all eight places, and the way there', pick: (): Choice => ({ do: 'open', tab: 'map' }) },
+        { name: 'map', note: 'the island, and how far the story has come', pick: (): Choice => ({ do: 'open', tab: 'map' }) },
         { name: 'main menu', note: 'new journey, or leave. everything won so far is kept', pick: (): Choice => ({ do: 'title' }) },
         { name: 'exit', note: 'leave the game. everything won so far is kept', pick: (): Choice => ({ do: 'exit' }) },
       ] : []),

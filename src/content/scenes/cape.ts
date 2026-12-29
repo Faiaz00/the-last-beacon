@@ -1,9 +1,12 @@
 import { smooth } from '../../core/math';
+import { cage } from '../details';
 import type { SceneDef } from '../../world/scene';
 import type { TreeSpot } from '../../world/trees';
 import { bannerCloth, bannerPole, FIELD_GRASS, landNoise, PAMPAS, PINE, rock } from '../kit';
 
 const FIRES = [[-10.5, -13], [2.5, -17], [12.5, -11.5], [13, 1.5], [-13.5, -2.5]] as const;
+/** Where the thirty-one are kept, and which way the doors look. */
+export const CAPE_CAGES = [[-4.4, 15.8, 0], [-4.4, 19, 0], [6.2, 14.2, Math.PI]] as const;
 const BANNERS = [[-3.4, -16.4, 0x2a1d2c, 0xcfa23e], [7.6, -15.2, 0x2a1d2c, 0xcfa23e]] as const;
 
 /** The eastern cape before dawn. The pampas is burning, and he stands in the middle of it. */
@@ -50,6 +53,7 @@ export function cape(): SceneDef {
     props: (b, h, rng, solids) => {
       for (const [x, z, r] of [[-7.4, 5.2, 0.7], [9.6, 5.8, 0.9], [-16.5, -11, 1.3], [17, -9, 1.1], [-1.6, -20.5, 1.2]] as const) rock(b, x, h(x, z) + r * 0.2, z, r, rng, 0x5a5462, 0.1, solids);
       for (const [x, z] of BANNERS) bannerPole(b, solids, x, h(x, z), z);
+      for (const [x, z, t] of CAPE_CAGES) cage(b, solids, x, h(x, z), z, t);
     },
     cloth: (b, h) => {
       for (const [x, z, color, mark] of BANNERS) bannerCloth(b, x, h(x, z), z, color, mark);

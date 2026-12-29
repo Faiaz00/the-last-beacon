@@ -13,8 +13,8 @@ const say = (from: number, to: number, who: string, text: (boats: number) => str
 ];
 export const FINAL: readonly FinalLine[] = [
   ...say(4, 9, 'Toma', () => 'Eight nights late.'),
-  ...say(10.5, 16, 'Kiku', () => 'The next one has seen it. Look. And the one after that.'),
-  ...say(17.5, 22.5, 'Toma', () => 'How many?'),
+  ...say(10.5, 16, 'Kiku', () => 'Look, over the water. Iki has lit theirs.'),
+  ...say(17.5, 22.5, 'Toma', () => 'How many boats are out?'),
   ...say(23.5, 29, 'Kiku', (n) => `${n}. I counted twice. The small one has a dog in it.`),
   { from: 32, to: 48, row: 42, text: () => 'Iki fell on 13 November 1274.', size: 3 },
   { from: 37, to: 48, row: 50, text: (n) => `${n} boats were already gone.`, color: 'gold', size: 3 },

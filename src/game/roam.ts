@@ -21,9 +21,9 @@ import { Chests, SPILL, type Chest } from '../world/chests';
 import { Finds, type Thing } from '../world/finds';
 import { code } from '../world/letters';
 import type { World } from '../world/scene';
-import { deed, goal, placeOf, worksOf, type Goal } from './goals';
+import { deed, early, goal, opened, placeOf, worksOf, type Goal } from './goals';
 import type { Journey } from './journey';
-import type { Deed } from '../content/objectives';
+import { CLOSED, type Deed } from '../content/objectives';
 
 const GOLD = [2.7, 1.5, 0.35] as const;
 const JADE = [0.7, 2.2, 1.1] as const;
@@ -47,19 +47,25 @@ export class Roam {
   /** The last man struck out of the dark, and where the last one fell. */
   private struck: Fighter | null = null;
   private fell = { x: 0, y: 0, z: 0 };
-  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; chest: { chest: Chest; opens: boolean }; talk: { person: Person }; line: null; lit: null; work: { work: Work; at: number }; coins: { n: number } }>();
+  readonly events = new Events<{ leave: { exit: Exit }; take: { what: Thing }; chest: { chest: Chest; opens: boolean }; talk: { person: Person }; line: null; lit: null; work: { work: Work; at: number }; road: { exit: Exit }; coins: { n: number } }>();
   readonly people: { person: Person; actor: Actor }[];
+  /** Which roads had a barrier when he came in, in the order they were built. */
+  private readonly barred: readonly PlaceId[];
   private readonly rng: Rng;
   private readonly me: Actor;
   private readonly offs: (() => void)[] = [];
   private frame = 0;
   private warned = -999;
   private left = false;
+  /** Where the story lets him go, as it stood a moment ago. */
+  private open: ReadonlySet<PlaceId>;
+  private hindered = -999;
   /** The conversation he is in. */
   private said: { person: Person; lines: { who: string; text: string }[]; at: number } | null = null;
 
   constructor(readonly place: Place, private readonly world: World, private readonly fight: Fight, private readonly bout: Bout, private readonly journey: Journey, private readonly hud: Hud, private readonly bursts: Bursts) {
     this.me = world.player;
+    this.open = opened(journey);
     this.rng = new Rng(world.def.seed * 977 + 5);
     this.finds = new Finds(world.list);
     place.finds.forEach((f, i) => {
@@ -76,6 +82,7 @@ export class Roam {
       this.chests.add(c, c.up === undefined ? ground : world.solids.floor(c.x, c.z, ground, c.up).y, key, journey.taken.has(key), world.solids);
     });
     const first = 1 + place.enemies.length;
+    this.barred = place.exits.filter((e) => !this.open.has(e.to)).map((e) => e.to);
     this.people = place.people.map((person, i) => ({ person, actor: world.actors[first + i]! }));
     this.offs.push(
       fight.events.on('dead', ({ who }) => {
@@ -156,7 +163,7 @@ export class Roam {
   /** People come out of their houses once it is quiet. */
   private gather(): void {
     const quiet = this.journey.beaten(this.place.id);
-    for (const { person, actor } of this.people) actor.hidden = !!person.after && !quiet;
+    for (const { person, actor } of this.people) actor.hidden = (!!person.after && !quiet) || !!(person.since && !person.since(this.journey));
   }
 
   private distance(x: number, z: number): number {
@@ -167,7 +174,28 @@ export class Roam {
   goal: Goal | null = null;
   private aim(): void {
     const pack = this.fight.player.pack!;
-    this.goal = goal(this.journey, { upgrades: Object.values(pack.gear).reduce((a, b) => a + b, 0), charms: pack.charms });
+    this.goal = goal(this.journey, { upgrades: Object.values(pack.gear).reduce((a, b) => a + b, 0), charms: pack.charms, arms: pack.found });
+    this.roads();
+  }
+  /** A road opens with the step that leads there: what blocked it falls over. */
+  private roads(): void {
+    const was = this.open;
+    this.open = opened(this.journey);
+    if (this.open.size === was.size) return;
+    const { place, world, bursts, rng } = this;
+    const shut = place.exits.filter((e) => !was.has(e.to));
+    for (const e of shut) {
+      if (!this.open.has(e.to)) continue;
+      world.gates.open(this.barred.indexOf(e.to));
+      this.hud.pop('mark', { ink: 'blue' });
+      this.events.emit('road', { exit: e });
+      const [x, z] = [e.x + Math.sin(e.heading) * 1.7, e.z + Math.cos(e.heading) * 1.7];
+      for (let i = 0; i < 60; i++) {
+        const across = rng.range(-2.6, 2.6);
+        const [px, pz] = [x + Math.cos(e.heading) * across, z - Math.sin(e.heading) * across];
+        bursts.add({ x: px, y: world.terrain.height(px, pz) + rng.range(0.1, 1.4), z: pz, vx: -Math.sin(e.heading) * rng.range(0, 3), vy: rng.range(0.5, 3), vz: -Math.cos(e.heading) * rng.range(0, 3), life: rng.range(0.7, 1.6), code: code(rng.pick(['/', '|', '-', "'", '.', '%'])), color: [0.8, 0.62, 0.42], size: 0.11, drag: 1.3, gravity: 5, delay: rng.range(0, 0.9) }, world.time);
+      }
+    }
   }
   /** He has tried something for the first time. */
   private did(d: Deed): void {
@@ -214,7 +242,7 @@ export class Roam {
       return { text: can ? `open: ${name.toLowerCase()}` : `needs a ${KEYS[key].name.toLowerCase()}`, sign: can ? 'chest' : 'key', act: () => this.unlock(chest) };
     }
     if (!this.calm) return null;
-    const todo = place.works?.findIndex((w, i) => !journey.worked(place.id, i) && this.distance(w.x, w.z) < w.reach) ?? -1;
+    const todo = place.works?.findIndex((w, i) => this.due(i) && this.distance(w.x, w.z) < w.reach) ?? -1;
     if (todo >= 0) {
       const w = place.works![todo]!;
       return { text: w.text, sign: w.kind, act: () => this.work(w, todo) };
@@ -223,15 +251,30 @@ export class Roam {
     if (near) return { text: `speak to ${near.person.name}`, sign: 'speak', act: () => this.speak(near.person) };
     const { fire } = place;
     if (fire && !journey.lit && this.distance(fire.x, fire.z) < fire.reach) {
-      if (journey.bosses < 3) return { text: 'look at the wood', sign: 'speak', act: () => this.hud.say('Toma', this.refusal(), 4.5) };
-      if (journey.beaten(place.id)) return { text: 'light the beacon', sign: 'fire', act: () => this.light() };
+      if (!journey.beaten(place.id)) return null;
+      if (journey.bosses < 3 || early(journey, (t) => 'light' in t)) return { text: 'look at the wood', sign: 'speak', act: () => this.wood() };
+      return { text: 'light the beacon', sign: 'fire', act: () => this.light() };
     }
     return null;
   }
 
-  private refusal(): string {
-    const left = Object.values(PLACES).filter((p) => p.boss && !this.journey.bossDown(p.id));
-    return left.length === 1 ? `Not yet. While ${left[0]!.name.toLowerCase()} is theirs, they would put it out within the hour.` : `Not yet. ${left.length === 3 ? 'Three' : 'Two'} of them hold the paths. They would put it out within the hour.`;
+  private refusal(): string[] {
+    const { journey } = this;
+    if (!journey.bossDown('cape')) return ['Dry, and stacked well. He left this one standing for me.', 'His riders would put it out before Iki sees it. Arslan first, on the cape.'];
+    return journey.bosses < 3 ? ['Not yet. Their captains still hold the paths.'] : ['Not yet. The thirty-one are still in their cages.'];
+  }
+
+  /** Finds out why this one is still standing. */
+  private wood(): void {
+    for (const l of this.refusal()) this.hud.say('Toma', l, 4.2);
+    this.did('wood');
+    this.keep();
+  }
+
+  /** Something to be done here whose turn has come. */
+  private due(i: number): boolean {
+    const { place, journey } = this;
+    return !journey.worked(place.id, i) && !early(journey, (t) => 'work' in t && t.work === place.id && worksOf(t).includes(i));
   }
 
   get prompt(): { text: string; sign: Emblem } | null {
@@ -455,13 +498,13 @@ export class Roam {
     }
     // Whatever waits to be done breathes out small signs.
     if (this.frame % 11 === 0) place.works?.forEach((w, i) => {
-      if (this.journey.worked(place.id, i) || this.distance(w.x, w.z) > 40) return;
+      if (!this.due(i) || this.distance(w.x, w.z) > 40) return;
       bursts.add({ x: w.x + rng.range(-0.8, 0.8), y: world.terrain.height(w.x, w.z) + (w.kind === 'burn' ? 1 : 2), z: w.z + rng.range(-0.8, 0.8), vx: 0, vy: rng.range(0.5, 1.2), vz: 0, life: 2.2, code: code(rng.pick(['+', "'", '|', '.'])), color: SIGN, size: 0.08 + 0.0025 * this.distance(w.x, w.z), drag: 0.3, glow: true }, world.time);
     });
     if (this.frame % 7 === 0) {
       for (const e of place.exits) {
         const d = this.distance(e.x, e.z);
-        if (d < 3) continue;
+        if (d < 3 || !this.open.has(e.to)) continue;
         const goal = e.to === this.onward;
         const a = rng.range(0, 6.28);
         const r = goal ? rng.range(0, 0.35) : rng.range(0.3, 1.5);
@@ -491,11 +534,21 @@ export class Roam {
     });
   }
 
+  /** In front of a road that is still blocked he says why. */
+  private blocked(e: Exit): void {
+    if (this.frame - this.hindered < 900 || !this.calm || this.said) return;
+    this.hindered = this.frame;
+    this.hud.pop('shut', { no: true });
+    this.hud.say('Toma', CLOSED[e.to] ?? 'Not this way. Not yet.', 3.4);
+  }
+
   private borders(): void {
     const { place } = this;
     const m = this.me.mover;
     if (this.fight.player.dead) return;
-    const out = place.exits.find((e) => Math.hypot(m.x - e.x, m.z - e.z) < 1.9);
+    const near = place.exits.find((e) => !this.open.has(e.to) && this.distance(e.x, e.z) < 4.4);
+    if (near) this.blocked(near);
+    const out = place.exits.find((e) => this.open.has(e.to) && Math.hypot(m.x - e.x, m.z - e.z) < 1.9);
     if (out && !this.left) {
       if (this.calm) {
         this.left = true;
@@ -525,12 +578,12 @@ export class Roam {
   }
 
   /** Where the names of the paths are written in the view. */
-  *signs(): Generator<{ at: THREE.Vector3; text: string; d: number; goal?: boolean }> {
+  *signs(): Generator<{ at: THREE.Vector3; text: string; d: number; goal?: boolean; shut?: boolean }> {
     const at = new THREE.Vector3();
     const next = this.onward;
     for (const e of this.place.exits) {
       const d = this.distance(e.x, e.z);
-      yield { at: at.set(e.x, this.world.terrain.height(e.x, e.z) + 2.7, e.z), text: PLACES[e.to].name, d, goal: e.to === next };
+      yield { at: at.set(e.x, this.world.terrain.height(e.x, e.z) + 2.7, e.z), text: PLACES[e.to].name, d, goal: e.to === next, shut: !this.open.has(e.to) };
     }
   }
 

@@ -3,6 +3,7 @@ import { landNoise } from '../content/kit';
 import { PATHS, PLACE_IDS, PLACES, type PlaceId } from '../content/places';
 import { SIGHTS } from '../content/emblems';
 import { nearestOnSegment, smooth } from '../core/math';
+import { LINE, night, opened, placeOf, turn } from '../game/goals';
 import type { Journey } from '../game/journey';
 import type { TEXT_COLORS, TextGrid } from './textgrid';
 
@@ -172,9 +173,15 @@ export class Scroll {
         text.put(x, y, ch, color, h < 0 ? 0.95 : 0.93);
       }
     }
-    const route = j.ping ? [here.place, ...j.way(here.place, j.ping)] : [];
+    const open = opened(j);
+    // His own mark comes first, then the next step of the story.
+    const step = LINE[turn(j)]?.step;
+    const next = step ? placeOf(step.test) : null;
+    const to = j.ping ?? next;
+    const route = to ? [here.place, ...j.way(here.place, to)] : [];
     for (const [a, b] of PATHS) {
-      const both = j.visited.has(a) && j.visited.has(b);
+      const both = j.visited.has(a) && j.visited.has(b) && open.has(a) && open.has(b);
+      const shut = !open.has(a) || !open.has(b);
       const [p, q] = [PLACES[a].map, PLACES[b].map];
       const n = Math.round(Math.hypot((q[0] - p[0]) * WIDE, q[1] - p[1]) / 1.7);
       const at = route.findIndex((r, i) => i > 0 && ((r === a && route[i - 1] === b) || (r === b && route[i - 1] === a)));
@@ -189,17 +196,18 @@ export class Scroll {
           // The way to his mark runs ahead of him.
           const run = Math.sin((back ? -v : v) * n * 0.9 - t * 6) > 0;
           text.write(x, y, run ? '#' : 'o', 'blue', 1, 0.95);
-        } else text.write(x, y, lit ? '*' : both ? 'o' : '.', both ? 'gold' : 'paper', 1, 0.95);
+        } else text.write(x, y, lit ? '*' : both ? 'o' : shut ? (i % 3 ? ' ' : 'x') : '.', both ? 'gold' : shut ? 'red' : 'paper', 1, 0.95);
       }
     }
     for (const id of PLACE_IDS) {
       const p = PLACES[id];
       const [x, y] = p.map;
-      const seen = j.visited.has(id);
+      const closed = !open.has(id);
+      const seen = j.visited.has(id) && !closed;
       const pick = id === this.picked;
-      const things = this.symbols(id, j);
-      const ink: Color = pick ? 'gold' : 'paper';
-      this.sight(text, id, x, y, pick ? 'gold' : INKS[id], j.lit);
+      const things: { ch: string; color: Color }[] = closed ? [{ ch: 'X', color: 'red' }] : this.symbols(id, j);
+      const ink: Color = pick ? 'gold' : closed ? 'dim' : 'paper';
+      this.sight(text, id, x, y, pick ? 'gold' : closed ? 'dim' : INKS[id], j.lit);
       if (pick) {
         const beat = Math.round(Math.sin(t * 5) * 0.6);
         for (let r = 0; r < 5; r++) {
@@ -210,6 +218,10 @@ export class Scroll {
       text.write(Math.round(x - p.name.length - 2), y + 3, ` ${p.name} `, ink, 2, 0.95);
       if (seen) for (const s of [-1, 1]) text.write(x + s * (p.name.length + 2) - 1, y + 3, '-', 'gold', 2, 0.95);
       things.forEach((s, i) => text.write(Math.round(x - things.length * 2 + i * 4), y + 6, s.ch.padEnd(2), s.color, 2, 0.95));
+      if (id === next && id !== j.ping) {
+        // The story goes on here.
+        text.write(x + 14, y - 11 + Math.round(Math.abs(Math.sin(t * 3))), '!', 'yellow', 3, 0.97);
+      }
       if (id === j.ping) {
         // A flag, and rings that spread from it.
         const wave = (t * 0.7) % 1;
@@ -228,19 +240,20 @@ export class Scroll {
       }
     }
     const p = PLACES[this.picked];
-    const seen = j.visited.has(p.id);
+    const closed = !open.has(p.id);
+    const seen = j.visited.has(p.id) && !closed;
     const left = p.camps.length - (j.cleared.get(p.id)?.size ?? 0);
-    const state = left === 0 ? 'quiet now, though somebody may have come back' : p.boss && !j.bossDown(p.id) ? `${p.camps.find((c) => c.boss)!.title}${left > 1 ? `, and ${left - 1} more` : ''}` : `${left} ${left === 1 ? 'group' : 'groups'} of them left`;
-    text.write(14, 9, ' Tsushima, November 1274 ', 'paper', 2, 0.97);
+    const state = closed ? 'the road there is still closed' : left === 0 ? 'quiet now, though somebody may have come back' : p.boss && !j.bossDown(p.id) ? `${p.camps.find((c) => c.boss)!.title}${left > 1 ? `, and ${left - 1} more` : ''}` : `${left} ${left === 1 ? 'group' : 'groups'} of them left`;
+    text.write(14, 9, ` Tsushima, November 1274, ${night(j)} `, 'paper', 2, 0.97);
     text.write(14, 12, ` ${j.boats} boats have somebody to row them `, 'dim', 2, 0.97);
     text.write(14, 15, ` ${j.bosses} of 3 captains gone `, 'dim', 2, 0.97);
     text.write(14, 98, ` ${p.name} `, 'gold', 3, 0.97);
-    text.write(14, 102, ` ${seen ? p.note : 'a path he has not walked'} `, 'paper', 2, 0.97);
-    text.write(14, 105, ` ${state} `, left ? 'red' : 'dim', 2, 0.97);
+    text.write(14, 102, ` ${closed ? 'later in the story' : seen ? p.note : 'a path he has not walked'} `, 'paper', 2, 0.97);
+    text.write(14, 105, ` ${state} `, left || closed ? 'red' : 'dim', 2, 0.97);
     text.write(14, 108, ` danger ${'#'.repeat(p.danger)}${'.'.repeat(5 - p.danger)} `, p.danger > 3 ? 'red' : p.danger > 1 ? 'gold' : 'paper', 2, 0.97);
     if (note) text.write(14, 111, ` ${note.text} `, note.good ? 'gold' : 'red', 2, 0.97);
     text.write(14, 114, pad ? ' stick: choose   X: mark   A: go there   LT RT: page   B: close ' : ' click or P: mark    E: go there    Tab: next page    M: close ', 'dim', 2, 0.97);
-    const signs: [string, Color, string][] = [['X', 'red', 'captain'], ['!', 'paper', 'enemies'], ['=', 'dim', 'quiet'], ['-', 'gold', 'he has been there'], ['@', 'blue', 'a friend'], ['+', 'gold', 'something to find'], ['n', 'gold', 'cage, W ship, U bell'], ['$', 'violet', 'a closed chest']];
+    const signs: [string, Color, string][] = [['X', 'red', 'captain, or closed'], ['!', 'paper', 'enemies'], ['=', 'dim', 'quiet'], ['-', 'gold', 'he has been there'], ['@', 'blue', 'a friend'], ['+', 'gold', 'something to find'], ['n', 'gold', 'cage, W ship, U bell'], ['$', 'violet', 'a closed chest']];
     signs.forEach(([ch, color, what], i) => {
       text.write(250, 94 + i * 3, ` ${ch} `, color, 2, 0.97);
       text.write(256, 94 + i * 3, `${what} `, 'dim', 2, 0.97);
