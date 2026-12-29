@@ -178,7 +178,9 @@ void main() {
   int mat = int(vSurf.x + 0.5);
   if (uActor < 0.5) {
     vec3 q = floor(vWorld * 13.0);
-    if (veil(vWorld) > hash21(q.xy + q.z * 7.3) * 0.9 + 0.08) discard;
+    if (veil(vWorld) > hash21(q.xy + q.z * 7.3) * 0.34 + 0.4) discard;
+    /* A post or an eave right at the lens is only a dark smear. The ground stays. */
+    if (n.y < 0.9 && distance(vWorld, uCamPos) < 0.6) discard;
   } else {
     if (distance(vWorld, uCamPos) < 0.42) discard;
     vec2 l; float level;
