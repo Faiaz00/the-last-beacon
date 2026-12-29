@@ -72,6 +72,10 @@ export const MOVES: Record<string, Move> = {
   counter: cut(6, 5, 16, 40, 40, { push: 0.8, step: 1.2 }),
   sideCut: cut(6, 5, 16, 26, 26, { push: 0.6, step: 1.3 }),
   drawCut: cut(13, 4, 18, 18, 14, { out: 'sheath', push: 0.5, step: 0.9 }),
+  // Switch strikes: a weapon that is taken up in the middle of a combo comes in with a blow of its own.
+  swordIn: cut(11, 6, 20, 26, 24, { step: 2.1, ideal: 1.2, push: 0.7 }),
+  dagIn: cut(10, 6, 18, 20, 30, { step: 2.4, ideal: 0.9, push: 0.3, blades: [0, 1] }),
+  chuckIn: cut(15, 5, 22, 20, 54, { step: 1.6, ideal: 0.95, push: 1, heavy: true }),
   // Skills.
   crossingCut: cut(13, 7, 38, 24, 20, { step: 5.2, ideal: 0, through: 1.35, push: 0.1, firm: true, again: [{ from: 33, to: 38, health: 20, posture: 24 }] }),
   fallingLeaf: cut(36, 7, 24, 38, 90, { leap: 3.3, step: 2.9, ideal: 1.2, heavy: true, push: 1.2, breaks: true }),

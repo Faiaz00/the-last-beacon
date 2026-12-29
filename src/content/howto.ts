@@ -17,6 +17,7 @@ export const LESSONS: readonly Tile[] = [
   { sign: 'guard', lines: ['too many blows', 'break any block'] },
   { sign: 'strike', press: 'F', pad: 'Y', lines: ['blue bar empty:', 'strike hard'] },
   { sign: 'duel', press: 'E', pad: 'B', lines: ['call one out, cut', 'when he moves'] },
+  { sign: 'daggers', press: '2', pad: 'pad', lines: ['new weapon after a', 'hit: a special blow'] },
 ];
 
 export const ISLAND: readonly Tile[] = [

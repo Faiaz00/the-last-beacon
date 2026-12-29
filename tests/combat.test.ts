@@ -71,6 +71,36 @@ describe('rules', () => {
   });
 });
 
+describe('changing the weapon in a combo', () => {
+  const turn = (away: number, key: 'weapon2' | 'weapon3', twice = false): { did: string[]; health: number } => {
+    const a = arena(['toma', 'swordsman']);
+    const [p, foe] = [a.fight.player, a.fight.fighters[1]!];
+    p.mover.place(0, 0, 0);
+    foe.mover.place(0, away, Math.PI);
+    foe.health = foe.posture = 1e5;
+    a.hands.face = { x: 0, z: 9 };
+    p.mover.drawn = true;
+    a.run(30);
+    const did: string[] = [];
+    a.fight.events.on('swing', (e) => void (e.who === p && did.push(e.move)));
+    a.hands.press('light');
+    a.run(22);
+    a.hands.press(key);
+    a.run(38);
+    if (twice) a.hands.press('weapon1');
+    a.run(60);
+    return { did, health: foe.health };
+  };
+  it('comes in with a blow of its own after a hit', () => {
+    expect(turn(1.3, 'weapon2').did).toEqual(['middle1', 'dagIn']);
+    expect(turn(1.3, 'weapon3').did).toEqual(['middle1', 'chuckIn']);
+  });
+  it('is only a change after a miss, and never two such blows in a row', () => {
+    expect(turn(12, 'weapon2').did).toEqual(['middle1']);
+    expect(turn(1.3, 'weapon2', true).did).toEqual(['middle1', 'dagIn']);
+  });
+});
+
 describe('a red blow', () => {
   const hits = (kind: 'brute' | 'spearman' | 'swordsman', move: string, after: number, x: number, z: number, away: number): boolean => {
     const a = arena(['toma', kind]);

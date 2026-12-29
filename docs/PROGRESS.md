@@ -97,6 +97,7 @@
   - An average player wins the three in 97, 70 and 83 of 100 tries each (`stand` groups in `tests/balance.test.ts`).
 
 - **First round of the seven playtesters**: bugs 11 to 16 on the workshop's board. He slides along deep water, red blows fall where he stood, held keys survive a page, a dash takes back a strike, a rope marks the end of the land (`boundary` in `kit.ts`), rails hold him.
+- **Switch strikes** (`enter` in `weapons.ts`): changing weapon after a combo hit comes in with `swordIn`, `dagIn` or `chuckIn`. Only after a landed combo blow, never twice in a row.
 - **How to play** is three pages of pictures (`Tile` in `howto.ts`, `HELP` in `keys.ts`).
 - **Reasons to fight again**
   - Settings, `fights`: calm, even, fierce (`TRIALS` in `fighters.ts`: what a blow takes, how long they wait, how early a parry may come).

@@ -74,3 +74,10 @@
 {"at":"2026-12-29T23:54:58.903Z","kind":"move","id":8,"to":"solved","by":"director","note":"flames shrink right in front of the camera"}
 {"at":"2026-12-29T23:54:58.935Z","kind":"move","id":7,"to":"solved","by":"director","note":"upright things right at the lens are cut away"}
 {"at":"2026-12-29T23:54:58.967Z","kind":"move","id":6,"to":"solved","by":"director","note":"the opening has a clean edge"}
+{"at":"2026-12-29T23:55:18.192Z","kind":"task","key":"stand","title":"A last stand at the beacon while the fire grows","state":"done","group":"This round"}
+{"at":"2026-12-29T23:55:18.247Z","kind":"task","key":"trial","title":"Three levels of challenge: calm, even, fierce","state":"done","group":"This round"}
+{"at":"2026-12-29T23:55:18.302Z","kind":"task","key":"seal","title":"A seal shows how well each fight was fought","state":"done","group":"This round"}
+{"at":"2026-12-29T23:55:18.357Z","kind":"task","key":"more","title":"Once more: a second, harder journey with everything kept","state":"done","group":"This round"}
+{"at":"2026-12-29T23:55:48.245Z","kind":"task","key":"switch","title":"Switch strikes: changing weapon in a combo becomes a special hit","state":"now","group":"This round"}
+{"at":"2026-12-29T23:58:24.138Z","kind":"bug","who":"camera","title":"Toma vanishes from the picture when he backs against a wall","place":"harbour","where":"25.4, 2.4","bad":"annoys","how":"open new&at=harbour; quiet; go 24.5 6 walk; face 24.5 30; hold s 4000; wait 700; shot. Same in the village at 21.5, -12.8. He stays gone while he stands and for about half of a turn with the arrow keys","seen":"2 of 2, two places","shot":"1798588703978-camera.jpg"}
+{"at":"2026-12-29T23:59:33.465Z","kind":"move","id":8,"to":"found","by":"camera","note":"back, 2 of 2: ground floor of the harbour tower, go 21.5 -4.8; go 24 -3.5; go 27 -2, then turn right with the arrow key: the bowl swings past the lens and fills the right edge, pale and cut open (captures/tester/5191-bowl-big.png)"}

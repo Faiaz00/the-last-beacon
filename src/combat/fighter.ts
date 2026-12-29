@@ -659,8 +659,18 @@ export class Fighter {
       const by = input.take('nextWeapon') ? 1 : input.take('lastWeapon') ? -1 : 0;
       if (by) this.wants = mine[(mine.indexOf(this.arms) + by + mine.length) % mine.length]!;
       if (this.wants) {
+        // A combo that has landed flows on into the new weapon. Only a combo: one such blow does not open the way for the next.
+        const { enter } = WEAPONS[this.wants];
+        const flows = !!enter && this.wants !== this.arms && a?.kind === 'attack' && a.combo > 0 && a.landed && m.mode === 'act';
         if (a) this.end();
-        return this.arm(this.wants);
+        this.arm(this.wants);
+        if (!flows) return;
+        m.drawn = true;
+        this.fight.events.emit('flow', { who: this });
+        this.attack(enter);
+        this.combo = 1;
+        this.comboLeft = total(MOVES[enter]!) + COMBAT.comboGap;
+        return;
       }
     }
     const w = WEAPONS[this.arms];
