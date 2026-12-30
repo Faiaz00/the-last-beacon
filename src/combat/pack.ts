@@ -10,7 +10,7 @@ export interface PackData {
   arms: Arms;
   coins?: number;
   keys?: Partial<Record<KeyName, number>>;
-  /** Weapons out of chests. */
+  /** Weapons out of chests and from beaten men. */
   found?: Arms[];
   /** Saves from before the block belonged to the sword call it a shield. */
   gear?: Partial<Record<GearName | 'shield', number>>;
@@ -24,9 +24,12 @@ export class Pack {
   item: ItemName = 'riceBall';
   /** Weapons that were not his from the start. */
   readonly found = new Set<Arms>();
+  owns(a: Arms): boolean {
+    return !WEAPONS[a].hidden || this.found.has(a);
+  }
   /** What he can reach for. */
   get arms(): readonly Arms[] {
-    return ARMS.filter((a) => !WEAPONS[a].hidden || this.found.has(a));
+    return ARMS.filter((a) => this.owns(a));
   }
   coins = 0;
   /** What is in the quiver. */
@@ -47,6 +50,8 @@ export class Pack {
     this.arrows = whole(data?.arrows, QUIVER.most);
     for (const k of KEY_NAMES) this.keys[k] = whole(data?.keys?.[k], 99);
     for (const g of GEAR_NAMES) this.gear[g] = whole(data?.gear?.[g] ?? (g === 'guard' ? data?.gear?.shield : 0), TOP);
+    // What he once paid for stays his, from the time when he had everything at the start.
+    for (const a of ARMS) if (this.gear[a]) this.found.add(a);
   }
 
   /** Puts one in the bag. False when it is full. */

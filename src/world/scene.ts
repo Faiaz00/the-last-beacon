@@ -109,7 +109,7 @@ export class World {
   readonly sun: { height: number; azimuth: number };
   time = 0;
   private worn = 0;
-  private bow = false;
+  private carried = '';
   private readonly grass: Grass;
   private readonly leaves: DriftingLeaves | null;
   private readonly fires: { fire: Fire; def: ReturnType<NonNullable<SceneDef['fires']>>[number]; level: number; slot: number; near: number }[];
@@ -225,10 +225,10 @@ export class World {
   }
 
   /** Puts his armour on him as good as it is by now, and the bow on his back once he has it. */
-  dress(worn: number, bow = false): void {
-    if (this.def.actors[0]?.who !== 'toma' || (worn === this.worn && bow === this.bow)) return;
-    [this.worn, this.bow] = [worn, bow];
-    this.actors[0]!.wear(CAST.toma.build(worn, bow).geometry);
+  dress(worn: number, arms: readonly Arms[]): void {
+    if (this.def.actors[0]?.who !== 'toma' || (worn === this.worn && arms.join() === this.carried)) return;
+    [this.worn, this.carried] = [worn, arms.join()];
+    this.actors[0]!.wear(CAST.toma.build(worn, arms).geometry);
   }
 
   private enlist(play: PlayOptions): [Fight, Bout] {
@@ -257,9 +257,9 @@ export class World {
     const me = fight.player;
     const start = def.actors[0]!;
     me.pack = play.pack ?? new Pack();
-    if (play.arms) me.figure.arm(play.arms);
+    if (play.arms && me.pack.owns(play.arms)) me.figure.arm(play.arms);
     me.fit();
-    this.dress(me.pack.gear.armour, me.pack.found.has('bow'));
+    this.dress(me.pack.gear.armour, me.pack.arms);
     me.health = me.kind.health;
     const bout = new Bout(fight, camps, solids, { x: start.x, z: start.z, heading: start.heading }, { inTurn: def.fight?.inTurn ?? false, delay: def.fight?.delay ?? 200, cleared: play.cleared ?? [], called: play.called ?? [] });
     me.mover.place(start.x, start.z, start.heading);

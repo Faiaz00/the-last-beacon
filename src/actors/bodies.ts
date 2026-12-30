@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Arms } from '../content/weapons';
 import { smooth, TAU } from '../core/math';
 import { Mat } from '../materials/table';
 import type { Manner } from './animator';
@@ -566,8 +567,8 @@ export function plate(b: MeshBuilder, top: THREE.Vector3, out: THREE.Vector3, w:
   }
 }
 
-/** The two daggers and the pair of sticks he carries besides his sword. */
-function sideArms(b: MeshBuilder): void {
+/** The two daggers, one on each hip. */
+function twoDaggers(b: MeshBuilder): void {
   const lacquer: Paint = { color: 0x3a1c1c, mat: Mat.armour, gloss: 0.7 };
   const brass: Paint = { color: 0xb08a3c, mat: Mat.steel, gloss: 0.7 };
   for (const s of [1, -1]) {
@@ -579,6 +580,11 @@ function sideArms(b: MeshBuilder): void {
     for (const v of [0.02, 0.5, 0.97]) b.tube([{ c: V(0, 0.1 + v * 0.37, -0.022 * v * v), rx: 0.0135, rz: 0.0255 }, { c: V(0, 0.112 + v * 0.36, -0.022 * v * v), rx: 0.0135, rz: 0.0255 }], brass, { sides: 9 });
     b.place(null);
   }
+}
+
+/** Two sticks and their chain. */
+function sticks(b: MeshBuilder): void {
+  const brass: Paint = { color: 0xb08a3c, mat: Mat.steel, gloss: 0.7 };
   const wood: Paint = { color: 0x8a5a30, mat: Mat.wood, gloss: 0.35 };
   const stick = (bone: number, from: number, to: number): void => {
     b.bind(bone);
@@ -642,7 +648,7 @@ function longBow(b: MeshBuilder): void {
  * `worn` is how far his armour has come, 0 to 4. It came out of the sea with him in pieces, and every step puts something
  * back: the lost plates, new cords, lacquer and guards, and in the end a tag for each of the men he buried.
  */
-export function buildToma(worn = 0, bow = false): Body {
+export function buildToma(worn = 0, arms: readonly Arms[] = ['sword']): Body {
   const b = new MeshBuilder();
   const indigo: Paint = { color: 0x33478c, mat: Mat.cloth, variant: 0 };
   const crest: Paint = { color: 0x2c3e7e, mat: Mat.cloth, variant: 1 };
@@ -783,8 +789,9 @@ export function buildToma(worn = 0, bow = false): Body {
   blade(b, { length: 0.86, width: 0.04, curve: 0.075, grip: 0.27, guard: 0.042, wrap: 0x2a2f45, metal: 0xe4e9f2 });
   sheath(b, 0.9, 0.078, 0.046, { color: 0x241a1a, mat: Mat.armour, gloss: 0.7 }, 0xb08a3c);
 
-  sideArms(b);
-  if (bow) longBow(b);
+  if (arms.includes('daggers')) twoDaggers(b);
+  if (arms.includes('nunchucks')) sticks(b);
+  if (arms.includes('bow')) longBow(b);
 
   const ribbons: RibbonDef[] = [
     { bone: Bone.head, at: V(0.012, 1.705, -0.13), out: V(0.25, -0.1, -1), length: 0.92, width: 0.042, segments: 13, color: 0xc92a20, light: 1.15 },

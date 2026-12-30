@@ -166,3 +166,9 @@
 {"at":"2026-12-30T03:17:32.556Z","kind":"move","id":18,"to":"solved","by":"director","note":"On stairs the view hardly backs out, so the next floor no longer makes it leap"}
 {"at":"2026-12-30T03:17:32.580Z","kind":"move","id":11,"to":"solved","by":"director","note":"The jars stand at the very edge now, so W+D carries him along the jetty"}
 {"at":"2026-12-30T03:17:32.604Z","kind":"move","id":30,"to":"solved","by":"director","note":"Older prints are drawn larger, so the trail shows farther away"}
+{"at":"2026-12-30T03:39:23.211Z","kind":"task","key":"bow-aim","title":"Bow aimed by hand, headshots, arrows to pick up","state":"done","group":"Fights"}
+{"at":"2026-12-30T03:39:23.238Z","kind":"task","key":"sword-start","title":"Start with only the sword","state":"done","group":"Fights"}
+{"at":"2026-12-30T03:39:23.265Z","kind":"task","key":"arsenal","title":"Spear, iron club and great blade to win","state":"now","group":"Fights"}
+{"at":"2026-12-30T03:39:23.292Z","kind":"task","key":"tough","title":"Tougher enemies the sword struggles with","state":"next","group":"Fights"}
+{"at":"2026-12-30T03:39:23.319Z","kind":"task","key":"bosses","title":"More bosses","state":"next","group":"Fights"}
+{"at":"2026-12-30T03:39:23.344Z","kind":"task","key":"places","title":"More places","state":"next","group":"World"}

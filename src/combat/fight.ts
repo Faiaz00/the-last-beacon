@@ -149,7 +149,7 @@ export class Fight {
     return this.fighters.filter((f) => f.team === 1 && !f.dead && !f.away && f.aware);
   }
   /** Blows of the player that reached a body, by weapon, so clever enemies can learn. */
-  readonly tally: Record<Arms, number> = { sword: 0, daggers: 0, nunchucks: 0, bow: 0 };
+  readonly tally: Record<Arms, number> = { sword: 0, daggers: 0, bow: 0, nunchucks: 0 };
   /** The weapon he leans on, once it is clear. */
   get habit(): Arms | null {
     const t = this.tally;

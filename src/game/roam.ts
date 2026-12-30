@@ -8,7 +8,7 @@ import type { Bout } from '../combat/bout';
 import { QUIVER } from '../content/bow';
 import { loot, RARITIES, type Prize } from '../content/chests';
 import { CHARMS, ITEMS, KEYS, type CharmName, type ItemName, type KeyName } from '../content/items';
-import { WEAPONS } from '../content/weapons';
+import { WEAPONS, type Arms } from '../content/weapons';
 import { CAMP_COINS, coinsFor, ROUND_DANGER, STROKE_COINS } from '../content/gear';
 import { Tally } from '../combat/tally';
 import type { KindName } from '../content/fighters';
@@ -114,6 +114,7 @@ export class Roam {
         this.hud.stamp(strokes);
         this.events.emit('seal', { strokes });
         this.keys(index);
+        this.spoils(index);
         this.keep();
         if (place.camps[index]!.stand) this.feed();
       }),
@@ -140,6 +141,26 @@ export class Roam {
     fight.player.pack!.stock();
     // Groups that were beaten before anybody looked for keys on them.
     for (const i of journey.cleared.get(place.id) ?? []) this.keys(i, true);
+    // The same for weapons, wherever it was that he passed them.
+    for (const [p, camps] of journey.cleared) for (const i of camps) {
+      const { gives } = PLACES[p].camps[i]!;
+      if (gives && !fight.player.pack!.owns(gives)) this.give(gives);
+    }
+  }
+
+  /** What he fought with lies there, and flies to whoever beat him. */
+  private spoils(camp: number): void {
+    const { gives } = this.place.camps[camp]!;
+    const me = this.fight.player;
+    if (!gives || me.pack!.owns(gives)) return;
+    me.pack!.found.add(gives);
+    const { fell, rng } = this;
+    for (let i = 0; i < 70; i++) {
+      const a = rng.range(0, 6.28);
+      const out = rng.range(0.3, 1.8);
+      this.bursts.add({ x: fell.x, y: fell.y + 0.5, z: fell.z, vx: Math.cos(a) * out, vy: rng.range(2, 5.4), vz: Math.sin(a) * out, life: rng.range(0.9, 2), code: code(rng.pick(['*', '+', '/', "'"])), color: GOLD, size: rng.range(0.08, 0.13), drag: 1, gravity: 4, glow: true, delay: rng.range(0, 0.5) }, this.world.time);
+    }
+    this.spill.push({ at: this.clock + 1.5, act: () => this.award({ arms: gives }) });
   }
 
   /** The last of a group had a key on him. */
@@ -366,16 +387,22 @@ export class Roam {
     this.fight.events.emit('gather', { at: new THREE.Vector3(x, y, z), n });
   }
 
+  /** A weapon is his from now on, and hangs on him. */
+  private give(arms: Arms): void {
+    const pack = this.fight.player.pack!;
+    pack.found.add(arms);
+    if (arms === 'bow') pack.gather(QUIVER.start);
+    // Word gets round. From now on they have bows as well.
+    if (arms === 'bow') this.bout.arm(true);
+    this.world.dress(pack.gear.armour, pack.arms);
+  }
+
   /** Something there is only one of. */
   private award(p: Prize): void {
     const me = this.fight.player;
     if ('arms' in p) {
-      me.pack!.found.add(p.arms);
-      if (p.arms === 'bow') me.pack!.gather(QUIVER.start);
+      this.give(p.arms);
       me.wants = p.arms;
-      // Word gets round. From now on they have bows as well.
-      this.bout.arm(true);
-      this.world.dress(me.pack!.gear.armour, me.pack!.found.has('bow'));
       this.hud.pop(p.arms);
       this.hud.say(WEAPONS[p.arms].name, WEAPONS[p.arms].note, 4.5);
     } else {
@@ -545,6 +572,7 @@ export class Roam {
     if (this.frame % 30 === 0) this.gather();
     if (this.frame % 12 === 1) this.aim();
     if (m.drawn) this.did('draw');
+    if (m.drawn && this.fight.player.arms === 'daggers') this.did('daggers');
     if (m.safe && this.fight.hunters().some((f) => f.act?.move?.tell === 'red' && f.act.frame >= f.act.move.windup && f.act.frame <= f.act.move.windup + f.act.move.active && f.reach(this.fight.player) < 4)) this.did('dodge');
     if (this.said && this.distance(this.partner!.mover.x, this.partner!.mover.z) > 4) {
       this.said = null;

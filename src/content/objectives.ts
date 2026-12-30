@@ -18,7 +18,7 @@ export type Test =
   /** Cages, ships and bells: one of them, one kind of them, or all there is to do in a place. */
   | { work: PlaceId; kind?: Work['kind']; nr?: number };
 /** Things to do once. */
-export type Deed = 'draw' | 'parry' | 'dodge' | 'wood' | 'spark';
+export type Deed = 'draw' | 'daggers' | 'parry' | 'dodge' | 'wood' | 'spark';
 export interface Step {
   text: string;
   test: Test;
@@ -35,7 +35,7 @@ export const NIGHTS = 8;
  */
 export const CHAPTERS: readonly Chapter[] = [
   { title: 'The drill yard', night: 1, steps: [
-    { text: 'draw a weapon: 1, 2 or 3', test: { did: 'draw' }, extra: true },
+    { text: 'draw your sword: 1', test: { did: 'draw' }, extra: true },
     { text: 'beat the patrol', test: { beat: 'yard' } },
     { text: 'yellow mark: tap right mouse', test: { did: 'parry' }, extra: true },
     { text: 'red mark: dash with Q', test: { did: 'dodge' }, extra: true },
@@ -46,6 +46,7 @@ export const CHAPTERS: readonly Chapter[] = [
     { text: 'beat the guards at the gate', test: { beat: 'village', camp: 0 } },
     { text: 'free the square', test: { beat: 'village', camp: 1 } },
     { text: 'win back the boats', test: { beat: 'village', camp: 2 } },
+    { text: 'fight with the daggers: 2', test: { did: 'daggers' }, extra: true },
     { text: 'speak to Ise by the boats', test: { meet: 'ise', at: 'village' } },
     { text: 'speak to Kiku', test: { meet: 'kiku', at: 'village' } },
     { text: 'buy an upgrade: I, then Tab', test: { gear: 1 }, extra: true },

@@ -3,7 +3,7 @@ import type { PoseName } from '../actors/poses';
 import type { Guard } from './movement';
 import { sword, type Skill } from './moves';
 
-export type Arms = 'sword' | 'daggers' | 'nunchucks' | 'bow';
+export type Arms = 'sword' | 'daggers' | 'bow' | 'nunchucks';
 /** A stretch of a weapon that hurts, in metres along the bone that carries it. */
 export interface Edge {
   bone: number;
@@ -54,7 +54,7 @@ export const WEAPONS: Record<Arms, Weapon> = {
     edges: [{ bone: Bone.weapon, from: 0.16, to: 0.96 }],
   },
   daggers: {
-    ink: 'violet', name: 'Twin daggers', note: 'fast and close, deadly from behind', combo: 4,
+    ink: 'violet', name: 'Twin daggers', hidden: true, note: 'fast and close, deadly from behind', combo: 4,
     light: (_, n) => `dag${n}`, heavy: () => 'dagHeavy', charged: () => 'dagCharged',
     running: 'dagRunning', jumping: 'dagJumping', counter: 'dagCounter', side: 'dagSide', draw: 'dagDraw', enter: 'dagIn', smoke: 'dagSmoke', silent: 'dagSilent', finisher: 'dagFinisher', ready: 'daggerReady', cover: 'daggerCover',
     skills: [
@@ -63,18 +63,6 @@ export const WEAPONS: Record<Arms, Weapon> = {
       { name: 'Vanish Step', move: 'vanishStep', resolve: 2 },
     ],
     edges: [{ bone: Extra.daggerR, from: 0.08, to: 0.47 }, { bone: Extra.daggerL, from: 0.08, to: 0.47 }],
-  },
-  nunchucks: {
-    ink: 'gold', name: 'Nunchucks', note: 'break balance, sweep a crowd', combo: 4,
-    light: (_, n) => `chuck${n}`, heavy: () => 'chuckHeavy', charged: () => 'chuckCharged',
-    running: 'chuckRunning', jumping: 'chuckJumping', counter: 'chuckCounter', side: 'chuckSide', draw: 'chuckDraw', enter: 'chuckIn', smoke: 'chuckSmoke', silent: 'chuckSilent', finisher: 'chuckFinisher', ready: 'chuckReady', cover: 'chuckCover',
-    skills: [
-      { name: 'Hailstorm', move: 'hailstorm', resolve: 1 },
-      { name: 'Thunder Snap', move: 'thunderSnap', resolve: 1 },
-      { name: 'Mill Race', move: 'millRace', resolve: 2 },
-    ],
-    // From the chain to the end of the flying stick.
-    edges: [{ bone: Extra.stickB, from: 0.08, to: 0.5 }],
   },
   bow: {
     ink: 'green', name: 'Bow of the last watch', note: 'right mouse aims, hold left to pull, let go', hidden: true, combo: 1,
@@ -87,5 +75,19 @@ export const WEAPONS: Record<Arms, Weapon> = {
     ],
     edges: [{ bone: Extra.bow, from: -0.5, to: 0.75 }],
   },
+  nunchucks: {
+    ink: 'gold', name: 'Nunchucks', hidden: true, note: 'break balance, sweep a crowd', combo: 4,
+    light: (_, n) => `chuck${n}`, heavy: () => 'chuckHeavy', charged: () => 'chuckCharged',
+    running: 'chuckRunning', jumping: 'chuckJumping', counter: 'chuckCounter', side: 'chuckSide', draw: 'chuckDraw', enter: 'chuckIn', smoke: 'chuckSmoke', silent: 'chuckSilent', finisher: 'chuckFinisher', ready: 'chuckReady', cover: 'chuckCover',
+    skills: [
+      { name: 'Hailstorm', move: 'hailstorm', resolve: 1 },
+      { name: 'Thunder Snap', move: 'thunderSnap', resolve: 1 },
+      { name: 'Mill Race', move: 'millRace', resolve: 2 },
+    ],
+    // From the chain to the end of the flying stick.
+    edges: [{ bone: Extra.stickB, from: 0.08, to: 0.5 }],
+  },
 };
+/** In the order the story gives them to him. His place in this row is the number of its key. */
 export const ARMS = Object.keys(WEAPONS) as Arms[];
+export const weaponKey = (a: Arms): `weapon${1 | 2 | 3 | 4 | 5 | 6 | 7}` => `weapon${(ARMS.indexOf(a) + 1) as 1}`;

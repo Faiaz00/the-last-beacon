@@ -5,7 +5,7 @@ import type { Emblem } from '../content/emblems';
 import { GEAR, TOP, type GearName, type Stat } from '../content/gear';
 import { CHARMS, ITEM_NAMES, ITEMS, SMOKE, type CharmName, type ItemName } from '../content/items';
 import { COMBAT } from '../content/moves';
-import { WEAPONS, type Arms } from '../content/weapons';
+import { ARMS, WEAPONS, type Arms } from '../content/weapons';
 import { clamp, smooth } from '../core/math';
 import { Symbols, WIDE, type Ink } from './symbols';
 import type { TextGrid } from './textgrid';
@@ -17,7 +17,9 @@ export interface Slot { thing: Thing; x: number; y: number; r: number; col: numb
 
 export const isArms = (g: GearName): g is Arms => g in WEAPONS;
 const CHARM_NAMES = Object.keys(CHARMS) as CharmName[];
-const ALONG = [34, 80, 126, 172] as const;
+const ALONG = [34, 80] as const;
+/** The weapons share one row, however many there are. */
+const rack = (n: number): { step: number; r: number } => (n < 5 ? { step: 46, r: 10 } : { step: 180 / n, r: 52 / n - 0.6 });
 /** Where the charms lie: five in a row. */
 const charmAt = (i: number): [number, number] => [116 + (i % 5) * 21, 74 + Math.floor(i / 5) * 13];
 /** A chain of steps begins beside the thing it belongs to. */
@@ -30,19 +32,25 @@ const round = (thing: Thing, x: number, y: number, r: number): Slot => ({ thing,
 /** What lies on a page, and where. */
 export function shelf(on: Shelf, pack: Pack): Slot[] {
   const bow = pack.arms.includes('bow');
+  const n = pack.arms.length;
+  const { step, r } = rack(n);
   if (on === 'bag') {
     return [
-      ...pack.arms.map((gear, i) => round({ gear }, ALONG[i]!, 26, 10)),
+      ...pack.arms.map((gear, i) => round({ gear }, Math.round(n < 5 ? 34 + i * step : 10 + (i + 0.5) * step), 26, r)),
       ...ITEM_NAMES.map((item, i) => round({ item }, 30 + i * 37, 55, 7.4)),
       ...(bow ? [round({ arrows: true }, 30 + 4 * 37, 55, 7.4)] : []),
       round({ gear: 'armour' }, ALONG[0], 81, 8), round({ gear: 'guard' }, ALONG[1], 81, 8),
       ...CHARM_NAMES.flatMap((charm, i) => (pack.charms.has(charm) ? [round({ charm }, ...charmAt(i), 4.6)] : [])),
     ];
   }
-  const chains = (names: readonly GearName[], left: number): Slot[] => names.map((gear, i) => ({ thing: { gear }, x: left + 11, y: 25 + i * 23, r: 6, col: left, row: 16 + i * 23, w: CHAIN.w, h: 21 }));
+  // Two columns, and lower steps when there are many.
+  const made: GearName[] = [...pack.arms, 'armour', 'guard'];
+  const half = Math.ceil(made.length / 2);
+  const high = Math.min(23, Math.floor(73 / half));
+  const chains = (names: readonly GearName[], left: number): Slot[] => names.map((gear, i) => ({ thing: { gear }, x: left + 11, y: 15 + Math.round(high * (i + 0.43)), r: Math.min(6, high / 2 - 3.4), col: left, row: 15 + i * high, w: CHAIN.w, h: high - 1 }));
   const goods: Thing[] = [...ITEM_NAMES.map((item) => ({ item })), ...(bow ? [{ arrows: true } as const] : [])];
   return [
-    ...chains(['sword', 'daggers', 'nunchucks'], 13), ...chains(bow ? ['bow', 'armour', 'guard'] : ['armour', 'guard'], 116),
+    ...chains(made.slice(0, half), 13), ...chains(made.slice(half), 116),
     ...goods.map((thing, i) => ({ ...round(thing, 22 + i * 41, 97, 6), w: 39 })),
   ];
 }
@@ -121,7 +129,7 @@ export class Goods {
       const held = gear === (me.wants ?? me.arms);
       this.medal(x, y, r, gear, held ? ink : 'paper', { n, of: TOP, lit: ink, rim: held ? ink : 'dim', chosen, glint: held });
       if (held) sym.emblem(x, y + r + 5, 2.6, 'hand', ink, { shade: 0.98 });
-      if (!pad) sym.key(x + r * WIDE + 1, y + r, `${pack.arms.indexOf(gear) + 1}`, held ? 'gold' : 'dim');
+      if (!pad) sym.key(x + r * WIDE + 1, y + r, `${ARMS.indexOf(gear) + 1}`, held ? 'gold' : 'dim');
       return;
     }
     const [n, of] = 'item' in thing ? [pack.items[thing.item], ITEMS[thing.item].most] : [pack.arrows, QUIVER.most];
@@ -159,9 +167,10 @@ export class Goods {
       for (let c = a; c <= cx - 10; c++) text.write(c, y, next && Math.sin(c * 0.9 - time * 7) > 0 ? '>' : has ? '=' : '.', has || next ? ink : 'dim', 1, 0.95);
       const can = next && pack.coins >= pack.price(gear)!;
       const beat = next && can ? 0.5 + 0.5 * Math.sin(time * 4) : 0;
-      sym.crest(cx, y, CHAIN.half, has ? 1 : can ? 0.25 + beat * 0.5 : -1, has ? ink : 'gold', 0.98);
-      text.write(cx - 1, y - 1, `${i + 1}`, has ? ink : next ? 'paper' : 'dim', 3, 0.98);
-      if (next) this.price(cx - 6, y + 8, pack.price(gear)!, pack.coins);
+      const big = r > 5;
+      sym.crest(cx, y, big ? CHAIN.half : 4.4, has ? 1 : can ? 0.25 + beat * 0.5 : -1, has ? ink : 'gold', 0.98);
+      text.write(cx - 1, y - 1, `${i + 1}`, has ? ink : next ? 'paper' : 'dim', big ? 3 : 2, 0.98);
+      if (next) this.price(cx - 6, y + (big ? 8 : 5), pack.price(gear)!, pack.coins);
     }
   }
 

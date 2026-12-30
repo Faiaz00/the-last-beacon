@@ -2,7 +2,7 @@ import type { Emblem } from './emblems';
 import type { KindName } from './fighters';
 
 /** Everything that can be made better, in the order the menu shows it. */
-export const GEAR_NAMES = ['sword', 'daggers', 'nunchucks', 'bow', 'armour', 'guard'] as const;
+export const GEAR_NAMES = ['sword', 'daggers', 'bow', 'nunchucks', 'armour', 'guard'] as const;
 export type GearName = (typeof GEAR_NAMES)[number];
 /** Better than this is not made on Tsushima. */
 export const TOP = 4;

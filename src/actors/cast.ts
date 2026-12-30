@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Arms } from '../content/weapons';
 import { TAU } from '../core/math';
 import { Mat } from '../materials/table';
 import { backHair, cloak, bowAndArrow, at, blade, buildSwordsman, buildToma, face, foot, limb, mix, plate, sheath, torso, V, type Body, type Lace } from './bodies';
@@ -625,7 +626,7 @@ function buildVeteran(): Body {
 
 export type Who = 'toma' | 'ise' | 'seoyun' | 'kiku' | 'masanari' | 'arslan' | 'naidan' | 'swordsman' | 'shield' | 'spearman' | 'archer' | 'marksman' | 'brute' | 'thrower' | 'veteran' | Folk;
 
-export const CAST: Record<Who, { name: string; build: (worn?: number, bow?: boolean) => Body }> = {
+export const CAST: Record<Who, { name: string; build: (worn?: number, arms?: readonly Arms[]) => Body }> = {
   toma: { name: 'Toma', build: buildToma },
   ise: { name: 'Ise', build: buildIse },
   seoyun: { name: 'Seo-yun', build: buildSeoyun },

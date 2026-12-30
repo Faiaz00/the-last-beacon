@@ -2,17 +2,40 @@ import { describe, expect, it } from 'vitest';
 import { Pack } from '../src/combat/pack';
 import { EMBLEMS } from '../src/content/emblems';
 import { GEAR, GEAR_NAMES, TOP } from '../src/content/gear';
+import { ARMS } from '../src/content/weapons';
 import { CHARMS, type CharmName } from '../src/content/items';
-import { beside, shelf } from '../src/ui/goods';
+import { CHAPTERS } from '../src/content/objectives';
+import { PLACES, type PlaceId } from '../src/content/places';
+import { beside, isArms, shelf } from '../src/ui/goods';
+import { slots } from '../src/ui/wheel';
 
 const packs = (): [string, Pack][] => {
   const rich = new Pack();
-  rich.found.add('bow');
+  ARMS.forEach((a) => rich.found.add(a));
   (Object.keys(CHARMS) as CharmName[]).forEach((c) => rich.charms.add(c));
   const some = new Pack();
   some.charms.add('watchSash');
-  return [['a new bag', new Pack()], ['a bag with one charm', some], ['a full bag', rich]];
+  const early = new Pack();
+  early.found.add('daggers').add('bow');
+  return [['a bag after the harbour', early], ['a new bag', new Pack()], ['a bag with one charm', some], ['a full bag', rich]];
 };
+
+describe('his weapons', () => {
+  it('begins with nothing but the sword, everywhere', () => {
+    const p = new Pack();
+    expect(p.arms).toEqual(['sword']);
+    expect(slots(p).flatMap((s) => ('arms' in s.choice ? [s.choice.arms] : []))).toEqual(['sword']);
+    for (const on of ['bag', 'upgrades'] as const) expect(shelf(on, p).flatMap((s) => ('gear' in s.thing && isArms(s.thing.gear) ? [s.thing.gear] : []))).toEqual(['sword']);
+  });
+  it('each of the others is won in exactly one place, in the order of the keys', () => {
+    const line = CHAPTERS.flatMap((c) => c.steps.flatMap((s) => ('go' in s.test ? [s.test.go] : [])));
+    const won = (['yard', ...line] as PlaceId[]).flatMap((id) => [...PLACES[id].camps.flatMap((c) => (c.gives ? [c.gives] : [])), ...(PLACES[id].chests ?? []).flatMap((c) => (c.prize && 'arms' in c.prize ? [c.prize.arms] : []))]);
+    expect(won).toEqual(ARMS.slice(1));
+  });
+  it('keeps what was paid for in an older journey', () => {
+    expect(new Pack({ gear: { daggers: 2 } }).arms).toEqual(['sword', 'daggers']);
+  });
+});
 
 describe('the bag and the upgrades', () => {
   it.each(packs())('%s: every thing can be reached with the keys', (_, pack) => {

@@ -17,7 +17,7 @@ export const LESSONS: readonly Tile[] = [
   { sign: 'guard', lines: ['too many blows', 'break any block'] },
   { sign: 'strike', press: 'F', pad: 'Y', lines: ['blue bar empty:', 'strike hard'] },
   { sign: 'duel', press: 'E', pad: 'B', lines: ['call one out, cut', 'when he moves'] },
-  { sign: 'nunchucks', press: '3', pad: 'pad', lines: ['new weapon after a', 'hit: a special blow'] },
+  { sign: 'daggers', press: '2', pad: 'pad', lines: ['change weapon after', 'a hit: a special blow'] },
 ];
 
 export const ISLAND: readonly Tile[] = [
@@ -27,6 +27,6 @@ export const ISLAND: readonly Tile[] = [
   { sign: 'shadow', press: 'C', pad: 'hold B', lines: ['from behind, unseen:', 'three times the harm'] },
   { sign: 'climb', press: 'E', pad: 'B', lines: ['ledges, ladders', 'and windows'] },
   { sign: 'chest', press: 'E', pad: 'B', lines: ['violet and gold', 'ones need a key'] },
-  { sign: 'bow', press: '4', pad: 'pad', lines: ['aim right, pull left,', 'let go'] },
-  { sign: 'daggers', press: 'Tab', pad: 'RT', lines: ['daggers are quick,', 'nunchucks break balance'] },
+  { sign: 'bow', press: '3', pad: 'pad', lines: ['aim right, pull left,', 'let go'] },
+  { sign: 'nunchucks', press: 'Tab', pad: 'RT', lines: ['chests and strong men', 'hold new weapons'] },
 ];

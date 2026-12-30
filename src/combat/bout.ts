@@ -44,6 +44,8 @@ export interface Camp {
   stand?: boolean;
   /** The camp that comes a moment after this one has fallen. */
   then?: number;
+  /** The weapon that is his once they are beaten. */
+  gives?: Arms;
   /** The last of them carries a key. */
   key?: KeyName;
   /** Said when they notice him, and when the last of them falls. */

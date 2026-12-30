@@ -7,7 +7,7 @@ import { CameraRig } from '../camera/rig';
 import type { Bout } from '../combat/bout';
 import type { Fight } from '../combat/fight';
 import type { Fighter } from '../combat/fighter';
-import { ARMS } from '../content/weapons';
+import { weaponKey } from '../content/weapons';
 import { clamp, damp, smooth } from '../core/math';
 import type { Input } from '../core/input';
 import type { Pipeline } from '../render/pipeline';
@@ -217,7 +217,7 @@ export class Play {
       else {
         const c = wheel.end();
         if (c && 'arms' in c) {
-          if (c.arms !== me.arms || !me.mover.drawn) input.presses.press((['weapon1', 'weapon2', 'weapon3', 'weapon4'] as const)[ARMS.indexOf(c.arms)]!);
+          if (c.arms !== me.arms || !me.mover.drawn) input.presses.press(weaponKey(c.arms));
         } else if (c) {
           if (!ITEMS[c.item].thrown) me.pack!.item = c.item;
           if (me.pack!.items[c.item]) this.hud.pop(c.item, { to: 'food' });
@@ -453,7 +453,7 @@ export class Play {
         me.fit();
         if (o.gear === 'armour') {
           me.health = Math.min(me.kind.health, me.health + GAIN.health);
-          this.world.dress(pack.gear.armour, pack.found.has('bow'));
+          this.world.dress(pack.gear.armour, pack.arms);
         }
         book.answer('', true);
         break;

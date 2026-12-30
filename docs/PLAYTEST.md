@@ -19,7 +19,7 @@ Between commands the world stands still, so take your time. All commands are at 
 
 **Be the player.** The player uses a MacBook, often with its trackpad, presses several keys at once, clicks elsewhere, opens pages in the middle of a fight, walks backwards into walls and does not read. Do that.
 
-Controls: WASD, mouse or arrow keys to look, Shift run, C crouch, Space jump, Q dash, E use or climb, left click or J light attack, F heavy, right click or K block and parry, middle click or L lock on, T next man, 1 2 3 weapons, 4 bow, wheel changes weapon, Tab weapon wheel, G guard, Z X V skills, R heal, B smoke ball (after you found or bought one), M map, I bag, U upgrades, Esc pause. Yellow star over a man: parry it. Red star: dodge only. Places: yard, village, river, ridge, shallows, bamboo, cape, beacon, harbour, temple, falls.
+Controls: WASD, mouse or arrow keys to look, Shift run, C crouch, Space jump, Q dash, E use or climb, left click or J light attack, F heavy, right click or K block and parry, middle click or L lock on, T next man, 1 2 3 weapons, 4 bow, wheel changes weapon, Tab weapon wheel, G guard, Z X V skills, R heal, M map, I bag, U upgrades, Esc pause. Yellow star over a man: parry it. Red star: dodge only. Places: yard, village, river, ridge, shallows, bamboo, cape, beacon, harbour, temple, falls.
 
 ## The workshop
 

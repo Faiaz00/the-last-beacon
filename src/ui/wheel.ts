@@ -6,11 +6,11 @@ import type { TextGrid } from './textgrid';
 
 export type Choice = { arms: Arms } | { item: ItemName };
 /** Clockwise from the top. Weapons above, things to eat below. */
-const FIRST: readonly Choice[] = [{ arms: 'sword' }, { arms: 'daggers' }, { item: 'salve' }, { item: 'gourd' }, { item: 'riceBall' }, { arms: 'nunchucks' }];
-/** A weapon he found gets its own place, and the others move together. */
-const slots = (pack: Pack): { choice: Choice; angle: number }[] => {
-  const all = [...FIRST, ...pack.arms.filter((a) => !FIRST.some((c) => 'arms' in c && c.arms === a)).map((arms) => ({ arms }))];
-  return all.map((choice, i) => ({ choice, angle: (i * 360) / all.length }));
+const FOOD: readonly Choice[] = [{ item: 'salve' }, { item: 'gourd' }, { item: 'riceBall' }];
+/** Every weapon he owns has its place in the arc at the top. The others move together for a new one. */
+export const slots = (pack: Pack): { choice: Choice; angle: number }[] => {
+  const all: Choice[] = [...pack.arms.map((arms) => ({ arms })), ...FOOD];
+  return all.map((choice, i) => ({ choice, angle: ((i - (pack.arms.length - 1) / 2) * 360) / all.length }));
 };
 
 /** Held open while time crawls. Pushing the mouse or stick toward a slot chooses it. */

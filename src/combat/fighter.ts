@@ -11,7 +11,7 @@ import type { Action } from '../content/controls';
 import { DIFFICULTY, type Kind } from '../content/fighters';
 import { GAIN, GUARD, WARDS, type GearName } from '../content/gear';
 import { CHARMS, ITEMS, type CharmName, type ItemName } from '../content/items';
-import { ARMS, WEAPONS, type Arms, type Edge } from '../content/weapons';
+import { ARMS, WEAPONS, weaponKey, type Arms, type Edge } from '../content/weapons';
 import { MOVE, STAMINA } from '../content/movement';
 import { COMBAT, MOVES, total, type Move } from '../content/moves';
 import { clamp, smooth } from '../core/math';
@@ -658,8 +658,8 @@ export class Fighter {
     }
     // Hands are free in every gait, on the run, crouched and in the middle of a dash.
     if ((chain || !a) && m.mode !== 'climb' && m.mode !== 'hang' && m.hand !== 'sheathe') {
-      const mine = this.pack?.arms ?? ARMS.filter((n) => !WEAPONS[n].hidden);
-      for (const [i, key] of (['weapon1', 'weapon2', 'weapon3', 'weapon4'] as const).entries()) if (input.take(key) && mine.includes(ARMS[i]!)) this.wants = ARMS[i]!;
+      const mine = this.pack?.arms ?? ARMS;
+      for (const a of ARMS) if (input.take(weaponKey(a)) && mine.includes(a)) this.wants = a;
       // The mouse wheel goes round through all he carries.
       const by = input.take('nextWeapon') ? 1 : input.take('lastWeapon') ? -1 : 0;
       if (by) this.wants = mine[(mine.indexOf(this.arms) + by + mine.length) % mine.length]!;
