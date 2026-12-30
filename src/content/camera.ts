@@ -40,7 +40,7 @@ export const VIEW = {
   /** Posts and thin trunks up to this half width open up instead of pushing the view in. */
   slim: 0.34,
   /** With a wall behind him: how far round the view may go in a fight, how high over his head, and the heights it tries when low eaves are in the way. */
-  wall: { round: 1.25, over: 1.25, eaves: [1.25, 1.5, 1.75, 2] },
+  wall: { round: 1.25, over: 1.25, eaves: [1.25, 1.5, 1.75, 2, 2.3, 2.6] },
   /** Whoever stands in front of Toma, or right at the lens, loses this share of his letters. */
   thin: { before: 0.78, lens: 1 },
 } as const;

@@ -51,6 +51,7 @@ export class TextGrid {
 
   /** Rows count from the top. Size 2 spreads each character over 2 x 2 cells. shade 0 to 1 darkens behind the text. */
   write(col: number, row: number, text: string, color: keyof typeof TEXT_COLORS = 'paper', size: 1 | 2 | 3 = 2, shade = 0.72): void {
+    [col, row] = [Math.round(col), Math.round(row)];
     for (let i = 0; i < text.length; i++) {
       const code = text.charCodeAt(i) - 32;
       if (code < 0 || code > 94) continue;

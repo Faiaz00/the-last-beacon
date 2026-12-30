@@ -271,8 +271,10 @@ export function signpost(b: MeshBuilder, solids: Solids, x: number, y: number, z
   solids.add({ kind: 'round', x, z, r: 0.12, y0: y, y1: y + 2, thin: true });
 }
 
-/** Stakes with a straw rope between them, where the land he walks ends. `gone` says where none can stand. */
-export function boundary(b: MeshBuilder, height: (x: number, z: number) => number, o: { x: number; z: number; r: number }, rng: Rng, gone: (x: number, z: number) => boolean): void {
+type Tops = (THREE.Vector3 | null)[];
+
+/** Stakes where the land he walks ends, and where a rope can be tied to them. `gone` says where none can stand. */
+export function boundary(b: MeshBuilder, height: (x: number, z: number) => number, o: { x: number; z: number; r: number }, rng: Rng, gone: (x: number, z: number) => boolean): Tops {
   const n = Math.round((o.r * Math.PI * 2) / 2.7);
   const tops: (THREE.Vector3 | null)[] = [];
   for (let i = 0; i < n; i++) {
@@ -287,15 +289,24 @@ export function boundary(b: MeshBuilder, height: (x: number, z: number) => numbe
     b.tube([{ c: V(x, y - 0.25, z), rx: 0.055, rz: 0.055 }, { c: top, rx: 0.042, rz: 0.042 }], DARK_WOOD, { sides: 5, capEnd: true });
     tops.push(top);
   }
+  return tops;
+}
+
+/** The straw rope from stake to stake. It belongs to what the wind moves. */
+export function edgeRope(b: MeshBuilder, tops: Tops): void {
   tops.forEach((from, i) => {
-    const to = tops[(i + 1) % n];
+    const to = tops[(i + 1) % tops.length];
     if (!from || !to || Math.abs(from.y - to.y) > 1.6) return;
     const at = (k: number): THREE.Vector3 => from.clone().lerp(to, k).add(V(0, -0.14 - 0.72 * k * (1 - k), 0));
-    b.tube([0, 0.25, 0.5, 0.75, 1].map((k) => ({ c: at(k), rx: 0.024, rz: 0.024 })), STRAW, { sides: 4 });
+    b.tube([0, 0.25, 0.5, 0.75, 1].map((k) => ({ c: at(k), rx: 0.024, rz: 0.024 })), STRAW, { sides: 4, sway: (k) => 0.5 * Math.sin(Math.PI * k) });
     // Folded paper hangs from it: this far and no further.
     if (i % 2) return;
     const c = at(0.5);
-    for (let k = 0; k < 3; k++) b.box(V(c.x + (k % 2 ? 0.035 : -0.035), c.y - 0.07 - k * 0.1, c.z), V(0.045, 0.055, 0.045), { color: 0xe8e0cc, mat: Mat.cloth });
+    const along = to.clone().sub(from).setY(0).normalize();
+    b.sheet(1, 6, 0.09, 0.34, (u, v) => {
+      const aside = (u - 0.5) * 0.09 + (Math.floor(v * 3) % 2 ? 0.03 : -0.03);
+      return V(c.x + along.x * aside, c.y - v * 0.34, c.z + along.z * aside);
+    }, { color: 0xe8e0cc, mat: Mat.cloth }, undefined, (_, v) => 0.5 + 0.45 * v);
   });
 }
 

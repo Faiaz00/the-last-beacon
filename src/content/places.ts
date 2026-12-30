@@ -8,7 +8,7 @@ import type { CharmName, ItemName, KeyName } from './items';
 import { DRESSING } from './dressing';
 import { Rng } from '../core/rng';
 import { beside, CLIMBS, climbs, roomFor, type Stand } from './climbs';
-import { boundary, signpost } from './kit';
+import { boundary, edgeRope, signpost } from './kit';
 import { bamboo } from './scenes/bamboo';
 import { cape, CAPE_CAGES } from './scenes/cape';
 import { well } from './springs';
@@ -535,6 +535,7 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
   const burning = (h: (x: number, z: number) => number) => [...(base.fires?.(h) ?? []), ...(lights?.(h) ?? [])];
   const room = [...(dress?.room ?? []), ...towers.map((t) => [t.x, t.z, t.half * 1.42 + 2] as const), ...roomFor(perches)];
   const { trees } = base;
+  let stakes: ReturnType<typeof boundary> = [];
   return {
     ...base,
     title: place.name,
@@ -545,10 +546,11 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
     ...(trees && room.length ? { trees: { ...trees, spots: (h, rng) => trees.spots(h, rng).filter((t) => !room.some(([x, z, r]) => Math.hypot(t.x - x, t.z - z) < r)) } } : {}),
     ...(dress ? { flora: { patches: dress.flora, bounds: place.bounds }, life: dress.life, wheels: dress.wheels, falls: [...(dress.falls ?? []), ...(spring?.falls ?? [])] } : {}),
     ...(lights ? { fires: burning } : {}),
-    ...(base.cloth || dress?.cloth ? { cloth: (b, h) => {
+    cloth: (b, h) => {
       base.cloth?.(b, h);
       dress?.cloth?.(b, h, new Rng(base.seed + 511));
-    } } : {}),
+      edgeRope(b, stakes);
+    },
     ...(dress?.props || towers.length || perches ? { things: (b, h, _, solids) => {
       spring?.props(b, h, new Rng(base.seed + 419), solids);
       dress?.props?.(b, h, new Rng(base.seed + 313), solids);
@@ -570,7 +572,7 @@ export function stage(place: Place, o: { lit?: boolean; from?: PlaceId | null; d
       }
       const sea = base.water?.level ?? -Infinity;
       const { bounds: o } = place;
-      boundary(b, h, o, new Rng(base.seed + 1409), (x, z) => {
+      stakes = boundary(b, h, o, new Rng(base.seed + 1409), (x, z) => {
         const y = h(x, z);
         // Nobody drives stakes into deep water, up a cliff, across a road or through a wall.
         const steep = Math.hypot(h(x + 0.5, z) - h(x - 0.5, z), h(x, z + 0.5) - h(x, z - 0.5));

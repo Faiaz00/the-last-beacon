@@ -34,7 +34,7 @@ export interface Walker {
   step?: { x: number; z: number; quick: number };
 }
 
-export interface Step { x: number; y: number; z: number; force: number }
+export interface Step { x: number; y: number; z: number; force: number; yaw: number }
 
 class Foot {
   /** Flat ankle position on the ground while planted. */
@@ -178,7 +178,7 @@ export class Footwork {
         f.slope = this.slopeAt(f, w);
         f.drop = false;
         this.settle(f, w, -strike);
-        this.steps.push({ x: to.x, y: to.y - ANKLE * w.scale, z: to.z, force: 0.4 + v * 0.16 });
+        this.steps.push({ x: to.x, y: to.y - ANKLE * w.scale, z: to.z, force: 0.4 + v * 0.16, yaw: f.yaw });
       }
     }
   }

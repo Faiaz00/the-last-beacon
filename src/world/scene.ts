@@ -19,6 +19,7 @@ import type { FloraPatch } from '../content/flora';
 import { Grass, type GrassLayer } from './grass';
 import { addBirds, addFireflies, Fire, setLamp, Weather, type FireDef, type WeatherKind } from './particles';
 import { Sky } from './sky';
+import { Prints } from './prints';
 import { Solids } from './solids';
 import { Terrain, type TerrainDef } from './terrain';
 import { Bout, type Camp } from '../combat/bout';
@@ -101,6 +102,7 @@ export class World {
   readonly sky: Sky;
   readonly terrain: Terrain;
   readonly solids: Solids;
+  private readonly prints: Prints;
   readonly water: Water | null;
   readonly weather: Weather;
   readonly actors: Actor[];
@@ -139,6 +141,7 @@ export class World {
     this.sky = new Sky(def.mood, def.sun.height, def.clouds.cover, def.clouds.shadow, def.fog);
     this.terrain = new Terrain(def.terrain, list);
     this.solids = new Solids(this.terrain);
+    this.prints = new Prints(this.terrain, def.terrain, list);
     const height = (x: number, z: number): number => this.terrain.height(x, z);
 
     if (def.props) {
@@ -301,10 +304,11 @@ export class World {
       this.fade(dt);
     }
     for (const a of this.actors) if (!this.fighters.has(a)) a.step(dt, this.time);
-    if (this.water) {
-      for (const a of this.actors) {
-        if (a.hidden || this.fighters.get(a)?.pause) continue;
-        for (const s of a.animator.landed) if (this.water.levelAt(s.x, s.z) > s.y + 0.02) this.water.splash(s.x, s.z, Math.min(1.6, s.force * 1.4));
+    for (const a of this.actors) {
+      if (a.hidden || this.fighters.get(a)?.pause) continue;
+      for (const s of a.animator.landed) {
+        if (this.water && this.water.levelAt(s.x, s.z) > s.y + 0.02) this.water.splash(s.x, s.z, Math.min(1.6, s.force * 1.4));
+        else this.prints.add(s.x, s.y, s.z, s.yaw, this.time);
       }
     }
     for (const w of this.wheels) w.step(dt);
