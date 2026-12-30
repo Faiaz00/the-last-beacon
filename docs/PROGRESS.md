@@ -149,6 +149,11 @@ With the towers, stands and shooters the same machine under other load measured,
 1. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
 2. Then M4 of the spec, as far as the island does not cover it already.
 
+## Paused on 30 December 2026, on the user's word
+- Everything up to commit 36ae810 is tested and pushed. Speed on the M4 with nothing else running: 6.1 to 6.6 ms a picture at 2880 px in village, horde, falls and fort, no late picture while running.
+- Still to be played by the testers, one at a time because the user plays on the same Mac: the bow without parry, the small X and the sound; whole fights with Sorgan, Dorben, the iron face and Juntei; bugs 44, 56, 80, 81, 82; the view and movement fixes marked solved on the board; a long play for speed and sound.
+- Open: a gate post close to the lens (72). PLAY STOP 2 still waits for the user's judgement.
+
 ## Known limits
 - Combat sound has not been judged by ear.
 - The sound mends itself (`tend` in `sound.ts`): it asks to go on after another window, a sleeping computer or new headphones, starts anew when its clock stands still or crawls, and never plays more than 26 voices at once.
