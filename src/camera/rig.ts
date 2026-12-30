@@ -171,7 +171,7 @@ export class CameraRig {
     this.pitch = VIEWS[this.mode].pitch;
     this.spot.copy(s.at);
     this.open = 1;
-    this.pair = this.many = this.round = this.extra = this.aim = 0;
+    this.pair = this.many = this.round = this.extra = this.aim = this.side = this.face = this.over = this.whirl = this.nudge.x = this.nudge.y = 0;
     Object.assign(this.now, { swing: 0, lean: 0.3 }, VIEWS[this.mode]);
   }
 
@@ -220,7 +220,9 @@ export class CameraRig {
     this.pair = damp(this.pair, target ? 1 : 0, 5, dt);
     this.idle += dt;
     let apart = 0;
-    if (!target) this.whirl = 0;
+    if (!target) this.whirl = this.nudge.x = this.nudge.y = 0;
+    // The moment a talk is over, however it ended, nobody else holds the view.
+    if (!target || this.mode !== 'talk') this.side = 0;
     const aiming = this.mode === 'aim';
     this.aim = damp(this.aim, aiming ? 1 : 0, 9, dt);
     if (target) {
@@ -231,8 +233,7 @@ export class CameraRig {
       const gap = Math.hypot(dx, dz);
       this.nudge.x *= Math.exp(-1.6 * dt);
       this.nudge.y *= Math.exp(-1.6 * dt);
-      if (this.mode !== 'talk') this.side = 0;
-      else if (!this.side) this.side = this.better(Math.atan2(dx, dz), want);
+      if (this.mode === 'talk' && !this.side) this.side = this.better(Math.atan2(dx, dz), want);
       const aim = Math.atan2(dx, dz) + now.swing * (this.side || 1) + this.nudge.x + this.round;
       // Whoever leaps past him is followed with the head, not thrown round after.
       this.whirl = damp(this.whirl, clamp(wrap(aim - this.yaw) * 6.5, -VIEW.whirl, VIEW.whirl), 14, dt);

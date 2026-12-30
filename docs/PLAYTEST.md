@@ -48,3 +48,7 @@ About 40 command lines are a round. Your last message is the report, at most 300
 3. What you tried that held.
 4. At most two ideas that would make your area more fun, each small enough for an hour.
 5. What you did not get to.
+
+## Afterwards counts as much as during
+Whatever begins must also end. After every talk, lock, first cut, finisher, climb, drawn bow, page, death and journey, however it ended, play on for ten seconds: turn the view right round, walk away, strike. Does the view obey the hand, is Toma in the picture, does every key work? A talk that kept the view for good went through because everybody only looked while it lasted.
+`node tools/chaos.mjs talks` and `node tools/chaos.mjs random 60 <seed>` check this in all places in about a minute each. They come before every push that touches `src`.

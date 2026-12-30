@@ -154,6 +154,8 @@ With the towers, stands and shooters the same machine under other load measured,
 - Still to be played by the testers, one at a time because the user plays on the same Mac: the bow without parry, the small X and the sound; whole fights with Sorgan, Dorben, the iron face and Juntei; bugs 44, 56, 80, 81, 82; the view and movement fixes marked solved on the board; a long play for speed and sound.
 - Open: a gate post close to the lens (72). PLAY STOP 2 still waits for the user's judgement.
 
+- **The view after a talk** let go of the other one only when Toma locked on to an enemy (`side` in `rig.ts`). Fixed; `tests/camera.test.ts` goes into and out of every view, `tools/chaos.mjs` does it in the running game.
+
 ## Known limits
 - Combat sound has not been judged by ear.
 - The sound mends itself (`tend` in `sound.ts`): it asks to go on after another window, a sleeping computer or new headphones, starts anew when its clock stands still or crawls, and never plays more than 26 voices at once.

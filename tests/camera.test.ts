@@ -250,3 +250,48 @@ describe('the view in a talk', () => {
     expect(face.z).toBeLessThan(1);
   });
 });
+
+describe('the view afterwards', () => {
+  const modes = Object.keys(VIEWS) as (keyof typeof VIEWS)[];
+  /** How far the picture looks past where the hand points, and where Toma stands in it. */
+  const check = (rig: CameraRig, at: THREE.Vector3): void => {
+    rig.camera.updateMatrixWorld();
+    const d = rig.camera.getWorldDirection(new THREE.Vector3());
+    expect(Math.abs(Math.atan2(Math.sin(Math.atan2(d.x, d.z) - rig.yaw), Math.cos(Math.atan2(d.x, d.z) - rig.yaw)))).toBeLessThan(0.12);
+    const he = at.clone().setY(at.y + 1.1).project(rig.camera);
+    expect(Math.max(Math.abs(he.x), Math.abs(he.y))).toBeLessThan(0.95);
+    expect(he.z).toBeLessThan(1);
+  };
+  it.each(modes)('lets go of the other one after "%s", and follows Toma and the hand again', (mode) => {
+    for (const gone of ['at once', 'later'] as const) {
+      const rig = new CameraRig(new Solids({ height: () => 0 }));
+      const at = new THREE.Vector3();
+      const other = new THREE.Vector3(0.4, 0, 1.6);
+      rig.follow = false;
+      rig.reset({ at, heading: 0, speed: 0 });
+      rig.mode = mode;
+      for (let i = 0; i < 120; i++) rig.update(1 / 60, { at, heading: 0, speed: 0 }, other);
+      if (gone === 'later') for (let i = 0; i < 30; i++) rig.update(1 / 60, { at, heading: 0, speed: 0 }, null);
+      rig.mode = 'explore';
+      for (let i = 0; i < 240; i++) {
+        // He walks off to the side while the hand turns the view right round.
+        at.x += 0.05;
+        rig.turn(0.026, 0);
+        rig.update(1 / 60, { at, heading: 1.57, speed: 3 }, null);
+        if (i > 60) check(rig, at);
+      }
+    }
+  });
+  it('forgets an old talk when he is put somewhere else', () => {
+    const rig = new CameraRig(new Solids({ height: () => 0 }));
+    const at = new THREE.Vector3();
+    rig.mode = 'talk';
+    rig.reset({ at, heading: 0, speed: 0 });
+    for (let i = 0; i < 120; i++) rig.update(1 / 60, { at, heading: 0, speed: 0 }, new THREE.Vector3(0, 0, 1.5));
+    rig.mode = 'explore';
+    at.set(30, 0, -20);
+    rig.reset({ at, heading: 2, speed: 0 });
+    rig.update(1 / 60, { at, heading: 2, speed: 0 }, null);
+    check(rig, at);
+  });
+});

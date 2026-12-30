@@ -322,3 +322,5 @@
 {"at":"2026-12-30T09:42:19.643Z","kind":"move","id":81,"to":"solved","by":"director","note":"Toma answers right after Sada speaks of the captain"}
 {"at":"2026-12-30T09:42:19.668Z","kind":"move","id":44,"to":"solved","by":"director","note":"the map leaves out archers who only come once he has the bow"}
 {"at":"2026-12-30T09:42:19.695Z","kind":"move","id":56,"to":"solved","by":"director","note":"not found again in the open: 7 bosses and moves, 5 distances, 5 directions, every frame, no hit. Something probably stood in the way in the horde"}
+{"at":"2026-12-30T16:17:30.239Z","kind":"bug","who":"camera","title":"After a talk the view keeps staring at the other one","place":"falls","bad":"blocks","how":"speak to anybody, end the talk, turn the mouse, walk away","seen":"30 of 30, from the user's film"}
+{"at":"2026-12-30T16:17:49.492Z","kind":"move","id":83,"to":"solved","by":"director","note":"the talk's hold on the view was only undone by a lock on an enemy; now it ends with the talk. 0 of 138 talks stick, and a random player checks it in every place"}
