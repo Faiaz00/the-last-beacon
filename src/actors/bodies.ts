@@ -583,7 +583,7 @@ function twoDaggers(b: MeshBuilder): void {
 }
 
 /** Two sticks and their chain. */
-function sticks(b: MeshBuilder): void {
+export function sticks(b: MeshBuilder): void {
   const brass: Paint = { color: 0xb08a3c, mat: Mat.steel, gloss: 0.7 };
   const wood: Paint = { color: 0x8a5a30, mat: Mat.wood, gloss: 0.35 };
   const stick = (bone: number, from: number, to: number): void => {
@@ -629,17 +629,17 @@ export function greatBlade(b: MeshBuilder, bone: number = Extra.great): void {
 }
 
 /** Iron, eight-sided, studded, and too heavy for a sensible man. */
-function ironClub(b: MeshBuilder): void {
-  b.bind(Extra.club);
+export function ironClub(b: MeshBuilder, bone: number = Extra.club, big = 1): void {
+  b.bind(bone);
   const dark: Paint = { color: 0x5b6068, mat: Mat.steel, gloss: 0.55 };
   const stud: Paint = { color: 0xaab2bb, mat: Mat.steel, gloss: 0.8 };
-  b.tube([{ c: V(0, -0.2, 0), rx: 0.015, rz: 0.018 }, { c: V(0, 0.12, 0), rx: 0.016, rz: 0.02 }, { c: V(0, 0.28, 0), rx: 0.024, rz: 0.03 }, { c: V(0, 0.9, 0), rx: 0.047, rz: 0.058 }, { c: V(0, 0.97, 0), rx: 0.038, rz: 0.048 }], dark, { sides: 8, capStart: true, capEnd: true });
+  b.tube([{ c: V(0, -0.2, 0), rx: 0.015, rz: 0.018 }, { c: V(0, 0.12, 0), rx: 0.016, rz: 0.02 }, { c: V(0, 0.28, 0), rx: 0.024, rz: 0.03 }, { c: V(0, 0.9, 0), rx: 0.047 * big, rz: 0.058 * big }, { c: V(0, 0.97, 0), rx: 0.038 * big, rz: 0.048 * big }], dark, { sides: 8, capStart: true, capEnd: true });
   b.tube([{ c: V(0, -0.21, 0), rx: 0.024, rz: 0.026 }, { c: V(0, -0.18, 0), rx: 0.024, rz: 0.026 }], { color: 0xb98a38, mat: Mat.steel, gloss: 0.7 }, { sides: 8, capStart: true });
   for (let i = 0; i < 6; i++) b.tube([{ c: V(0, -0.15 + i * 0.045, 0), rx: 0.0195, rz: 0.0235 }, { c: V(0, -0.125 + i * 0.045, 0), rx: 0.0195, rz: 0.0235 }], { color: 0x4a2a20, mat: Mat.cloth }, { sides: 7 });
   for (let r = 0; r < 6; r++) for (let i = 0; i < 5; i++) {
     const a = ((i + (r % 2) * 0.5) / 5) * TAU;
     const y = 0.38 + r * 0.094;
-    const k = 0.029 + (y - 0.28) * 0.034;
+    const k = 0.029 + (y - 0.28) * (0.034 + 0.076 * (big - 1));
     b.blob(V(Math.cos(a) * k, y, Math.sin(a) * k * 1.25), V(0.011, 0.013, 0.014), stud, 4);
   }
 }

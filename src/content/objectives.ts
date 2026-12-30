@@ -45,7 +45,7 @@ export const CHAPTERS: readonly Chapter[] = [
     { text: 'take the west road', test: { go: 'village' } },
     { text: 'beat the guards at the gate', test: { beat: 'village', camp: 0 } },
     { text: 'free the square', test: { beat: 'village', camp: 1 } },
-    { text: 'win back the boats', test: { beat: 'village', camp: 2 } },
+    { text: 'beat Sorgan of the two knives', test: { beat: 'village', camp: 2 } },
     { text: 'fight with the daggers: 2', test: { did: 'daggers' }, extra: true },
     { text: 'speak to Ise by the boats', test: { meet: 'ise', at: 'village' } },
     { text: 'speak to Kiku', test: { meet: 'kiku', at: 'village' } },
@@ -57,7 +57,7 @@ export const CHAPTERS: readonly Chapter[] = [
     { text: 'open the cage', test: { work: 'harbour', kind: 'free' } },
     { text: 'speak to Goro', test: { meet: 'goro', at: 'harbour' } },
     { text: 'burn the ships', test: { work: 'harbour', kind: 'burn' } },
-    { text: 'beat everyone who comes', test: { beat: 'harbour' } },
+    { text: 'beat Dorben, the shipmaster', test: { beat: 'harbour' } },
     { text: 'a bow lies up in the tower', test: { own: 'bow', at: 'harbour' }, extra: true },
   ] },
   { title: 'The spear on the shore', night: 3, steps: [
@@ -78,7 +78,7 @@ export const CHAPTERS: readonly Chapter[] = [
     { text: 'clear the stair', test: { beat: 'temple', camp: 0 } },
     { text: 'speak to Enshin', test: { meet: 'enshin', at: 'temple' } },
     { text: 'strike the great bell', test: { work: 'temple' } },
-    { text: 'hold the yard, three waves', test: { beat: 'temple' } },
+    { text: 'hold the yard, and beat Juntei', test: { beat: 'temple' } },
     { text: 'speak to Kaku', test: { meet: 'kaku', at: 'temple' } },
   ] },
   { title: 'The river bend', night: 6, steps: [
@@ -89,13 +89,13 @@ export const CHAPTERS: readonly Chapter[] = [
     { text: 'speak to Hana', test: { meet: 'hana', at: 'river' } },
     { text: 'three upgrades in all', test: { gear: 3 }, extra: true },
   ] },
-  { title: 'The white falls', night: 6, steps: [
+  { title: 'The headsman', night: 6, steps: [
     { text: 'follow the prisoners', test: { go: 'falls' } },
     { text: 'beat the first guards', test: { beat: 'falls', camp: 0 } },
     { text: 'open the first cage', test: { work: 'falls', nr: 0 } },
     { text: 'beat the men at the fire', test: { beat: 'falls', camp: 1 } },
     { text: 'open the second cage', test: { work: 'falls', nr: 1 } },
-    { text: 'beat the last guards', test: { beat: 'falls', camp: 2 } },
+    { text: 'beat Kharga the headsman', test: { beat: 'falls', camp: 2 } },
     { text: 'open the last cage', test: { work: 'falls', nr: 2 } },
     { text: 'speak to Sada', test: { meet: 'sada', at: 'falls' } },
   ] },

@@ -26,6 +26,11 @@ const MANNERS: Record<Exclude<KindName, 'toma' | 'swordsman' | 'spearman'>, Mann
   thrower: { idle: 'thrower', walk: 'keep', scale: 0.96, wide: 1, ready: 'thrower' },
   naidan: { idle: 'spear', walk: 'keep', scale: 1.1, wide: 1.17, ready: 'spearReady', cover: 'spearCover' },
   masanari: { idle: 'proud', walk: 'hilt', scale: 1.05, wide: 1.03 },
+  sorgan: { idle: 'proud', walk: 'free', scale: 1.02, wide: 0.97, ready: 'daggerReady', cover: 'daggerCover', arms: 'daggers' },
+  dorben: { idle: 'spear', walk: 'keep', scale: 1.1, wide: 1.24, ready: 'spearReady', cover: 'spearCover' },
+  ironFace: { idle: 'brute', walk: 'keep', scale: 1.16, wide: 1.24, ready: 'brute', cover: 'bruteCover' },
+  juntei: { idle: 'chuckReady', walk: 'keep', scale: 1.09, wide: 1.14, ready: 'chuckReady', cover: 'chuckCover', arms: 'nunchucks' },
+  kharga: { idle: 'brute', walk: 'keep', scale: 1.14, wide: 1.16, ready: 'guardHigh', cover: 'block' },
   arslan: { idle: 'heavy', walk: 'hilt', scale: 1.07, wide: 1.08, ready: 'sabreReady', cover: 'sabreCover' },
 };
 export const figure = (kind: KindName, solids = new Solids(flat)): Figure =>

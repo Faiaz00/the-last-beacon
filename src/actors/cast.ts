@@ -8,6 +8,7 @@ import { band, bedroll, bottle, buckle, chain, coil, cords, elbows, knees, knot,
 import type { RibbonDef } from './ribbons';
 import { Bone, REST } from './skeleton';
 
+import { CAPTAINS, fullArmour, type Captain } from './captains';
 import { FOLK, type Folk } from './folk';
 import { cloth, fur, leather, lames, iron, skinOf, wood, UP, ring, sleeves, apron, arms, bareTorso, bracers, hands, legs, skirt, belt, shoulders, hairCap, strap, spear, pointedHelmet, neckGuard, quiet, tail } from './garments';
 
@@ -120,32 +121,6 @@ function buildKiku(): Body {
     tail(Bone.head, V(0.09, 1.66, 0.02), V(0.3, -1, 0), 0.24, 0.016, 0xc4502c, 0.8), tail(Bone.head, V(-0.09, 1.66, 0.02), V(-0.3, -1, 0), 0.24, 0.016, 0xc4502c, 0.8),
     tail(Bone.hips, V(-0.02, 1.02, -0.145), V(0, -1, -0.5), 0.34, 0.06, 0xc4502c, 0.65), tail(Bone.hips, V(0.04, 1.02, -0.145), V(0.3, -1, -0.5), 0.27, 0.055, 0xa84224, 0.65),
   ], 'small', 'free', 0.79, 0.98);
-}
-
-/** Full plate of the old kind: the skirt, sleeves and shins a complete armour has. */
-function fullArmour(b: MeshBuilder, plates: Paint, under: Paint, cord: Paint, trim: Paint): void {
-  const lace: Lace = { cord, edge: trim, n: 5 };
-  torso(b, [[0.92, 0.17, 0.138], [1.05, 0.16, 0.13], [1.3, 0.19, 0.14], [1.42, 0.165, 0.11], [1.475, 0.1, 0.08], [1.505, 0.07, 0.064]], under, 20);
-  torso(b, [[0.985, 0.176, 0.142], [1.05, 0.176, 0.142], [1.13, 0.184, 0.148], [1.22, 0.2, 0.158], [1.31, 0.215, 0.166], [1.38, 0.206, 0.152], [1.41, 0.18, 0.13]], plates, 30, 2.7);
-  b.bind(Bone.chest);
-  b.tube([ring(1.4, 0.186, 0.137), ring(1.425, 0.17, 0.122)], trim, { sides: 26 });
-  sleeves(b, under, { to: 1.5, wide: 1.02 });
-  cords(b, [[1.04, 0.178, 0.144], [1.13, 0.184, 0.148], [1.22, 0.2, 0.158], [1.31, 0.215, 0.166], [1.38, 0.206, 0.152]], [0.05, 0.11, 0.17, 0.33, 0.39, 0.45, 0.56, 0.64, 0.72, 0.8, 0.88, 0.95], cord, 0.02, 2.7);
-  band(b, 1.045, 0.182, 0.148, 0.03, trim, 2.7);
-  bracers(b, plates);
-  ties(b, 'arm', [[1.36, 0.056], [1.86, 0.047]], cord);
-  elbows(b, trim, 0.046);
-  throat(b, plates, trim);
-  thighs(b, plates, lace, 0.15);
-  for (const s of [1, -1]) knot(b, V(0.27 * s, 1.47, 0.11), { bones: [s > 0 ? Bone.armL : Bone.armR, Bone.chest], weights: [0.62, 0.38] }, cord, 0.045);
-  shoulders(b, plates, 0.36, 0.4, 0.11, [1, -1], lace);
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * TAU;
-    const out = V(Math.sin(a), 0, Math.cos(a));
-    const side = Math.sin(a) > 0.25 ? Bone.thighL : Math.sin(a) < -0.25 ? Bone.thighR : Bone.hips;
-    plate(b, V(out.x * 0.186, 0.99, out.z * 0.156), out, 0.18, 0.36, 0.11, plates, mix(Bone.hips, side, 0.4), 0.1, lace);
-  }
-  belt(b, cord, 1.0, 0.055, 1.02);
 }
 
 /** Masanari: complete black armour, horned helmet, very straight. */
@@ -624,7 +599,7 @@ function buildVeteran(): Body {
   return { ...body, manner: { ...body.manner, ready: 'twin', cover: 'sabreCover' } };
 }
 
-export type Who = 'toma' | 'ise' | 'seoyun' | 'kiku' | 'masanari' | 'arslan' | 'naidan' | 'swordsman' | 'shield' | 'spearman' | 'archer' | 'marksman' | 'brute' | 'thrower' | 'veteran' | Folk;
+export type Who = 'toma' | 'ise' | 'seoyun' | 'kiku' | 'masanari' | 'arslan' | 'naidan' | 'swordsman' | 'shield' | 'spearman' | 'archer' | 'marksman' | 'brute' | 'thrower' | 'veteran' | Captain | Folk;
 
 export const CAST: Record<Who, { name: string; build: (worn?: number, arms?: readonly Arms[]) => Body }> = {
   toma: { name: 'Toma', build: buildToma },
@@ -642,5 +617,6 @@ export const CAST: Record<Who, { name: string; build: (worn?: number, arms?: rea
   brute: { name: 'Brute', build: buildBrute },
   thrower: { name: 'Fire thrower', build: buildFireThrower },
   veteran: { name: 'Veteran', build: buildVeteran },
+  ...CAPTAINS,
   ...FOLK,
 };

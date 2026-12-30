@@ -1,6 +1,7 @@
 import { Bone, Extra } from '../actors/skeleton';
 import type { Guard } from './movement';
-import type { Edge } from './weapons';
+import { CAPTAIN_KINDS, type CaptainName } from './captains';
+import type { Arms, Edge } from './weapons';
 
 /** A string of attacks: which moves, from how far, how often, and how long the later ones may be held back. */
 export interface Plan {
@@ -45,6 +46,8 @@ export interface Kind {
   steady?: number;
   phases?: readonly Phase[];
   title?: string;
+  /** Which of Toma's weapons his sounds like. */
+  arms?: Arms;
   /** Shoots: how near he lets anybody come, and from how far he likes it best. */
   range?: readonly [number, number];
   /** Sees this many times as far as others. */
@@ -53,10 +56,11 @@ export interface Kind {
   learns?: boolean;
 }
 
-export type KindName = 'toma' | 'swordsman' | 'spearman' | 'veteran' | 'brute' | 'archer' | 'thrower' | 'marksman' | 'naidan' | 'masanari' | 'arslan';
+export type KindName = 'toma' | 'swordsman' | 'spearman' | 'veteran' | 'brute' | 'archer' | 'thrower' | 'marksman' | 'naidan' | 'masanari' | 'arslan' | CaptainName;
 const main = (from: number, to: number): Edge => ({ bone: Bone.weapon, from, to });
 
 export const KINDS: Record<KindName, Kind> = {
+  ...CAPTAIN_KINDS,
   toma: { name: 'Toma', health: 100, posture: 100, mail: 0, weak: null, edges: [main(0.16, 0.96)], ring: [0, 0], plans: [], patience: [0, 0], cover: 0, back: 0, rush: 'running', riposte: 0 },
   swordsman: {
     name: 'Swordsman', health: 60, posture: 105, mail: 0, weak: 'middle', edges: [main(0.14, 0.9)], ring: [2.5, 3.4],
@@ -97,7 +101,7 @@ export const KINDS: Record<KindName, Kind> = {
     patience: [16, 50], cover: 0.78, back: 0.14, rush: 'sabreLeap', riposte: 0.75, steady: 0.35, learns: true,
   },
   brute: {
-    name: 'Brute', health: 124, posture: 215, mail: 0.3, weak: 'high', edges: [main(0.3, 1.02)], ring: [2.6, 3.6],
+    name: 'Brute', arms: 'club', health: 124, posture: 215, mail: 0.3, weak: 'high', edges: [main(0.3, 1.02)], ring: [2.6, 3.6],
     plans: [
       { moves: ['clubSlam'], from: 0, to: 2.9, weight: 1.8 },
       { moves: ['clubSwipe', 'clubSlam'], from: 0, to: 2.6, weight: 2.2, delay: [0, 16] },

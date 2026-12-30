@@ -1,6 +1,7 @@
 import { ARMS } from '../src/content/weapons';
 import { describe, expect, it } from 'vitest';
 import { Figure } from '../src/actors/actor';
+import { CAPTAINS } from '../src/actors/captains';
 import { CAST, type Who } from '../src/actors/cast';
 import { Ribbons } from '../src/actors/ribbons';
 import { Bone } from '../src/actors/skeleton';
@@ -12,7 +13,7 @@ import { Solids } from '../src/world/solids';
 import { Wind } from '../src/world/wind';
 
 const everyone = Object.keys(CAST) as Who[];
-const people: Who[] = ['toma', 'ise', 'seoyun', 'kiku', 'masanari', 'arslan', 'naidan', 'veteran'];
+const people: Who[] = ['toma', 'ise', 'seoyun', 'kiku', 'masanari', 'arslan', 'naidan', 'veteran', ...(Object.keys(CAPTAINS) as Who[])];
 
 describe('the cast', () => {
   it('stays inside the triangle budget', () => {

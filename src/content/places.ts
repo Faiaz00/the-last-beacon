@@ -167,7 +167,7 @@ export const PLACES: Record<PlaceId, Place> = {
     bounds: { x: 0, z: -3, r: 38 },
   },
   river: {
-    id: 'river', danger: 2, name: 'River bend', note: 'the maples do not know there is a war', map: [204, 72], scene: riverBend,
+    id: 'river', danger: 4, name: 'River bend', note: 'the maples do not know there is a war', map: [204, 72], scene: riverBend,
     enemies: ['spearman', 'swordsman', 'veteran', 'swordsman', 'spearman', 'swordsman', 'spearman', 'swordsman', 'veteran', 'archer', 'archer'],
     camps: [
       { title: 'The water carriers', who: [{ enemy: 0, x: -6.2, z: 1.2, heading: -2.4 }, { enemy: 1, x: -8.4, z: -1.2, heading: 1.2, walk: [[-8.4, -1.2], [-11.5, 3.5]] }], line: 'Drop the buckets. Drop them!', farewell: 'They were only thirsty.' },
@@ -195,11 +195,11 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   ridge: {
     id: 'ridge', danger: 3, name: 'Pampas ridge', note: 'grass high enough to hide a man who is willing to kneel', map: [148, 34], scene: ridge,
-    enemies: ['swordsman', 'swordsman', 'spearman', 'veteran', 'brute', 'marksman', 'archer', 'thrower'],
+    enemies: ['swordsman', 'swordsman', 'spearman', 'veteran', 'ironFace', 'marksman', 'archer', 'thrower'],
     camps: [
       { title: 'Two on the crest', who: [{ enemy: 0, x: crest(-14), z: -14, heading: 0.4, walk: [[crest(-14), -14], [crest(-5) + 3, -5]] }, { enemy: 1, x: crest(-19) - 2.4, z: -19, heading: 2.2 }], line: 'The grass moved. That was not the wind.', farewell: 'It was not the wind.' },
       { title: 'The lookout', who: [{ enemy: 2, x: crest(-33) + 1.2, z: -33, heading: Math.PI, walk: [[crest(-33) + 1.2, -33], [crest(-40), -40]] }, { enemy: 3, x: crest(-37) - 2.2, z: -37, heading: 0.2 }], line: 'Below you, everything burns. Look at it.', farewell: 'I looked.' },
-      { title: 'The iron face', gives: 'club', key: 'bronzeKey', who: [{ enemy: 4, x: crest(-50.5), z: -50.5, heading: 0 }], line: 'Mm.', farewell: 'He never said his name.' },
+      { title: 'The iron face', gives: 'club', boss: true, key: 'bronzeKey', who: [{ enemy: 4, x: crest(-50.5), z: -50.5, heading: 0 }], line: 'Mm.', farewell: 'He never said his name.' },
       { title: 'Eyes on the ridge', needs: 'bow', who: [{ enemy: 5, x: crest(-40) - 6.6, z: -39.6, up: 5.6, heading: 0, hold: true }, { enemy: 6, x: crest(-29) + 3.4, z: -29, heading: 0.3 }, { enemy: 7, x: crest(-45) + 1.4, z: -45, heading: 0.1 }], line: 'Let him come up. The wind is with us.', farewell: 'The wind is with nobody.' },
     ],
     exits: [{ to: 'river', x: crest(24) + 0.4, z: 24, heading: Math.PI }, { to: 'shallows', x: crest(-26) - 25, z: -26, heading: E }, { to: 'temple', x: crest(-50) - 21, z: -50, heading: E }, { to: 'cape', x: crest(-66), z: -66, heading: 0 }],
@@ -219,11 +219,11 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   village: {
     id: 'village', danger: 2, name: 'The fishing village', note: 'rain, smoke, and nobody at the nets', map: [92, 84], scene: village,
-    enemies: ['swordsman', 'spearman', 'brute', 'swordsman', 'veteran', 'spearman', 'swordsman', 'spearman', 'swordsman', 'veteran', 'archer', 'archer', 'thrower'],
+    enemies: ['swordsman', 'spearman', 'brute', 'swordsman', 'sorgan', 'spearman', 'swordsman', 'spearman', 'swordsman', 'veteran', 'archer', 'archer', 'thrower'],
     camps: [
       { title: 'The gate', who: [{ enemy: 0, x: 13, z: 3.5, heading: -1.9 }, { enemy: 1, x: 14.2, z: -0.6, heading: 2.9 }], line: 'The village is closed. So is the sea.', farewell: 'Open.' },
       { title: 'The square', who: [{ enemy: 2, x: -4.6, z: 0.8, heading: 1.5 }, { enemy: 3, x: -1.6, z: 1.8, heading: -2, walk: [[-1.6, 1.8], [-6.4, -2.6]] }], line: 'Break him. Mind the pots.', farewell: 'You can come out now.' },
-      { title: 'The boats', gives: 'daggers', who: [{ enemy: 4, x: -11.3, z: -10.8, heading: 0.6, walk: [[-11.3, -10.8], [-6.2, -10.4]] }, { enemy: 5, x: -15.6, z: -2.2, heading: 0.8 }], line: 'He wants the boats. Burn them if I fall.', farewell: 'The boats still float. Good.', fakes: 1 },
+      { title: 'Sorgan of the Two Knives', gives: 'daggers', boss: true, who: [{ enemy: 4, x: -11.3, z: -10.8, heading: 0.6 }, { enemy: 5, x: -15.6, z: -2.2, heading: 0.8 }], line: 'You want the boats? Come and ask my two friends here.', last: 'Take them, then. They were never mine either.', farewell: 'The boats still float. Good.' },
       { title: 'The net loft', tower: true, who: [{ enemy: 6, ...on(TOWERS.village, 0, 0.6, 0.2, 0.3) }], line: 'The nets are ours now. So is the roof.', farewell: 'They kept the nets dry, at least.' },
       { title: 'The sleepers', key: 'bronzeKey', tower: true, who: [{ enemy: 7, ...on(TOWERS.village, 1, -0.5, -1.9, 0.1) }, { enemy: 8, ...on(TOWERS.village, 1, 1.2, 1.6, 0.5) }], line: 'Up! He is on the stairs!', farewell: 'They can sleep now.' },
       { title: 'The drummer', key: 'goldKey', tower: true, who: [{ enemy: 9, ...on(TOWERS.village, 2, 0.2, -0.9, 0) }], line: 'One stroke on this and the whole bay hears it.', farewell: 'He never lifted the stick.' },
@@ -386,12 +386,12 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   harbour: {
     id: 'harbour', danger: 3, name: 'The black ships', note: 'three ships, and the men who were chained to them', map: [34, 76], scene: harbour,
-    enemies: ['swordsman', 'spearman', 'spearman', 'swordsman', 'veteran', 'swordsman', 'brute', 'veteran', 'spearman', 'spearman', 'swordsman', 'veteran', 'spearman', 'brute', 'marksman', 'archer', 'thrower'],
+    enemies: ['swordsman', 'spearman', 'spearman', 'swordsman', 'veteran', 'swordsman', 'dorben', 'veteran', 'spearman', 'spearman', 'swordsman', 'veteran', 'spearman', 'brute', 'marksman', 'archer', 'thrower'],
     camps: [
       { title: 'The quay guard', who: [{ enemy: 0, x: 3.4, z: 3.6, heading: 2.6 }, { enemy: 1, x: -5.6, z: 1.6, heading: 0.9, walk: [[-5.6, 1.6], [8.4, 0.6]] }], line: 'No boats go out tonight.', farewell: 'Three will. A short way.' },
       { title: 'The first alarm', waits: true, who: [{ enemy: 2, x: -23.6, z: 8.2, heading: 1.6 }, { enemy: 3, x: -22, z: 5.4, heading: 1.4 }], line: 'Fire! Fire on the water!', farewell: 'It is on the water. Let it stay there.' },
       { title: 'The second alarm', waits: true, who: [{ enemy: 4, x: 7.4, z: 15.4, heading: 3 }, { enemy: 5, x: 9.6, z: 16, heading: 3 }], line: 'He is on the planks! Cut him off!', farewell: 'I can swim. They could not.' },
-      { title: 'The whole harbour', waits: true, who: [{ enemy: 6, x: -4.6, z: 17.2, heading: 3 }, { enemy: 7, x: -2, z: 18, heading: 3 }, { enemy: 8, x: 0.4, z: 17.2, heading: 3 }], line: 'All of them. Wake all of them!', farewell: 'Three ships less. Naidan can see that from the shallows. Let him.', fakes: 1 },
+      { title: 'Dorben, Master of the Ships', boss: true, waits: true, who: [{ enemy: 6, x: -4.6, z: 17.2, heading: 3 }, { enemy: 7, x: -2, z: 18, heading: 3 }, { enemy: 8, x: 0.4, z: 17.2, heading: 3 }], line: 'Who lit that? Who lit that! I will break him over my knee!', last: 'Now I have no ship to go home in.', farewell: 'Three ships less. Naidan can see that from the shallows. Let him.' },
       { title: 'The armoury', tower: true, who: [{ enemy: 9, ...on(TOWERS.harbour, 0, 0.6, 0.6, 0.2) }], line: 'Those spears are counted!', farewell: 'One short.' },
       { title: 'The tally room', tower: true, who: [{ enemy: 10, ...on(TOWERS.harbour, 1, -0.5, -2, 0) }, { enemy: 11, ...on(TOWERS.harbour, 1, 1.6, 1.8, 0.5) }], line: 'He is inside. How is he inside?', farewell: 'Through the window, like the rain.' },
       { title: 'The late watch', key: 'bronzeKey', tower: true, who: [{ enemy: 12, ...on(TOWERS.harbour, 2, 0.5, -2, 0) }], line: 'I only just lay down.', farewell: 'Lie down, then.' },
@@ -422,12 +422,12 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   temple: {
     id: 'temple', danger: 4, name: 'The temple in the snow', note: 'one bell, and every village in the snow would hear it', map: [104, 16], scene: temple,
-    enemies: ['veteran', 'spearman', 'swordsman', 'spearman', 'veteran', 'swordsman', 'brute', 'veteran', 'spearman', 'spearman', 'veteran', 'swordsman', 'veteran', 'archer', 'thrower', 'marksman'],
+    enemies: ['veteran', 'spearman', 'swordsman', 'spearman', 'veteran', 'swordsman', 'juntei', 'veteran', 'spearman', 'spearman', 'veteran', 'swordsman', 'veteran', 'archer', 'thrower', 'marksman'],
     camps: [
       { title: 'The stair guard', who: [{ enemy: 0, x: -1.8, z: 9.6, heading: 0.2 }, { enemy: 1, x: 2.2, z: 7, heading: -0.3, walk: [[2.2, 7], [1.4, 12.4]] }], line: 'The monks are praying. Go and pray somewhere else.', farewell: 'I was never good at it.' },
       { title: 'The first wave', waits: true, then: 2, who: [{ enemy: 2, x: -1.6, z: 15.4, heading: Math.PI }, { enemy: 3, x: 1.8, z: 15.2, heading: Math.PI }], line: 'Who touched the bell?', farewell: 'I did.' },
       { title: 'The second wave', waits: true, then: 3, who: [{ enemy: 4, x: -2, z: 14, heading: Math.PI }, { enemy: 5, x: 2.2, z: 14.4, heading: Math.PI }], line: 'Stop that sound!', farewell: 'It stops when it is finished.' },
-      { title: 'The third wave', gives: 'nunchucks', waits: true, who: [{ enemy: 6, x: 0, z: 14.6, heading: Math.PI }, { enemy: 7, x: -1.5, z: 16.4, heading: Math.PI }, { enemy: 8, x: 1.5, z: 16.3, heading: Math.PI }], line: 'Tear it down. Tear all of it down!', farewell: 'The whole island has heard it now.', fakes: 1 },
+      { title: 'Juntei, who opened the Gate', gives: 'nunchucks', boss: true, waits: true, who: [{ enemy: 6, x: 0, z: 14.6, heading: Math.PI }, { enemy: 7, x: -1.5, z: 16.4, heading: Math.PI }, { enemy: 8, x: 1.5, z: 16.3, heading: Math.PI }], line: 'I swept this yard for twenty years. Get away from my bell!', last: 'It does sound well. I had forgotten.', farewell: 'The whole island has heard it now.' },
       { title: 'The gatekeeper', tower: true, who: [{ enemy: 9, ...on(TOWERS.temple, 0, 0.6, 0.6, 0.2) }], line: 'Shoes off or head off. Choose.', farewell: 'He was wearing his.' },
       { title: 'The guest cells', tower: true, who: [{ enemy: 10, ...on(TOWERS.temple, 1, -0.5, -2, 0) }], line: 'The monks said nobody comes up here.', farewell: 'The monks were being kind.' },
       { title: 'The relic guard', tower: true, who: [{ enemy: 11, ...on(TOWERS.temple, 2, 0.5, -2, 0) }], line: 'You smell of snow.', farewell: 'It was open. I came in.' },
@@ -459,12 +459,12 @@ export const PLACES: Record<PlaceId, Place> = {
     bounds: { x: 0, z: 5, r: 34 },
   },
   falls: {
-    id: 'falls', danger: 3, name: 'The white falls', note: 'three prisoners, and nobody to hear them', map: [182, 101], scene: gorge,
-    enemies: ['spearman', 'swordsman', 'swordsman', 'spearman', 'veteran', 'brute', 'swordsman', 'swordsman', 'spearman', 'swordsman', 'brute', 'archer', 'archer', 'thrower'],
+    id: 'falls', danger: 4, name: 'The white falls', note: 'three prisoners, and nobody to hear them', map: [182, 101], scene: gorge,
+    enemies: ['spearman', 'swordsman', 'swordsman', 'spearman', 'kharga', 'brute', 'swordsman', 'swordsman', 'spearman', 'swordsman', 'brute', 'archer', 'archer', 'thrower'],
     camps: [
       { title: 'The first cage', who: [{ enemy: 0, x: -7.4, z: 8.8, heading: 0.4 }, { enemy: 1, x: -9.4, z: 3.6, heading: 1, walk: [[-9.4, 3.6], [-6.4, 0.4]] }], line: 'You there! Prisoners go on the left!', farewell: 'Stay where you are, grandmother. I have the pin.' },
       { title: 'The cook fire', who: [{ enemy: 2, x: 9.2, z: -3.4, heading: -1.2 }, { enemy: 3, x: 10.4, z: -9.6, heading: -0.7 }], line: 'Did you hear something? I never hear anything here.', farewell: 'The soup is still warm.' },
-      { title: 'The white water', gives: 'great', key: 'bronzeKey', who: [{ enemy: 4, x: -9.4, z: -15.4, heading: 0.5 }, { enemy: 5, x: -7.6, z: -18.6, heading: 0.2 }, { enemy: 6, x: -11.4, z: -13, heading: 0.9, walk: [[-11.4, -13], [-8.8, -9.4]] }], line: 'The small one bites. We kept her for last.', farewell: 'So do I.', fakes: 1 },
+      { title: 'Kharga, the Headsman', gives: 'great', boss: true, key: 'bronzeKey', who: [{ enemy: 4, x: -9.4, z: -15.4, heading: 0.5 }, { enemy: 5, x: -7.6, z: -18.6, heading: 0.2 }, { enemy: 6, x: -11.4, z: -13, heading: 0.9, walk: [[-11.4, -13], [-8.8, -9.4]] }], line: 'The small one bites. I kept her for last.', last: 'That was a clean cut. Who taught you?', farewell: 'I bite too.' },
       { title: 'The mill guard', tower: true, who: [{ enemy: 7, ...on(TOWERS.falls, 0, -1.1, 0.9, 0.2) }], line: 'Speak up! The water!', farewell: 'He never heard the door.' },
       { title: 'The grain floor', tower: true, who: [{ enemy: 8, ...on(TOWERS.falls, 1, -0.5, -1.9, 0) }, { enemy: 9, ...on(TOWERS.falls, 1, 1.5, 1.7, 0.5) }], line: 'The window! Who left the window?', farewell: 'Somebody always does.' },
       { title: 'The big one upstairs', tower: true, who: [{ enemy: 10, ...on(TOWERS.falls, 2, 0.2, -0.6, 0) }], line: 'Stairs. They made me climb stairs.', farewell: 'He could have stayed down.' },

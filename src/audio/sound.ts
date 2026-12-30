@@ -80,7 +80,7 @@ export class Sound {
     this.was.clear();
     this.play = play;
     const { events } = play.fight;
-    const weapon = (f: Fighter): Parameters<typeof V.whoosh>[0] => (f.team === 0 ? f.arms : f.kind.range ? 'bow' : f.kind.edges.length > 1 ? 'spear' : f.kind.name === 'Brute' ? 'club' : 'sword');
+    const weapon = (f: Fighter): Parameters<typeof V.whoosh>[0] => (f.team === 0 ? f.arms : f.kind.arms ?? (f.kind.range ? 'bow' : f.kind.edges.length > 1 ? 'spear' : 'sword'));
     const deep = (f: Fighter): number => (f.team === 0 ? 1.08 : 1.12 - 0.22 * (f.figure.manner.wide ?? 1));
     this.offs = [
       events.on('swing', ({ who }) => {

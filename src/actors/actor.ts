@@ -31,9 +31,10 @@ export class Figure {
   constructor(readonly manner: Manner, protected readonly solids: Solids, waterLevel: (x: number, z: number) => number) {
     this.mover = new Mover(solids, waterLevel);
     this.animator = new Animator(manner);
+    this.flail = manner.arms === 'nunchucks' ? new Flail() : null;
   }
 
-  private flail: Flail | null = null;
+  private flail: Flail | null;
   /** How hard a blow pulls the free stick straight, 0 to 1. */
   whip = 0;
 

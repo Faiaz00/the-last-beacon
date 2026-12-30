@@ -60,7 +60,7 @@ export const foeDamage = (danger: number): number => 1 + DANGER.damage * (danger
 export const foeMail = (mail: number, danger: number): number => Math.min(DANGER.most, mail + DANGER.mail * (danger - 1));
 
 /** Coins on a man, before danger adds to it. */
-export const PURSE: Record<Exclude<KindName, 'toma'>, number> = { swordsman: 11, spearman: 11, veteran: 26, brute: 32, archer: 16, thrower: 22, marksman: 44, naidan: 130, masanari: 130, arslan: 160 };
+export const PURSE: Record<Exclude<KindName, 'toma'>, number> = { swordsman: 11, spearman: 11, veteran: 26, brute: 32, archer: 16, thrower: 22, marksman: 44, naidan: 130, masanari: 130, arslan: 160, sorgan: 70, dorben: 80, ironFace: 100, juntei: 90, kharga: 100 };
 export const CAMP_COINS = 15;
 /** On top of that, for every stroke of the seal after the first. */
 export const STROKE_COINS = 4;
