@@ -27,7 +27,7 @@ const ALL = { yard: [0, 1, 2, 3], river: [0, 1, 2], ridge: [0, 1, 2], village: [
 const parts = {
   /** Opens every cage, burns every ship and rings the bell, and sees who comes. */
   async works() {
-    for (const [id, order] of [['harbour', [3, 0, 1, 2]], ['temple', [0]], ['falls', [0, 1, 2]]]) {
+    for (const [id, order] of [['harbour', [3, 0, 1, 2]], ['temple', [0]], ['falls', [0, 1, 2]], ['cave', [0]], ['fort', [0, 1]], ['horde', [0, 1, 2]]]) {
       const { page, put, check, shot, wait } = await open(null, saved({ at: id, visited: ['yard', id], cleared: ALL, health: 160 }));
       const beat = () => page.evaluate(() => { const { play } = window.beacon; play.bout.camps.forEach((c, n) => { if (!c.waits || play.fight.hunters().length) for (const w of c.who) { const f = play.fight.fighters[w.enemy + 1]; if (!f.away) { f.health = 0; f.away = true; } } }); });
       const look = () => page.evaluate(() => { const { play } = window.beacon; return { place: play.roam.place.id, prompt: play.hud.prompt?.text ?? null, near: play.fight.fighters.slice(1).filter((f) => !f.away).length, left: play.roam.place.camps.filter((c, n) => !c.needs && !play.bout.cleared.has(n)).length, taken: [...play.journey.taken], phase: play.bout.phase }; });

@@ -6,9 +6,12 @@ import type { FallDef } from '../world/falls';
 import type { LifeDef } from '../world/life';
 import type { SceneDef } from '../world/scene';
 import type { Solids } from '../world/solids';
-import { arrows, bale, barrel, barricade, basket, beds, bell, bridge, bucket, cairn, cart, cliff, clothLine, felt, grave, guardian, jar, jetty, lampPost, log, rag, sheaf, ship, slabs, spearRack, stump, table, target, tent, warDrum, wayside, wheelStand, woodpile, wreck } from './details';
+import { campFire, hearth, arrows, bale, barrel, barricade, basket, beds, bell, bridge, bucket, cairn, cart, cliff, clothLine, felt, grave, guardian, jar, jetty, lampPost, log, rag, sheaf, ship, slabs, spearRack, stump, table, target, tent, warDrum, wayside, wheelStand, woodpile, wreck } from './details';
 import type { FloraPatch } from './flora';
+import { CAVE } from './scenes/cave';
 import { FALLS } from './scenes/falls';
+import { FORT } from './scenes/fort';
+import { HORDE } from './scenes/horde';
 import type { Spring } from './springs';
 import { ICE_FALL, TERRACE } from './scenes/temple';
 import { bannerPole, boat, crate, drumTower, fence, gate, house, lantern, rack, rock } from './kit';
@@ -33,13 +36,6 @@ const pole = (b: MeshBuilder, solids: Solids, x: number, y: number, z: number): 
 /** Small camp fire with stones round it. */
 /** From the village street to the harbour road. */
 const HARBOUR_WAY = [[-14.4, 2.6], [-14.4, 11.2], [-19, 12.9], [-23.4, 12.8], [-23.8, 17.6], [-24, 25]] as const;
-const camp = (x: number, z: number, h: H, tall = 0.95): ReturnType<NonNullable<SceneDef['fires']>>[number] => ({
-  x, y: h(x, z) + 0.1, z, radius: 0.28, height: tall, letter: 0.17, flames: 90, smoke: 26, embers: 26,
-  light: { power: 4.6, reach: 13, falloff: 0.22, color: [1, 0.45, 0.14], lift: 0.5 },
-});
-const hearth = (b: MeshBuilder, x: number, z: number, h: H, rng: Rng): void => {
-  for (let i = 0; i < 9; i++) rock(b, x + Math.cos(i * 0.698) * 0.46, h(x, z) + 0.05, z + Math.sin(i * 0.698) * 0.46, 0.14, rng, 0x6a6660, 0.1);
-};
 
 const crest = (z: number): number => Math.sin(z * 0.021) * 11 + Math.sin(z * 0.05 + 1) * 3;
 const bend = (z: number): number => Math.sin(z * 0.13) * 3.2;
@@ -47,6 +43,9 @@ const ICY = [0xc4ccd4, 0xb0bac4, 0xd4dae0];
 const LANTERN = [0xffb860, 0xff9a4a, 0xffc878];
 
 export const DRESSING: Record<string, Dressing> = {
+  cave: CAVE,
+  fort: FORT,
+  horde: HORDE,
   yard: {
     room: [[-26, 17.5, 9]],
     falls: [{ x: -26, z: 18.6, top: 8.4, foot: 1.15, half: 1.9, turn: Math.PI, count: 900, ledges: [0.36, 0.7] }],
@@ -223,7 +222,7 @@ export const DRESSING: Record<string, Dressing> = {
       rag(b, 19.4, h(19.4, -8.4), -8.4, 0.4, 0x7a1f1a, 2.6);
       clothLine(b, 0.4, h(0.4, 18.6) + 1.9, 18.4, 3.4, h(3.4, 18.6) + 1.9, 18.9, 'strips', rng, [0xf0ead8]);
     },
-    fires: (h) => [camp(13.6, -8.2, h)],
+    fires: (h) => [campFire(13.6, -8.2, h)],
     flora: [
       { kind: 'litter', count: 1000, on: 'trees' }, { kind: 'autumnShrub', count: 34, on: 'grass' }, { kind: 'shrub', count: 18, on: 'grass' }, { kind: 'fern', count: 95, on: 'trees' }, { kind: 'lily', count: 170, on: 'grass', group: 10 },
       { kind: 'reed', count: 110, on: 'shore', group: 6 }, { kind: 'butterbur', count: 55, on: 'shore', group: 4 }, { kind: 'daisy', count: 70, on: 'grass', group: 6 }, { kind: 'bell', count: 60, on: 'grass', group: 6 },
@@ -276,7 +275,7 @@ export const DRESSING: Record<string, Dressing> = {
       clothLine(b, 9.6, h(9.6, -10.4) + 2.4, -10.4, 9.2, h(9.2, -13.6) + 2.4, -13.6, 'strips', rng, [0xfff4dc]);
       for (const [o, z, c] of [[-2.6, -20, 0x7a1f1a], [-6.6, -37.6, 0x7a1f1a], [4.2, -27.6, 0x2f4488], [-3, -49, 0x7a1f1a], [3.4, -63, 0x7a1f1a]] as const) rag(b, crest(z) + o, h(crest(z) + o, z), z, 0.35, c, 2.7);
     },
-    fires: (h) => [camp(crest(-35.4) + 3, -35.4, h, 1.1)],
+    fires: (h) => [campFire(crest(-35.4) + 3, -35.4, h, 1.1)],
     flora: [
       { kind: 'thistle', count: 170, on: 'grass', group: 5 }, { kind: 'heather', count: 150, on: 'edge', group: 6 }, { kind: 'daisy', count: 110, on: 'edge', group: 6 }, { kind: 'pineShrub', count: 34, on: 'grass' }, { kind: 'autumnShrub', count: 22, on: 'grass' }, { kind: 'reed', count: 70, on: 'shore', group: 5 }, { kind: 'lily', count: 60, on: 'grass', group: 7, at: [11, -16, 8] },
       { kind: 'litter', count: 120, on: 'open', colors: [0xc8a060, 0x9a7a4a] },
@@ -598,7 +597,7 @@ export const DRESSING: Record<string, Dressing> = {
       clothLine(b, -10.4, h(-10.4, 20.4) + 3.1, 20.4, -6.2, h(-6.2, 20.2) + 3.1, 20.2, 'strips', rng, [0xf0ead8]);
       for (const [x, z, c] of [[-14.2, 8.4, 0x7a1f1a], [11.2, -11.4, 0x7a1f1a], [-10.2, -20.8, 0x7a1f1a]] as const) rag(b, x, h(x, z), z, 0.4 + x, c, 2.7);
     },
-    fires: (h) => [camp(8.4, -7.4, h, 1.05), camp(-10.4, 9.4, h, 0.95), camp(-9.6, -20.2, h, 1.05)],
+    fires: (h) => [campFire(8.4, -7.4, h, 1.05), campFire(-10.4, 9.4, h, 0.95), campFire(-9.6, -20.2, h, 1.05)],
     flora: [
       { kind: 'fern', count: 110, on: 'trees' }, { kind: 'fern', count: 50, on: 'grass', group: 4 }, { kind: 'lily', count: 80, on: 'grass', group: 8 }, { kind: 'bell', count: 110, on: 'grass', group: 7 }, { kind: 'daisy', count: 90, on: 'edge', group: 6 },
       { kind: 'butterbur', count: 80, on: 'shore', group: 4 }, { kind: 'reed', count: 110, on: 'shore', group: 6 }, { kind: 'shrub', count: 40, on: 'grass' }, { kind: 'litter', count: 260, on: 'trees' },

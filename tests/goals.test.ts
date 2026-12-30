@@ -95,7 +95,7 @@ describe('the story', () => {
       }
       act(j, step.test);
     }
-    expect(order).toEqual(['yard', 'village', 'harbour', 'shallows', 'ridge', 'temple', 'river', 'falls', 'bamboo', 'beacon', 'cape']);
+    expect(order).toEqual(['yard', 'village', 'harbour', 'cave', 'shallows', 'ridge', 'temple', 'river', 'falls', 'fort', 'bamboo', 'beacon', 'horde', 'cape']);
     expect(order.length).toBe(PLACE_IDS.length);
     expect(goal(j, own())).toBeNull();
   });

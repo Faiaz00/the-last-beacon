@@ -11,6 +11,9 @@ import { beside, CLIMBS, climbs, roomFor, type Stand } from './climbs';
 import { boundary, edgeRope, signpost } from './kit';
 import { bamboo } from './scenes/bamboo';
 import { cape, CAPE_CAGES } from './scenes/cape';
+import { cave, DIVER } from './scenes/cave';
+import { fort, THROWERS } from './scenes/fort';
+import { horde, TACK } from './scenes/horde';
 import { well } from './springs';
 import { CAGES, gorge } from './scenes/falls';
 import { harbour, OIL, ROWER } from './scenes/harbour';
@@ -45,9 +48,10 @@ const TOWERS = {
   shallows: { x: -5, z: -35, turn: 0, half: 4, rooms: ['store', 'sleep', 'bare'], walls: 0xa89c84, timber: 0x4c4034, roof: 0x66604c, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
   bamboo: { x: 14.5, z: -12.5, turn: -0.95, half: 4, rooms: ['shrine', 'arms', 'bare'], walls: 0xc8c4a8, timber: 0x2e2a22, roof: 0x3a4438, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
   cape: { x: 15, z: -19.8, turn: -0.64, half: 4, rooms: ['guards', 'arms', 'bare'], walls: 0x9a7a68, timber: 0x3a1e18, roof: 0x4a2a26, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
+  fort: { x: 19.2, z: -17.6, turn: -0.83, half: 4, rooms: ['store', 'sleep', 'arms'], walls: 0x9a948a, timber: 0x3a2c20, roof: 0x4a4640, windows: [1], rods: true, lamps: [0, 1, 2], straw: true },
 } satisfies Record<string, Tower>;
 
-export type PlaceId = 'yard' | 'village' | 'river' | 'ridge' | 'shallows' | 'bamboo' | 'cape' | 'beacon' | 'harbour' | 'temple' | 'falls';
+export type PlaceId = 'yard' | 'village' | 'river' | 'ridge' | 'shallows' | 'bamboo' | 'cape' | 'beacon' | 'harbour' | 'temple' | 'falls' | 'cave' | 'fort' | 'horde';
 
 /** Where a path leaves, and where he stands when he comes in by it. */
 export interface Exit {
@@ -178,7 +182,7 @@ export const PLACES: Record<PlaceId, Place> = {
       { title: 'The river watch', tower: true, who: [{ enemy: 8, ...on(TOWERS.river, 2, -1.2, 0.6, 0.4) }], line: 'I saw you from the bend. I wanted to see whether you would dare.', farewell: 'He had the best view on the river.' },
       { title: 'Bows over the bend', needs: 'bow', who: [{ enemy: 9, ...up('river', 0) }, { enemy: 10, ...up('river', 1) }], line: 'He has a bow. Good. So have we.', farewell: 'They shot well. The river moved more than I did.' },
     ],
-    exits: [{ to: 'yard', x: -2, z: 21, heading: Math.PI }, { to: 'falls', x: -25.5, z: 6, heading: E }, { to: 'bamboo', x: -19.5, z: -19.5, heading: E * 0.7 }, { to: 'ridge', x: 24.5, z: -19, heading: -E * 0.75 }],
+    exits: [{ to: 'yard', x: -2, z: 21, heading: Math.PI }, { to: 'falls', x: -25.5, z: 6, heading: E }, { to: 'fort', x: -19.5, z: -19.5, heading: E * 0.7 }, { to: 'ridge', x: 24.5, z: -19, heading: -E * 0.75 }],
     finds: [{ what: 'riceBall', x: 8.4, z: 11.2 }, { what: 'smoke', x: 7.7, z: 11.8 }, { what: 'riceBall', x: -11.6, z: -12.6 }, { what: 'gourd', x: 17, z: -13.4 }],
     people: [
       {
@@ -261,7 +265,7 @@ export const PLACES: Record<PlaceId, Place> = {
       { title: 'The drying house', tower: true, who: [{ enemy: 1, ...on(TOWERS.shallows, 0, 0.6, 0.4, 0.2) }], line: 'This is where the fish go. You can go with them.', farewell: 'It smells the same as before.' },
       { title: 'The net menders', tower: true, who: [{ enemy: 2, ...on(TOWERS.shallows, 1, -0.5, -1.9, 0) }], line: 'I was told to mend these. I do not know how.', farewell: 'I would have shown him.' },
       { title: 'Bows over the beach', needs: 'bow', who: [{ enemy: 3, ...on(TOWERS.shallows, 2, 0, 3.4), hold: true }, { enemy: 4, ...up('shallows', 0) }, { enemy: 5, x: 2.4, z: -25.4, heading: 0 }], line: 'Wait until he is in the water. He is slow in the water.', farewell: 'I was slow. They were slower.' }],
-    exits: [{ to: 'village', x: 28.5, z: -20.5, heading: -E }, { to: 'ridge', x: -29.5, z: -19.5, heading: E }],
+    exits: [{ to: 'village', x: 28.5, z: -20.5, heading: -E }, { to: 'ridge', x: -29.5, z: -19.5, heading: E }, { to: 'cave', x: -18.5, z: -36, heading: 0 }],
     finds: [{ what: 'riceBall', x: 13, z: -18.4 }, { what: 'gourd', x: -14.6, z: -16.6 }],
     people: [
       {
@@ -277,7 +281,7 @@ export const PLACES: Record<PlaceId, Place> = {
     bounds: { x: 0, z: -9, r: 36 },
   },
   bamboo: {
-    id: 'bamboo', danger: 4, name: 'The bamboo grove', note: 'his own captain keeps this path clean', map: [248, 84], scene: bamboo, boss: 'masanari',
+    id: 'bamboo', danger: 4, name: 'The bamboo grove', note: 'his own captain keeps this path clean', map: [280, 80], scene: bamboo, boss: 'masanari',
     enemies: ['spearman', 'swordsman', 'masanari', 'spearman', 'veteran', 'archer', 'marksman'],
     camps: [
       { title: 'The sweepers', who: [{ enemy: 0, x: bend(13.6) - 0.7, z: 13.6, heading: 2.9 }, { enemy: 1, x: bend(10.6) + 0.8, z: 10.6, heading: Math.PI, walk: [[bend(10.6) + 0.8, 10.6], [bend(14) + 0.9, 14]] }], line: 'He said you would come. He said let you tire yourself.', farewell: 'I am not tired.' },
@@ -286,7 +290,7 @@ export const PLACES: Record<PlaceId, Place> = {
       { title: 'The sword room', tower: true, who: [{ enemy: 4, ...on(TOWERS.bamboo, 1, -0.5, -2, 0) }], line: 'He practises here. He lets us watch.', farewell: 'They watched well.' },
       { title: 'Bows in the bamboo', needs: 'bow', who: [{ enemy: 5, ...on(TOWERS.bamboo, 2, 0, 3.4), hold: true }, { enemy: 6, ...up('bamboo', 0) }], line: 'Do not move. You will not hear it.', farewell: 'I heard it.' },
     ],
-    exits: [{ to: 'river', x: bend(28.5), z: 28.5, heading: Math.PI - 0.38 }, { to: 'beacon', x: bend(-27.5), z: -27.5, heading: -0.38 }],
+    exits: [{ to: 'fort', x: bend(28.5), z: 28.5, heading: Math.PI - 0.38 }, { to: 'beacon', x: bend(-27.5), z: -27.5, heading: -0.38 }],
     finds: [{ what: 'riceBall', x: -6.3, z: 6.4 }, { what: 'salve', x: 6.6, z: -6.7 }],
     people: [
       {
@@ -311,7 +315,7 @@ export const PLACES: Record<PlaceId, Place> = {
       { title: 'The letter room', tower: true, who: [{ enemy: 4, ...on(TOWERS.cape, 1, -0.5, -2, 0) }], line: 'Do you know how long it takes to write to a khan?', farewell: 'He can start again.' },
       { title: 'The Noyan\'s bows', needs: 'bow', who: [{ enemy: 5, x: -22, z: -9.6, up: 5.6, heading: 0.9, hold: true }, { enemy: 6, ...on(TOWERS.cape, 2, 0, 3.4), hold: true }, { enemy: 7, x: 17.6, z: 1.4, heading: -1.2 }], line: 'One arrow for every step he takes.', farewell: 'I took more steps than they had arrows.' },
     ],
-    exits: [{ to: 'ridge', x: -29.5, z: 7.2, heading: E }, { to: 'beacon', x: 26.5, z: 9.4, heading: -E }],
+    exits: [{ to: 'ridge', x: -29.5, z: 7.2, heading: E }, { to: 'horde', x: 26.5, z: 9.4, heading: -E }],
     finds: [{ what: 'salve', x: -8.2, z: 6.8 }, { what: 'gourd', x: 10.6, z: 7.4 }, { what: 'riceBall', x: 18.4, z: -2.6 }],
     people: [
       {
@@ -356,7 +360,7 @@ export const PLACES: Record<PlaceId, Place> = {
       { title: 'They have seen the smoke', stand: true, waits: true, then: 3, who: [{ enemy: 7, x: 11, z: 15.6, heading: -2.5 }, { enemy: 8, x: 13.4, z: 14.2, heading: -2.4 }, { enemy: 9, x: 15, z: 11.8, heading: -2.2 }], line: 'Smoke on the hill! Put it out!', farewell: 'Burn. Burn faster.' },
       { title: 'From the cape', stand: true, waits: true, then: 4, who: [{ enemy: 10, x: -15.4, z: -6.6, heading: 1.4 }, { enemy: 11, x: -16.4, z: -9, heading: 1.3 }, { enemy: 12, x: -18, z: -7.4, heading: 1.3 }], line: 'It is one man! One!', farewell: 'One was enough.' },
       { title: 'The last of them', stand: true, waits: true, who: [{ enemy: 13, x: 12, z: 14.6, heading: -2.4 }, { enemy: 14, x: -15.6, z: -7, heading: 1.4 }, { enemy: 15, x: 14.4, z: 12.6, heading: -2.3 }], line: 'Throw earth on it! Throw yourselves on it!', farewell: 'Now they can see it.', fakes: 1 }],
-    exits: [{ to: 'bamboo', x: 0.6, z: 25, heading: Math.PI }, { to: 'cape', x: -24.5, z: 4, heading: E }],
+    exits: [{ to: 'bamboo', x: 0.6, z: 25, heading: Math.PI }, { to: 'horde', x: -24.5, z: 4, heading: E }],
     finds: [{ what: 'riceBall', x: -4.2, z: 0.8 }, { what: 'gourd', x: 5.2, z: -2 }],
     people: [
       {
@@ -398,14 +402,14 @@ export const PLACES: Record<PlaceId, Place> = {
       { title: 'The harbour master', tower: true, who: [{ enemy: 13, ...on(TOWERS.harbour, 3, 0.2, -1, 0) }], line: 'Every ship asks me first.', farewell: 'These ones did not ask.' },
       { title: 'Bows over the quay', needs: 'bow', who: [{ enemy: 14, x: 11.4, z: 12.8, up: 5.6, heading: 0.2, hold: true }, { enemy: 15, x: 1.2, z: -5.6, heading: 0.2 }, { enemy: 16, x: -20.6, z: -1.4, heading: 1.2 }], line: 'He took the bow! He took the bow from the box!', farewell: 'It was in a box. It should be on a back.' },
     ],
-    exits: [{ to: 'village', x: 30.5, z: 8.4, heading: -E }],
+    exits: [{ to: 'village', x: 30.5, z: 8.4, heading: -E }, { to: 'cave', x: -18, z: 30.5, heading: Math.PI }],
     finds: [{ what: 'salve', x: -20.4, z: 10.6 }, { what: 'gourd', x: 17.6, z: 9.4 }, { what: 'riceBall', x: -3.2, z: 10.4 }],
     people: [
       {
         who: 'goro', name: 'Goro', x: ROWER[0], z: ROWER[1], heading: E, gift: 'salve', held: { work: 3, pose: 'folded', to: [-6.2, 7.4] },
         talk: [
           { when: (f) => f.lit, lines: [['Goro', 'I can row by that. I could row by half of that.']] },
-          { when: (f) => f.beaten('harbour'), lines: [['Goro', 'Three ships less. My forty men are on their way to Kiku.'], ['Toma', 'What will they do now?'], ['Goro', 'Naidan heard the alarm. He waits for you in the shallows, north of the village.']] },
+          { when: (f) => f.beaten('harbour'), lines: [['Goro', 'Three ships less. My forty men want to row to Kiku. They cannot get past the point.'], ['Toma', 'What is at the point?'], ['Goro', 'A cave, and a woman with a bow. They call her the Heron. Behind the pines there is a path up to it.']] },
           { lines: [['Goro', 'Forty of us rowed those ships in chains. The others got away. I got a cage.'], ['Toma', 'There is a village with boats and nobody to row them.'], ['Goro', 'Then we row for them. But burn the three ships first, or they hunt us on the water.'], ['Goro', 'Oil stands at the end of every jetty. They will all come running.']] },
         ],
       },
@@ -478,7 +482,7 @@ export const PLACES: Record<PlaceId, Place> = {
         talk: [
           { when: (f) => f.lit, lines: [['Sada', 'I have seen that fire twice now. The first time I was as tall as Mio.']] },
           { passing: true, when: (f) => !f.worked('falls', 2), lines: [['Sada', 'You took your time.'], ['Toma', 'I am sorry, grandmother.'], ['Sada', 'Do not be sorry, be quick. Jiro is over the water, and the girl is up by the falls.']] },
-          { lines: [['Sada', 'All three of us. Good. Now listen. I saw the man who shows them our paths.'], ['Toma', 'Who is he?'], ['Sada', 'He wears your armour. They call him captain. He keeps the bamboo grove, below your beacon.'], ['Toma', 'Kuga Masanari. He gave me the order to stay at the fire.']] },
+          { lines: [['Sada', 'All three of us. Good. Now listen. I saw the man who shows them our paths.'], ['Toma', 'Who is he?'], ['Sada', 'He wears your armour. They call him captain. He keeps the bamboo grove, below your beacon.'], ['Sada', 'But the road goes through the old fort, and there is a man in that gate as wide as the gate.'], ['Toma', 'Kuga Masanari. He gave me the order to stay at the fire.']] },
         ],
       },
       {
@@ -500,6 +504,83 @@ export const PLACES: Record<PlaceId, Place> = {
     towers: [TOWERS.falls],
     chests: [{ x: -12, z: -23, turn: 0.4, rarity: 'common' }, { x: 12, z: -24, turn: -0.4, rarity: 'fine' }, { ...top(TOWERS.falls, 1.9, 3.1), rarity: 'rare', prize: { charm: 'gullFeather' } }],
     bounds: { x: 0, z: -1, r: 33 },
+  },
+  cave: {
+    id: 'cave', danger: 3, name: 'The drowned cave', note: 'the roof fell in long ago, and the Heron moved in', map: [24, 45], scene: cave,
+    enemies: ['swordsman', 'spearman', 'swordsman', 'veteran', 'yesui', 'archer', 'archer'],
+    camps: [
+      { title: 'The smugglers', who: [{ enemy: 0, x: 0.2, z: 8.4, heading: 0.2, walk: [[0.2, 8.4], [2.2, 13.4]] }, { enemy: 1, x: -4.6, z: 5.8, heading: 0.4 }], line: 'Toll. One arm, or both your swords.', farewell: 'I only had one sword.' },
+      { title: 'The counting table', who: [{ enemy: 2, x: -10.8, z: -4, heading: 1 }, { enemy: 3, x: -11.8, z: -9.4, heading: 0.6 }], line: 'He walked in. Past her. Nobody walks in past her!', farewell: 'She let me. She wanted to see the bow.' },
+      { title: 'Yesui, the Heron', key: 'bronzeKey', boss: true, after: 1, who: [{ enemy: 4, x: -1.6, z: -10, heading: 0.2 }], line: 'Four ships tried this channel. Count the masts under the water.', aside: 'Let the men earn their rice first.', last: 'You did not stand still. They all stand still, in the end.', farewell: 'The channel is open.' },
+      { title: 'Bows over the water', needs: 'bow', who: [{ enemy: 5, ...up('cave', 0) }, { enemy: 6, x: -15.6, z: -16.2, heading: 0.8 }], line: 'She taught us. Now watch what she taught us.', farewell: 'She did not teach them to run.' },
+    ],
+    exits: [{ to: 'harbour', x: Math.sin(29 * 0.16) * 2.6, z: 29, heading: Math.PI }, { to: 'shallows', x: -30.5, z: -16.5, heading: E }],
+    finds: [{ what: 'riceBall', x: -11.6, z: 5.4 }, { what: 'gourd', x: 3.6, z: -10.4 }, { what: 'smoke', x: -6.6, z: -17 }],
+    people: [
+      {
+        who: 'nagi', name: 'Nagi', x: DIVER[0], z: DIVER[1], heading: 1.3, gift: 'gourd', held: { work: 0, pose: 'folded', to: [-10.2, -3.6] },
+        talk: [
+          { when: (f) => f.lit, lines: [['Nagi', 'You can see it from under the water. I looked.']] },
+          { lines: [['Nagi', 'I dived under her boats for nine days. She always knew where I would come up.'], ['Toma', 'She will not look for you now.'], ['Nagi', 'Then the boats can come round. I will show them the channel.'], ['Nagi', 'You want the man with the spear. The back way out of here ends in the shallows, right behind him.']] },
+        ],
+      },
+    ],
+    works: [{ kind: 'free', x: DIVER[0], z: DIVER[1], turn: DIVER[2], reach: 2.6, text: 'open the cage', line: 'The tide is out. Come.' }],
+    chests: [{ x: -16.4, z: 0.2, turn: 1.4, rarity: 'common' }, { x: 3.4, z: -17.2, turn: -0.3, rarity: 'fine' }, { x: -20.4, z: -14.8, turn: 0.2, rarity: 'rare', prize: { charm: 'heronFeather' } }],
+    bounds: { x: 0, z: 0, r: 36 },
+  },
+  fort: {
+    id: 'fort', danger: 4, name: 'The broken fort', note: 'taken three times, and nobody ever mended it', map: [231, 84], scene: fort,
+    enemies: ['veteran', 'spearman', 'swordsman', 'brute', 'qadan', 'swordsman', 'spearman', 'veteran', 'archer', 'marksman', 'thrower'],
+    camps: [
+      { title: 'The gate guard', who: [{ enemy: 0, x: -12, z: 7.4, heading: -1.4 }, { enemy: 1, x: -11.4, z: 4.2, heading: -1.2 }], line: 'The gate is closed!', farewell: 'What gate?' },
+      { title: 'The men at the thrower', who: [{ enemy: 2, x: -3, z: -7.6, heading: 0.6 }, { enemy: 3, x: -9.6, z: -5.6, heading: 0.9 }], line: 'We could throw you from here to your beacon.', farewell: 'So that is what they are for.' },
+      { title: 'Qadan the Wall', boss: true, after: 1, who: [{ enemy: 4, x: 5, z: 0.4, heading: -E }], line: 'I took this door off by myself. Knock.', aside: 'The others first. I am a wall. I have time.', last: 'Finally. It was heavy.', farewell: 'The road is open. It only needed one gate less.' },
+      { title: 'The powder room', tower: true, who: [{ enemy: 5, ...on(TOWERS.fort, 0, 0.6, 0.4, 0.2) }], line: 'No fire in here! Are you mad?', farewell: 'I left the fire outside.' },
+      { title: 'The sleepers', key: 'bronzeKey', tower: true, who: [{ enemy: 6, ...on(TOWERS.fort, 1, -0.5, -1.9, 0) }], line: 'Is it my watch?', farewell: 'It was.' },
+      { title: 'The highest wall', tower: true, who: [{ enemy: 7, ...on(TOWERS.fort, 2, -1.2, 0.6, 0.4) }], line: 'From here you see your beacon. We measured the distance.', farewell: 'Measure again.' },
+      { title: 'Bows on the wall', needs: 'bow', who: [{ enemy: 8, ...up('fort', 0) }, { enemy: 9, x: 11, z: 3.4, heading: -1.4 }, { enemy: 10, x: 10.4, z: -6.4, heading: -1.2 }], line: 'There, in the gate! Loose!', farewell: 'Good stone. It stopped most of them.' },
+    ],
+    exits: [{ to: 'river', x: -28, z: 10.4, heading: E }, { to: 'bamboo', x: 28.5, z: -4.2, heading: -E }],
+    finds: [{ what: 'salve', x: 11.4, z: 5.8 }, { what: 'riceBall', x: -7, z: 10.6 }, { what: 'gourd', x: 8.4, z: -11.6 }],
+    people: [
+      {
+        who: 'gonza', name: 'Gonza', x: 1.4, z: 6.4, heading: -2.6, gift: 'riceBall', after: true,
+        talk: [
+          { when: (f) => f.lit, lines: [['Gonza', 'A good fire. Dry stone under it, I hope. Wet stone cracks.']] },
+          { lines: [['Gonza', 'My grandfather built this wall. I mended it twice. He took the door off in one morning.'], ['Toma', 'And the stone throwers?'], ['Gonza', 'They are aimed at your hill. If the beacon ever burned, they were to knock it down from here.'], ['Toma', 'They throw nothing now.'], ['Gonza', 'The grove begins behind the east gate. Somebody sweeps the path there. I never liked that.']] },
+        ],
+      },
+    ],
+    works: THROWERS.map(([x, z], i) => ({ kind: 'burn' as const, x, z, reach: 3.8, text: 'burn the thrower', line: ['That one will not reach the hill.', 'Nor that one.'][i]!, early: 'Not with his men still standing round it.' })),
+    towers: [TOWERS.fort],
+    chests: [{ x: -13, z: 12.8, turn: 2.2, rarity: 'common' }, { x: 13, z: -5.2, turn: -1.5, rarity: 'fine' }, { ...top(TOWERS.fort, 1.9, 3.1), rarity: 'rare', prize: { charm: 'gateNail' } }],
+    bounds: { x: 0, z: 0, r: 35 },
+  },
+  horde: {
+    id: 'horde', danger: 5, name: 'The camp of nine tails', note: 'a hundred riders, and one man who carries their banner', map: [268, 19], scene: horde,
+    enemies: ['veteran', 'spearman', 'swordsman', 'veteran', 'brute', 'swordsman', 'bayan', 'swordsman', 'archer', 'marksman', 'archer'],
+    camps: [
+      { title: 'The night guard', who: [{ enemy: 0, x: -1.8, z: 12.8, heading: 0.2 }, { enemy: 1, x: 2, z: 13.2, heading: -0.2, walk: [[2, 13.2], [5.4, 9.6]] }], line: 'Who walks at night, on his own feet?', farewell: 'I had a horse once. He was cleverer than I am.' },
+      { title: 'The saddle watch', who: [{ enemy: 2, x: -10.6, z: 5.4, heading: 1 }, { enemy: 3, x: -14.4, z: 4.4, heading: 0.8 }], line: 'Away from the saddles! Those are older than you!', farewell: 'Then they burn well.' },
+      { title: 'The men at the fire', who: [{ enemy: 4, x: 9.2, z: -0.8, heading: 0.4 }, { enemy: 5, x: 5.4, z: -4.2, heading: 0.8 }], line: 'He comes to our fire! Give him the hot end of it!', farewell: 'It was warm. I thank you.' },
+      { title: 'Bayan, who carries the Standard', key: 'goldKey', boss: true, after: 2, who: [{ enemy: 6, x: 0, z: -8.4, heading: 0 }, { enemy: 7, x: -3, z: -10, heading: 0.2 }], line: 'Where this banner stands, the ground is ours. Look where it stands.', aside: 'Show me first that you can fight on foot.', last: 'Do not... let it fall in the mud.', farewell: 'I leaned it against a tent.' },
+      { title: 'The riders\' bows', needs: 'bow', who: [{ enemy: 8, ...up('horde', 0) }, { enemy: 9, x: -7, z: -12.4, heading: 0.4 }, { enemy: 10, x: 11, z: -8, heading: -0.4 }], line: 'We hit geese from the saddle. You are slower than geese.', farewell: 'Geese do not shoot back.' },
+    ],
+    exits: [{ to: 'beacon', x: 0, z: 29, heading: Math.PI }, { to: 'cape', x: -18.6, z: -22.4, heading: 0.69 }],
+    finds: [{ what: 'salve', x: -11.8, z: 11.2 }, { what: 'riceBall', x: 13, z: -0.6 }, { what: 'gourd', x: 9.8, z: -13.2 }],
+    people: [
+      {
+        who: 'dol', name: 'Dol', x: -17.4, z: 10, heading: 1.4, gift: 'salve', after: true,
+        talk: [
+          { when: (f) => f.lit, lines: [['Dol', 'The horses looked at it all night. They were not afraid at all.']] },
+          { lines: [['Dol', 'I only feed the horses! They took me along with the horses!'], ['Toma', 'Where are they?'], ['Dol', 'Down at the stream. Without saddles nobody rides them. They never liked anybody here but me.'], ['Dol', 'So nobody rides up your hill tonight. Only the Noyan is left, on his cape. He does not need a horse. He waits.']] },
+        ],
+      },
+    ],
+    works: TACK.map(([x, z], i) => ({ kind: 'burn' as const, x, z, reach: 3, text: 'burn the saddles', line: ['A hundred men on foot.', 'Walking is good for the thoughts.', 'That was the last of them.'][i]!, early: 'Quietly first. Then loud.' })),
+    chests: [{ x: -14.8, z: 12.8, turn: 1.6, rarity: 'common' }, { x: 21, z: 1, turn: -1.6, rarity: 'fine' }, { x: 5.8, z: -21.6, turn: -0.7, rarity: 'relic', prize: { charm: 'nineTails' } }],
+    bounds: { x: 0, z: 0, r: 35 },
   },
 };
 export const PLACE_IDS = Object.keys(PLACES) as PlaceId[];

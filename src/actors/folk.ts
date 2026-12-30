@@ -4,11 +4,11 @@ import { Mat } from '../materials/table';
 import { at, face, foot, limb, mix, torso, V, type Body } from './bodies';
 import { MeshBuilder, type Paint, type Ring } from './builder';
 import { apron, arms, bareLeg, bareTorso, belt, cloth, fur, hairCap, hands, iron, leather, legs, quiet, ring, shoulders, skinOf, skirt, sleeves, strap, tail, UP, wood } from './garments';
-import { bottle, chain, coil, knot, necklace, pouch } from './pieces';
+import { band, bottle, chain, coil, knot, necklace, pouch, ties } from './pieces';
 import { Bone, REST } from './skeleton';
 
 /** The people of the island who carry no swords. */
-export type Folk = 'tatsu' | 'hana' | 'rokuro' | 'otsu' | 'chiyo' | 'enshin' | 'kaku' | 'sada' | 'mio' | 'jiro' | 'goro' | 'heizo' | 'denzo' | 'matsu';
+export type Folk = 'tatsu' | 'hana' | 'rokuro' | 'otsu' | 'chiyo' | 'enshin' | 'kaku' | 'sada' | 'mio' | 'jiro' | 'goro' | 'heizo' | 'denzo' | 'matsu' | 'nagi' | 'gonza' | 'dol';
 
 const straw = (color = 0xa88a48): Paint => ({ color, mat: Mat.straw });
 const pole = (b: MeshBuilder, p: THREE.Vector3, q: THREE.Vector3, r: number, paint: Paint, thin = 1, sides = 7): void => void b.tube([{ c: p, rx: r, rz: r }, { c: q, rx: r * thin, rz: r * thin }], paint, { sides, capStart: true, capEnd: true });
@@ -540,6 +540,114 @@ function buildMatsu(): Body {
   return quiet(b, [tail(Bone.hips, V(-0.1, 0.98, 0.15), V(-0.1, -1, 0.3), 0.3, 0.05, 0x6e2f28, 0.6)], 'staff', 'free', 0.92, 0.92);
 }
 
+/** Nagi, who dives for shells: white cloth, wet hair in a towel, a float on a rope and a flat iron in her belt. */
+function buildNagi(): Body {
+  const b = new MeshBuilder();
+  const skin = skinOf(0xb07a50);
+  const white = cloth(0xb9c0be);
+  const sea = cloth(0x2f7f8c, 1);
+  robe(b, white, sea, 0.92, 0.94);
+  sleeves(b, white, { to: 0.9, wide: 1.05, loose: 0.4, cuff: sea });
+  arms(b, skin, 0.92, undefined, 0.5);
+  hands(b, skin, 0.94);
+  skirt(b, white, 0.74, 0.05, { wide: 0.96, trim: sea });
+  bareLegs(b, skin, 0.94);
+  belt(b, sea, 1.0, 0.07, 0.94);
+  knot(b, V(0.05, 1.0, 0.16), { bones: [Bone.hips] }, sea, 0.06);
+  coil(b, 0.4, { color: 0xc8b078, mat: Mat.straw }, 0.085, 0.92);
+  // The iron for the shells.
+  b.bind(Bone.hips);
+  b.box(V(-0.16, 0.95, 0.1), V(0.018, 0.13, 0.006), iron(0x9aa6b0, 0.8));
+  // A float as big as a head, carried on the back in a net.
+  b.bind(Bone.chest);
+  b.blob(V(0.05, 1.24, -0.33), V(0.2, 0.2, 0.2), { color: 0xd8772c, mat: Mat.wood, gloss: 0.5 }, 16);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI;
+    b.tube(Array.from({ length: 13 }, (_, i) => ({ c: V(0.05 + Math.cos(a) * Math.sin((i / 12) * TAU) * 0.208, 1.24 + Math.cos((i / 12) * TAU) * 0.208, -0.33 + Math.sin(a) * Math.sin((i / 12) * TAU) * 0.208), rx: 0.006, rz: 0.006 })), straw(0xe0d0a0), { sides: 4, side: V(-Math.sin(a), 0, Math.cos(a)) });
+  }
+  strap(b, 1, straw(0xc8b078), 0.012);
+  strap(b, -1, straw(0xc8b078), 0.012);
+  necklace(b, 9, { color: 0xf0ece0, mat: Mat.steel, gloss: 0.9 }, 0.012, 1.36);
+  face(b, skin, { head: [0.99, 1, 1], eye: 1.14, slant: 0.04, nose: 0.92, brows: 1, neck: 0.86, soft: true, lips: 0xa85c48, age: 0.15, stern: -0.1 });
+  b.bind(Bone.head);
+  // The towel: wound once, and tied over the brow.
+  b.tube([ring(1.69, 0.1, 0.117, -0.004), ring(1.74, 0.106, 0.121, -0.008), ring(1.79, 0.086, 0.099, -0.014), ring(1.822, 0.036, 0.044, -0.018), ring(1.826, 0.004, 0.004, -0.018)], white, { sides: 22, shape: (t, a) => 1 + 0.03 * Math.sin(t * TAU * 5 + a * 7) });
+  for (const s of [1, -1]) b.tube([{ c: V(0.01 * s, 1.735, 0.115), rx: 0.016, rz: 0.012 }, { c: V(0.05 * s, 1.765, 0.128), rx: 0.024, rz: 0.012 }, { c: V(0.085 * s, 1.75, 0.12), rx: 0.004, rz: 0.004 }], sea, { sides: 6 });
+  return quiet(b, [
+    tail(Bone.head, V(0.02, 1.7, -0.115), V(0.1, -1, -0.6), 0.56, 0.05, 0x14100e, 0.7, Mat.hair), tail(Bone.head, V(-0.03, 1.7, -0.115), V(-0.15, -1, -0.6), 0.5, 0.05, 0x1c1614, 0.7, Mat.hair),
+    tail(Bone.hips, V(0.05, 0.98, 0.17), V(0.1, -1, 0.4), 0.3, 0.05, 0x2f7f8c, 0.6),
+  ], 'plain', 'free', 0.95, 0.93);
+}
+
+/** Gonza, mason: he built the wall and will build it again. Apron, dust, a hammer as long as an arm. */
+function buildGonza(): Body {
+  const b = new MeshBuilder();
+  const skin = skinOf(0xa87048);
+  const dust = cloth(0x9a8f7c, 2);
+  const hide = leather(0x6e4426);
+  bareTorso(b, [[0.92, 0.184, 0.17], [1.04, 0.186, 0.172], [1.18, 0.192, 0.166], [1.31, 0.208, 0.164], [1.41, 0.194, 0.138], [1.46, 0.124, 0.1], [1.5, 0.086, 0.08]], skin, 0.7);
+  arms(b, skin, 1.3);
+  torso(b, [[0.96, 0.196, 0.184], [1.1, 0.196, 0.184], [1.24, 0.206, 0.182], [1.36, 0.212, 0.168]], dust, 26, 2.5, (t) => (Math.abs(t - 0.25) < 0.09 ? 0.9 : 1));
+  hands(b, skin, 1.16);
+  skirt(b, dust, 0.7, 0.05, { wide: 1.1 });
+  apron(b, hide, cloth(0x4a2c18), 0.5, 0.36, 0.2);
+  legs(b, cloth(0x5a5348), straw(0xa58a52), { wide: 1.05, wrap: cloth(0xc4b89c) });
+  belt(b, cloth(0xb04a2c), 1.0, 0.09, 1.12);
+  ties(b, 'arm', [[1.7, 0.056], [1.84, 0.053]], cloth(0xc4b89c), 0.07);
+  // A squared stone on his back. He says it helps him think.
+  b.bind(Bone.chest);
+  b.box(V(0, 1.3, -0.33), V(0.27, 0.15, 0.12), { color: 0xa4a49c, mat: Mat.rock, gloss: 0.1 });
+  for (const x of [-0.15, 0.15]) b.box(V(x, 1.3, -0.33), V(0.014, 0.158, 0.128), straw(0xc8b078));
+  for (const s of [1, -1]) strap(b, s, straw(0xc8b078), 0.014);
+  // Chisels in the belt, and a line on a reel.
+  b.bind(Bone.hips);
+  for (let i = 0; i < 4; i++) b.box(V(0.1 + i * 0.026, 0.97 + (i % 2) * 0.02, 0.17 - i * 0.012), V(0.007, 0.075, 0.007), iron(0xa8b0ba, 0.7));
+  b.tube([{ c: V(-0.19, 0.93, 0.08), rx: 0.05, rz: 0.05, dir: V(-1, 0, 0) }, { c: V(-0.225, 0.93, 0.08), rx: 0.05, rz: 0.05, dir: V(-1, 0, 0) }], cloth(0xd83a2a), { sides: 12, capStart: true, capEnd: true, side: V(0, 1, 0) });
+  face(b, skin, { head: [1.08, 0.97, 1.03], eye: 0.92, slant: -0.06, brows: 1.7, brow: 0xb8b0a0, neck: 1.25, broad: 1.15, nose: 1.4, moustache: 0xb8b0a0, beard: 0xc4bcac, age: 0.85, stern: 0.1 });
+  b.bind(Bone.head);
+  b.tube([ring(1.695, 0.106, 0.121, -0.002), ring(1.735, 0.107, 0.12, -0.004)], cloth(0xb04a2c), { sides: 24, shape: (t, a) => 1 + 0.03 * Math.sin(t * TAU * 9 + a * 6) });
+  for (const s of [1, -1]) b.blob(V(0.09 * s, 1.67, -0.03), V(0.022, 0.05, 0.05), fur(0xb8b0a0), 8);
+  // The hammer: he leans on it.
+  b.bind(Bone.weapon);
+  pole(b, V(0, -0.92, 0), V(0, 0.24, 0), 0.019, { color: 0x8a6238, mat: Mat.wood, gloss: 0.3 });
+  b.box(V(0, -0.94, 0), V(0.062, 0.062, 0.13), iron(0x7c848e, 0.6));
+  for (const s of [1, -1]) b.box(V(0, -0.94, s * 0.13), V(0.068, 0.068, 0.012), iron(0xb0b8c2, 0.8));
+  return quiet(b, [tail(Bone.head, V(0.03, 1.71, -0.12), V(0.3, -0.7, -1), 0.26, 0.05, 0xb04a2c, 0.75), tail(Bone.hips, V(-0.09, 0.98, -0.18), V(-0.1, -1, -0.3), 0.36, 0.07, 0xb04a2c, 0.55)], 'staff', 'free', 0.98, 1.16);
+}
+
+/** Dol, who was taken along to feed the horses: a tall felt hat, a quilted coat too big for him, bridles over the shoulder. */
+function buildDol(): Body {
+  const b = new MeshBuilder();
+  const skin = skinOf(0xcf9a6e);
+  const coat = cloth(0x8a4a30, 2);
+  const cream = cloth(0xe6d8b4);
+  const hide = leather(0x5a3a22);
+  robe(b, coat, cream, 1.02, 1.04);
+  sleeves(b, coat, { to: 1.86, wide: 1.12, loose: 0.3, cuff: fur(0xd8c8a4) });
+  hands(b, skin, 0.92);
+  skirt(b, coat, 0.44, 0.1, { trim: fur(0xd8c8a4), wide: 1.04 });
+  legs(b, cream, hide, { boot: true, wide: 0.92 });
+  belt(b, cloth(0x3c6e54), 1.02, 0.1, 1.02);
+  knot(b, V(-0.07, 1.02, 0.16), { bones: [Bone.hips] }, cloth(0x3c6e54), 0.07);
+  // Quilting: rows of stitches all round.
+  for (const y of [1.1, 1.18, 1.26, 1.34]) band(b, y, 0.166 + (y - 1.1) * 0.09, 0.138 + (y - 1.1) * 0.05, 0.008, cream, 2);
+  // Three bridles over one shoulder, and a nose bag full of oats.
+  for (let k = 0; k < 3; k++) strap(b, 1, leather(k === 1 ? 0x9a6a3a : 0x4a2c18), 0.012 + k * 0.004);
+  b.bind(Bone.hips);
+  for (let k = 0; k < 3; k++) b.tube(Array.from({ length: 11 }, (_, i) => {
+    const a = (i / 10) * TAU;
+    return { c: V(-0.17 - k * 0.016, 0.88 + Math.cos(a) * (0.09 + k * 0.014), 0.02 + Math.sin(a) * (0.06 + k * 0.01)), rx: 0.007, rz: 0.007 };
+  }), k === 1 ? iron(0xb0b8c2, 0.8) : hide, { sides: 5, side: V(1, 0, 0) });
+  pouch(b, 0.1, 0.085, cream, hide, iron(0xb8903c, 0.7), 0.88, 0.19);
+  face(b, skin, { head: [1.0, 0.98, 1], eye: 1.16, slant: 0, brows: 1.15, nose: 0.92, neck: 0.8, age: 0.08, stern: -0.6, soft: true, lips: 0xa8604c });
+  hairCap(b, 0x18120e, 1.02, 0.3);
+  // The hat.
+  b.bind(Bone.head);
+  b.tube([ring(1.72, 0.18, 0.19, -0.004), ring(1.728, 0.15, 0.16, -0.004), ring(1.735, 0.1, 0.112, -0.004), ring(1.82, 0.09, 0.1, -0.004), ring(1.95, 0.074, 0.08, -0.004), ring(1.97, 0.06, 0.066, -0.004), ring(1.972, 0.004, 0.004, -0.004)], fur(0x2c2824), { sides: 26 });
+  b.tube([ring(1.74, 0.102, 0.114, -0.004), ring(1.77, 0.099, 0.11, -0.004)], cloth(0x3c6e54), { sides: 22 });
+  return quiet(b, [tail(Bone.head, V(0.07, 1.6, 0.05), V(0.1, -1, 0.1), 0.34, 0.02, 0x3c6e54, 0.7), tail(Bone.head, V(-0.07, 1.6, 0.05), V(-0.1, -1, 0.1), 0.34, 0.02, 0x3c6e54, 0.7), tail(Bone.hips, V(-0.07, 1.0, 0.17), V(-0.1, -1, 0.3), 0.4, 0.05, 0x3c6e54, 0.6)], 'small', 'free', 0.93, 0.97);
+}
+
 export const FOLK: Record<Folk, { name: string; build: () => Body }> = {
   tatsu: { name: 'Tatsu', build: buildTatsu },
   hana: { name: 'Hana', build: buildHana },
@@ -555,4 +663,7 @@ export const FOLK: Record<Folk, { name: string; build: () => Body }> = {
   heizo: { name: 'Heizo', build: buildHeizo },
   denzo: { name: 'Denzo', build: buildDenzo },
   matsu: { name: 'Matsu', build: buildMatsu },
+  nagi: { name: 'Nagi', build: buildNagi },
+  gonza: { name: 'Gonza', build: buildGonza },
+  dol: { name: 'Dol', build: buildDol },
 };

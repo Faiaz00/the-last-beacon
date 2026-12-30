@@ -71,7 +71,7 @@ let ids = 0;
 
 /** One person who can fight: a body, what it can take, and what it is doing. */
 /** Finds that make one of his weapons better. */
-const EDGES = ['tideEdge', 'twinFang', 'stormKnot'] as const;
+const EDGES = ['tideEdge', 'twinFang', 'stormKnot', 'heronFeather', 'gateNail', 'nineTails'] as const;
 
 export class Fighter {
   health: number;

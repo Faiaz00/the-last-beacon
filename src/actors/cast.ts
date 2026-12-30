@@ -388,8 +388,8 @@ function buildArcher(elite = false): Body {
   if (elite) {
     // A spike with a plume, and flaps that hang over ears and neck.
     b.tube([{ c: V(0, 1.82, -0.004), rx: 0.018, rz: 0.018 }, { c: V(0, 1.93, -0.004), rx: 0.004, rz: 0.004 }], horn, { sides: 7, capEnd: true });
-    b.tube([ring(1.69, 0.108, 0.122, -0.006), ring(1.6, 0.118, 0.13, -0.018), ring(1.53, 0.135, 0.142, -0.03)], hide, { sides: 20, arc: [0.16, 0.84] });
-    b.tube([ring(1.54, 0.137, 0.144, -0.03), ring(1.525, 0.139, 0.146, -0.03)], horn, { sides: 20, arc: [0.16, 0.84] });
+    b.tube([ring(1.69, 0.108, 0.122, -0.006), ring(1.6, 0.118, 0.13, -0.018), ring(1.53, 0.135, 0.142, -0.03)], hide, { sides: 20, arc: [0.41, 1.09] });
+    b.tube([ring(1.54, 0.137, 0.144, -0.03), ring(1.525, 0.139, 0.146, -0.03)], horn, { sides: 20, arc: [0.41, 1.09] });
   }
   // Short recurved bow, string toward him, one arrow resting on it.
   bowAndArrow(b, elite ? { up: 0.74, down: 0.7, bend: 0.075, wood: 0x3a1420, wrap: 0xd0a040, metal: 0xd6dde6, feather: 0xc0352c } : { up: 0.62, down: 0.58, bend: 0.07, wood: 0x6b3a20, wrap: 0x9aa860, metal: 0xd6dde6, feather: 0xe8e0cc });

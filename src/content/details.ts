@@ -3,6 +3,7 @@ import type { MeshBuilder, Paint } from '../actors/builder';
 import { smooth, TAU } from '../core/math';
 import type { Rng } from '../core/rng';
 import { Mat } from '../materials/table';
+import type { SceneDef } from '../world/scene';
 import type { Solids } from '../world/solids';
 import { rock } from './kit';
 
@@ -668,4 +669,14 @@ export function rag(b: MeshBuilder, x: number, y: number, z: number, turn: numbe
   const d = V(Math.cos(turn), 0, -Math.sin(turn));
   b.tube([{ c: V(x, y - 0.2, z), rx: 0.035, rz: 0.035 }, { c: V(x + 0.1, y + h, z), rx: 0.022, rz: 0.022 }], DARK, { sides: 6, capEnd: true });
   b.sheet(6, 8, 0.9, 0.8, (u, v) => V(x + 0.09, y + h - 0.85 + v * 0.8, z).addScaledVector(d, u * (0.6 + 0.3 * Math.sin(v * 11) + 0.12 * Math.sin(v * 27))), { color, mat: Mat.cloth, through: 0.4 }, undefined, (u) => u * 0.85);
+}
+
+/** A camp fire: small, orange, and seen from far away. */
+export const campFire = (x: number, z: number, h: (x: number, z: number) => number, tall = 0.95): ReturnType<NonNullable<SceneDef['fires']>>[number] => ({
+  x, y: h(x, z) + 0.1, z, radius: 0.28, height: tall, letter: 0.17, flames: 90, smoke: 26, embers: 26,
+  light: { power: 4.6, reach: 13, falloff: 0.22, color: [1, 0.45, 0.14], lift: 0.5 },
+});
+/** The ring of stones it lies in. */
+export function hearth(b: MeshBuilder, x: number, z: number, h: (x: number, z: number) => number, rng: Rng): void {
+  for (let i = 0; i < 9; i++) rock(b, x + Math.cos(i * 0.698) * 0.46, h(x, z) + 0.05, z + Math.sin(i * 0.698) * 0.46, 0.14, rng, 0x6a6660, 0.1);
 }

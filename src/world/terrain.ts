@@ -119,7 +119,18 @@ void main() {
   cavity *= 1.0 - 0.3 * close * s.b * inside * smoothstep(0.2, 1.0, ripple);
   float steep = smoothstep(0.80, 0.62, n.y + (broad - 0.5) * 0.25);
   if (steep > 0.5) mat = ${Mat.rock};
-  c = mix(c, uRock * (0.6 + 0.8 * broad), steep);
+  /* Steep rock lies in tilted layers, with cracks between the blocks and dark streaks where water runs. */
+  vec2 side = abs(n.x) > abs(n.z) ? vWorld.zy : vWorld.xy;
+  float bend = texture(uNoise, side / 19.0).g, lump = texture(uNoise, side / 7.0 + 0.3).r;
+  float bed = vWorld.y * 0.62 + side.x * 0.09 + bend * 2.6;
+  float layer = fract(sin(floor(bed) * 12.9898) * 43758.5453), seam = fract(bed);
+  float block = fract(side.x * (0.17 + 0.16 * layer) + floor(bed) * 0.37 + lump * 0.5);
+  float open = max(smoothstep(0.13, 0.0, seam), smoothstep(0.06, 0.0, block));
+  float run = smoothstep(0.56, 0.72, texture(uNoise, vec2(side.x / 11.0, side.y / 90.0)).g);
+  float lit = (0.45 + 0.95 * layer) * (0.55 + 0.9 * smoothstep(0.3, 0.7, lump)) * (0.8 + 0.4 * smoothstep(0.1, 0.95, seam)) * (1.0 - 0.4 * run);
+  c = mix(c, uRock * lit * 1.25, steep);
+  cavity *= 1.0 - 0.6 * open * steep * clamp(1.6 - length(fwidth(side)) * 2.0, 0.0, 1.0);
+  gloss = max(gloss, run * steep * 0.45);
   float wet = smoothstep(uWetLine + 0.35, uWetLine, vWorld.y + (broad - 0.5) * 0.3);
   c *= 1.0 - 0.45 * wet;
   gloss = max(gloss, wet * 0.6);

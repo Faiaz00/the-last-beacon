@@ -303,7 +303,7 @@ export class Roam {
 
   private refusal(): string[] {
     const { journey } = this;
-    if (!journey.bossDown('cape')) return ['Dry, and stacked well. He left this one standing for me.', 'His riders would put it out before Iki sees it. Arslan first, on the cape.'];
+    if (!journey.bossDown('cape')) return ['Dry, and stacked well. He left this one standing for me.', 'A hundred riders would put it out before Iki sees it. The riders first. Then Arslan.'];
     return journey.bosses < 3 ? ['Not yet. Their captains still hold the paths.'] : ['Not yet. The thirty-one are still in their cages.'];
   }
 

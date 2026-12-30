@@ -9,7 +9,7 @@ Tsushima, November 1274. The invasion fleet has landed and every signal fire on 
 | | |
 |---|---|
 | ![A duel in shallow water under the moon](docs/pictures/shallows.jpg) | ![Maples by the river](docs/pictures/river.jpg) |
-| ![A red gate in the snow](docs/pictures/temple.jpg) | Eleven places, three bosses, four weapons, towers to climb, prisoners to free and chests to open. |
+| ![A red gate in the snow](docs/pictures/temple.jpg) | Fourteen places, eleven bosses, seven weapons, towers to climb, prisoners to free and chests to open. |
 
 Everything you see is a printable character in JetBrains Mono, laid over real 3D models with real light and shadow. There are no image, video or sound files in the game: models, textures, music and effects are all made in code. It runs offline once loaded.
 

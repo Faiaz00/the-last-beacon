@@ -26,6 +26,9 @@ export const GROUPS: Record<string, Test> = {
   ironFace: { group: ['ironFace'], danger: 3, gear: 2, arms: 'spear', bag: FULL },
   juntei: { group: ['juntei', 'veteran', 'spearman'], danger: 4, gear: 2, arms: 'club', bag: FULL },
   kharga: { group: ['kharga'], danger: 4, gear: 2, arms: 'nunchucks', bag: FULL },
+  yesui: { group: ['yesui'], danger: 3, gear: 1, arms: 'daggers', bag: FULL },
+  qadan: { group: ['qadan'], danger: 4, gear: 3, arms: 'great', bag: FULL },
+  bayan: { group: ['bayan', 'swordsman'], danger: 5, gear: 3, arms: 'great', bag: FULL },
   naidan: { group: ['naidan'], danger: 3, gear: 2, arms: 'daggers', bag: FULL },
   'bare naidan': { group: ['naidan'], danger: 3, gear: 0 },
   masanari: { group: ['masanari'], danger: 4, gear: 2, arms: 'nunchucks', bag: FULL },
@@ -93,7 +96,7 @@ describe.skipIf(DIAG)('balance', () => {
     // It never closes the way altogether: whoever masters his timing gets through.
     expect(many({ ...GROUPS.arslan!, arms: 'sword' }, 'good', 24).wins).toBeGreaterThan(0.1);
   }, 120000);
-  it.each(['sorgan', 'dorben', 'ironFace', 'juntei', 'kharga'])('%s cannot be beaten by swinging, and can be by watching him', (name) => {
+  it.each(['sorgan', 'dorben', 'ironFace', 'juntei', 'kharga', 'yesui', 'qadan', 'bayan'])('%s cannot be beaten by swinging, and can be by watching him', (name) => {
     expect(many(GROUPS[name]!, 'swings', 12).wins).toBe(0);
     expect(many(GROUPS[name]!, 'average', 16).wins).toBeGreaterThan(0.2);
     expect(many(GROUPS[name]!, 'good', 16).wins).toBeGreaterThan(0.6);

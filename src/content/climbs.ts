@@ -43,6 +43,9 @@ export const CLIMBS: Partial<Record<PlaceId, Climbs>> = {
   bamboo: { stands: [{ x: -9.6, z: -15.4, turn: 0, h: 3.4, bars: 2 }] },
   temple: { stands: [{ x: -10.6, z: 17.4, turn: 0, h: 3.6 }] },
   falls: { stands: [{ x: -5.8, z: -0.6, turn: 0, h: 3.6 }, { x: 8, z: 0.4, turn: 0, h: 3.6 }], walks: [[0, 1]] },
+  cave: { stands: [{ x: 8.2, z: 10.2, turn: -2.5, h: 3.4 }] },
+  fort: { stands: [{ x: -19.6, z: -4.6, turn: 0.4, h: 3.6 }] },
+  horde: { stands: [{ x: 17, z: 7.2, turn: -2.1, h: 3.4 }] },
   beacon: { stands: [{ x: -8.2, z: 14.4, turn: 0, h: 3.4 }, { x: 9.4, z: 13.2, turn: 0, h: 3.4 }] },
 };
 /** A point in the directions of a stand. */

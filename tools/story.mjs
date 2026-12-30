@@ -75,6 +75,8 @@ async function walk(from, last) {
       for (let hop = 0; hop < 5 && (await state()).place !== to; hop++) {
         const e = await page.evaluate((to) => { const { play } = window.beacon; const { place, journey } = play.roam; const next = journey.way(place.id, to)[0]; const e = place.exits.find((o) => o.to === next); return { ...e }; }, to);
         await put(e.x + Math.sin(e.heading) * 5, e.z + Math.cos(e.heading) * 5, e.heading + Math.PI);
+        // A patrol may have come back since, and nobody leaves in the middle of a fight.
+        await fell(null); await wait(700);
         await page.keyboard.down('w');
         await until(`${mine}: the road to ${e.to}`, (q) => q.place === e.to, 9000);
         await page.keyboard.up('w');
@@ -121,7 +123,7 @@ async function walk(from, last) {
   console.log(`steps ${from} to ${Math.min(last, steps.length) - 1} in ${Math.round((Date.now() - t0) / 1000)} s`);
 }
 const [a, b] = process.argv.slice(2).map(Number);
-await Promise.all((process.argv[2] ? [[a, b || 999]] : [[0, 18], [18, 36], [36, 999]]).map(([f, l]) => walk(f, l).catch((e) => problems.push(`from ${f}: ${e.message}`))));
+await Promise.all((process.argv[2] ? [[a, b || 999]] : [[0, 18], [18, 34], [34, 49], [49, 62], [62, 999]]).map(([f, l]) => walk(f, l).catch((e) => problems.push(`from ${f}: ${e.message}`))));
 await browser.close();
 console.log(problems.length ? `PROBLEMS\n${[...new Set(problems)].join('\n')}` : 'no problems');
 process.exit(problems.length ? 1 : 0);

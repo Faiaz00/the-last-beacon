@@ -1,6 +1,6 @@
 # Progress
 
-**Current state:** the duel (M3) and an open island of eleven places are built and playable, with a title page, objectives step by step and eleven islanders. The look is approved and must stay as it is. The user was away at PLAY STOP 2, so it has not been judged by playing yet.
+**Current state:** the duel (M3) and an open island of fourteen places are built and playable, with a title page, objectives step by step and fourteen islanders. The look is approved and must stay as it is. The user was away at PLAY STOP 2, so it has not been judged by playing yet.
 
 ## Done
 - **M0:** spec, plan, decisions, project, tests, repository.
@@ -53,8 +53,8 @@
   - `look.mjs` takes `:bow`, `pace.mjs` takes `BOW=1`, `tester.mjs` has `bow` and `give goldKey`.
 
 - **The story in one order:**
-  - `src/content/objectives.ts` is the story: twelve chapters over eight nights, every step in the only order it can be played in. A place opens with the first step that leads there. `src/game/goals.ts` answers whose turn it is (`turn`, `opened`, `early`, `whereabouts`).
-  - Way: yard, village, harbour, shallows, ridge, temple, river, falls, bamboo, beacon (the bait), cape, back to the beacon.
+  - `src/content/objectives.ts` is the story: fifteen chapters over eight nights, every step in the only order it can be played in. A place opens with the first step that leads there. `src/game/goals.ts` answers whose turn it is (`turn`, `opened`, `early`, `whereabouts`).
+  - Way: yard, village, harbour, cave, shallows, ridge, temple, river, falls, fort, bamboo, beacon (the bait), horde, cape, back to the beacon.
   - Closed roads have a barrier (`src/world/gates.ts`) that falls over when the road opens. Toma says why it is closed (`CLOSED`). The map draws closed places dark with an X and refuses to go there. Cages, ships and the bell can only be used in their turn, and Masanari and Arslan wait until their guards have fallen (`after` on a camp).
   - An older save that stands in a closed place starts where the story is. What was beaten stays beaten.
   - Opening: `src/content/prologue.ts`, four pictures of half a minute in all, E skips. It runs when a new journey begins. `?go&tale` shows it.
@@ -106,6 +106,12 @@
   - Settings, `fights`: calm, even, fierce (`TRIALS` in `fighters.ts`: what a blow takes, how long they wait, how early a parry may come).
   - `once more` on the title page after the ending (`Journey.renew`): the story from the start, everything he owns kept, every place `ROUND_DANGER` more dangerous each time.
   - A seal after every group, one to four cuts (`src/combat/tally.ts`, `stamp` in `hud.ts`), with a few coins for each.
+
+- **The bow by hand**: no lock and no help with the aim, a crosshair of a few letters, the head takes far more (`archer.ts`, `SHOTS` in `bow.ts`). Arrows that miss stay where they landed and he picks them up by walking near them.
+- **Weapons are won**: he starts with the sword. Order: daggers (Sorgan, village), bow (harbour tower), spear (Naidan), iron club (the iron face, ridge), nunchucks (Juntei, temple), great blade (Kharga, falls). `gives` on a camp in `places.ts`.
+- **Armour on enemies** (`mail` in `fighters.ts`, more with each step of `danger`): the sword alone no longer wins, which `tests/balance.test.ts` checks.
+- **Eleven bosses**: the three captains of the story, and eight more in `src/content/captains.ts` (numbers, phases) and `src/actors/captains.ts` (bodies). Moves are in `moves.ts` under knife, oar, mallet, chain, axe, heron, wall and banner. A bot that only swings wins none of these fights.
+- **Three more places**: `scenes/cave.ts`, `scenes/fort.ts`, `scenes/horde.ts`, each with its own dressing in the same file. Rock arches, pillars, ramparts, stone throwers and saddle racks are in `src/content/stone.ts`. People: Nagi, Gonza, Dol. Charms: heron feather, nail from a gate, hair of nine horses.
 
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |

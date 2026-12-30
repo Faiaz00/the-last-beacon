@@ -12,10 +12,10 @@ type Color = keyof typeof TEXT_COLORS;
 const WIDE = 0.667;
 
 /** What grows where, as letters from sparse to dense. */
-const GROWTH: Record<PlaceId, string> = { yard: ' ..n%', village: ' .,_u', river: ' .%&8', ridge: " /|fY", shallows: ' ..,o', bamboo: ' |/l!', cape: " /|wY", beacon: ' .^^A', harbour: ' .,|n', temple: " .'*^", falls: ' .&%(' };
+const GROWTH: Record<PlaceId, string> = { yard: ' ..n%', village: ' .,_u', river: ' .%&8', ridge: " /|fY", shallows: ' ..,o', bamboo: ' |/l!', cape: " /|wY", beacon: ' .^^A', harbour: ' .,|n', temple: " .'*^", falls: ' .&%(', cave: ' ..o%', fort: ' ..,#', horde: ' .,|m' };
 
 /** The colour of each small picture. */
-const INKS: Record<PlaceId, Color> = { yard: 'paper', village: 'paper', river: 'red', ridge: 'gold', shallows: 'blue', bamboo: 'paper', cape: 'red', beacon: 'gold', harbour: 'red', temple: 'paper', falls: 'blue' };
+const INKS: Record<PlaceId, Color> = { yard: 'paper', village: 'paper', river: 'red', ridge: 'gold', shallows: 'blue', bamboo: 'paper', cape: 'red', beacon: 'gold', harbour: 'red', temple: 'paper', falls: 'blue', cave: 'blue', fort: 'paper', horde: 'violet' };
 
 const CHEST: Record<Rarity, Color> = { common: 'paper', fine: 'blue', rare: 'violet', relic: 'yellow' };
 
@@ -253,7 +253,7 @@ export class Scroll {
     text.write(14, 108, ` danger ${'#'.repeat(p.danger)}${'.'.repeat(5 - p.danger)} `, p.danger > 3 ? 'red' : p.danger > 1 ? 'gold' : 'paper', 2, 0.97);
     if (note?.text) text.write(14, 111, ` ${note.text} `, note.good ? 'gold' : 'red', 2, 0.97);
     text.write(14, 114, pad ? ' stick: choose   X: mark   A: go there   LT RT: page   B: close ' : ' click or P: mark    E: go there    Tab: next page    M: close ', 'dim', 2, 0.97);
-    const signs: [string, Color, string][] = [['X', 'red', 'captain, or closed'], ['!', 'paper', 'enemies'], ['=', 'dim', 'quiet'], ['-', 'gold', 'he has been there'], ['@', 'blue', 'a friend'], ['+', 'gold', 'something to find'], ['n', 'gold', 'cage, W ship, U bell'], ['$', 'violet', 'a closed chest']];
+    const signs: [string, Color, string][] = [['X', 'red', 'captain, or closed'], ['!', 'paper', 'enemies'], ['=', 'dim', 'quiet'], ['-', 'gold', 'he has been there'], ['@', 'blue', 'a friend'], ['+', 'gold', 'something to find'], ['n', 'gold', 'cage, W to burn, U bell'], ['$', 'violet', 'a closed chest']];
     signs.forEach(([ch, color, what], i) => {
       text.write(250, 94 + i * 3, ` ${ch} `, color, 2, 0.97);
       text.write(256, 94 + i * 3, `${what} `, 'dim', 2, 0.97);

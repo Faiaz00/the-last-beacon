@@ -37,6 +37,9 @@ export const CHARMS = {
   watchSash: { name: 'Sash of the last watch', note: '30 more health', health: 30 },
   tideEdge: { name: 'Tide edge', note: 'the sword cuts a quarter deeper', arms: 'sword', harm: 1.25 },
   twinFang: { name: 'Twin fangs', note: 'the daggers cut a quarter deeper', arms: 'daggers', harm: 1.25 },
+  heronFeather: { name: 'Heron feather', note: 'arrows bite a quarter deeper', arms: 'bow', harm: 1.25 },
+  gateNail: { name: 'Nail from a gate', note: 'the iron club strikes a quarter harder', arms: 'club', harm: 1.25 },
+  nineTails: { name: 'Hair of nine horses', note: 'the spear goes a quarter deeper', arms: 'spear', harm: 1.25 },
   stormKnot: { name: 'Storm knot', note: 'the nunchucks strike a quarter harder', arms: 'nunchucks', harm: 1.25 },
 } as const;
 export type CharmName = keyof typeof CHARMS;

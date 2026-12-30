@@ -182,7 +182,7 @@ const COLS_N = 150, ROWS = 58, X0 = 3, X1 = 303, Y0 = 0, Y1 = 117;
 function at(p) { return [((p.x - X0) / (X1 - X0)) * 100, ((p.y - Y0) / (Y1 - Y0)) * 100]; }
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const noise = (x, y) => { const [i, j] = [Math.floor(x), Math.floor(y)], f = (t) => t * t * (3 - 2 * t), [u, v] = [f(x - i), f(y - j)]; return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
-const GROUND = { temple: ['#e6f0f5', " .'*^"], bamboo: ['#8fb86a', ' |/l!'], ridge: ['#d9b26a', ' /|fY'], beacon: ['#e08a55', ' .^^A'], river: ['#d0604a', ' .%&8'], cape: ['#c98f6a', ' /|wY'], falls: ['#79b3a0', ' .&%('], harbour: ['#8d99a8', ' .,|n'], shallows: ['#6fa3b8', ' ..,o'], village: ['#a8a27c', ' .,_u'], yard: ['#93ad72', ' ..n%'] };
+const GROUND = { temple: ['#e6f0f5', " .'*^"], bamboo: ['#8fb86a', ' |/l!'], ridge: ['#d9b26a', ' /|fY'], beacon: ['#e08a55', ' .^^A'], river: ['#d0604a', ' .%&8'], cape: ['#c98f6a', ' /|wY'], falls: ['#79b3a0', ' .&%('], harbour: ['#8d99a8', ' .,|n'], shallows: ['#6fa3b8', ' ..,o'], village: ['#a8a27c', ' .,_u'], yard: ['#93ad72', ' ..n%'], cave: ['#5fc0b4', ' ..o%'], fort: ['#b08a68', ' ..,#'], horde: ['#8a94d0', ' .,|m'] };
 let land = null;
 function survey() {
   land = [];
