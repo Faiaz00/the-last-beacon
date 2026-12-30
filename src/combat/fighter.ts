@@ -209,6 +209,10 @@ export class Fighter {
   get finishable(): boolean {
     return this.broken && this.act!.name !== 'spent' && (this.kind.phases ? this.health <= this.kind.health * COMBAT.mercy : !this.stunned || this.health <= this.kind.health * COMBAT.stun.end);
   }
+  /** A bow turns nothing: the same button aims it. */
+  get parries(): boolean {
+    return !(this.mine && this.arms === 'bow');
+  }
   /** Weapon raised in defence, held or just tapped. */
   get covering(): boolean {
     return this.mover.drawn && !this.bound && (!this.act || this.act.guarded) && ((this.input.block && !this.ward.gone && this.arms !== 'bow') || this.parryAge < COMBAT.parry.window + 3 + (this.team === 0 ? this.fight.trial.grace : 0)) && this.mover.mode !== 'dodge' && this.mover.mode !== 'roll';
@@ -286,7 +290,7 @@ export class Fighter {
     const pair = !!a && (a.name === 'finisher' || a.name === 'firstCut' || a.kind === 'finished');
     return {
       dodge: m.mode === 'dodge' || m.mode === 'roll' ? m.frame : 0, rolling: m.mode === 'roll', safe: m.safe,
-      parryAge: this.parryAge, blocking: this.covering && this.input.block && !this.ward.gone && !(this.mine && this.arms === 'bow'), off: wrap(this.bearing(from) - m.heading),
+      parryAge: this.parries ? this.parryAge : NEVER, blocking: this.covering && this.input.block && !this.ward.gone && this.parries, off: wrap(this.bearing(from) - m.heading),
       helpless: this.bound || !this.aware || (!!a && !a.guarded) || !m.drawn || m.mode === 'air' || m.mode === 'climb' || m.mode === 'hang', untouchable: this.dead || this.away || pair,
       spared: this.team === 0 && this.hitBy !== from && this.sinceHit < DIFFICULTY.spared,
       grace: this.team === 0 ? this.fight.trial.grace : 0,
@@ -637,8 +641,10 @@ export class Fighter {
       if (!m.drawn) this.pass.add('weapon1');
       else {
         if (a && !a.guarded) this.end();
-        this.parryAge = this.sinceTap > COMBAT.parry.again ? 0 : NEVER;
-        this.sinceTap = 0;
+        if (this.parries) {
+          this.parryAge = this.sinceTap > COMBAT.parry.again ? 0 : NEVER;
+          this.sinceTap = 0;
+        }
       }
     }
     // Changing the guard cuts a recovery short.

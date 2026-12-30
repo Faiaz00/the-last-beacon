@@ -107,7 +107,7 @@
   - `once more` on the title page after the ending (`Journey.renew`): the story from the start, everything he owns kept, every place `ROUND_DANGER` more dangerous each time.
   - A seal after every group, one to four cuts (`src/combat/tally.ts`, `stamp` in `hud.ts`), with a few coins for each.
 
-- **The bow by hand**: no lock and no help with the aim, a crosshair of a few letters, the head takes far more (`archer.ts`, `SHOTS` in `bow.ts`). Arrows that miss stay where they landed and he picks them up by walking near them.
+- **The bow by hand**: no lock and no help with the aim, a small X as crosshair (gold at a full pull), no parry and no yellow marks while he holds it (`Fighter.parries`), the head takes far more (`archer.ts`, `SHOTS` in `bow.ts`). Arrows that miss stay where they landed and he picks them up by walking near them.
 - **Weapons are won**: he starts with the sword. Order: daggers (Sorgan, village), bow (harbour tower), spear (Naidan), iron club (the iron face, ridge), nunchucks (Juntei, temple), great blade (Kharga, falls). `gives` on a camp in `places.ts`.
 - **Armour on enemies** (`mail` in `fighters.ts`, more with each step of `danger`): the sword alone no longer wins, which `tests/balance.test.ts` checks.
 - **Eleven bosses**: the three captains of the story, and eight more in `src/content/captains.ts` (numbers, phases) and `src/actors/captains.ts` (bodies). Moves are in `moves.ts` under knife, oar, mallet, chain, axe, heron, wall and banner. A bot that only swings wins none of these fights.
@@ -151,6 +151,7 @@ With the towers, stands and shooters the same machine under other load measured,
 
 ## Known limits
 - Combat sound has not been judged by ear.
+- The sound mends itself (`tend` in `sound.ts`): it asks to go on after another window, a sleeping computer or new headphones, starts anew when its clock stands still or crawls, and never plays more than 26 voices at once.
 - Gamepad code is written but has not been tried with a real gamepad.
 - Shot 3 draws 1.17 million triangles counting shadows, above the 800 thousand planned in `docs/PLAN.md`, but inside the time budget. Far pines there need a cheaper mesh.
 - Close-up faces are good enough to recognise Toma. Speaking faces come with the conversations.

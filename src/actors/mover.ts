@@ -446,7 +446,8 @@ export class Mover {
     }
     const top = this.airTop;
     if (this.speed > top) this.slow(dt, (this.speed - top) / dt);
-    if (push > 0.3 && this.startClimb(0.55, 0.15)) return;
+    // Only onto what he moves toward: backing off a box while he aims must not lift him onto it again.
+    if (push > 0.3 && c.x * Math.sin(this.heading) + c.z * Math.cos(this.heading) > 0 && this.startClimb(0.55, 0.15)) return;
     if (this.climbs && this.catch(c, push)) return;
     this.vy -= MOVE.gravity * dt;
     const fall = this.y + this.vy * dt;

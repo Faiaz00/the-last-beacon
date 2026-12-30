@@ -204,6 +204,8 @@ function table(pipe: Pipeline, canvas: HTMLCanvasElement) {
   const input = new Input(canvas);
   const sound = new Sound();
   for (const e of ['mousedown', 'keydown'] as const) addEventListener(e, () => sound.wake());
+  for (const e of ['focus', 'pageshow'] as const) addEventListener(e, () => sound.revive());
+  document.addEventListener('visibilitychange', () => !document.hidden && sound.revive());
   const store = memory();
   const settings = new Settings(store);
   const focus = new THREE.Vector3();
@@ -242,10 +244,6 @@ function table(pipe: Pipeline, canvas: HTMLCanvasElement) {
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if (e.code === 'KeyH') now.pause('how');
-      else if (e.code === 'KeyN') {
-        settings.step('sound', 1);
-        now.hud.pop(settings.now.sound ? 'loud' : 'mute', { ink: 'paper' });
-      }
     });
     startLoop(() => { now.step(STEP); sound.step(); }, (alpha, dt) => {
       each();

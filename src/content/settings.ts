@@ -22,7 +22,7 @@ export const OPTIONS = option({
   words: { group: 'eyes', name: 'words', note: 'also writes what the symbols on screen mean', start: 0 },
   goals: { group: 'eyes', name: 'objectives', note: 'the next steps of the journey, at the top left', start: 1 },
   hints: { group: 'eyes', name: 'key hints', note: 'small pictures of keys: on the skills, and beside a mark until he knows it', start: 1 },
-  sound: { group: 'ears', name: 'sound', note: 'everything at once. N does the same at any time', start: 1 },
+  sound: { group: 'ears', name: 'sound', note: 'everything at once', start: 1 },
   music: { group: 'ears', name: 'music', note: 'drums and flute', start: 7, least: 0, most: 10 },
   effects: { group: 'ears', name: 'steel and steps', note: 'blades, feet, voices and the pages of this menu', start: 9, least: 0, most: 10 },
   ambience: { group: 'ears', name: 'wind and sea', note: 'weather, water, fire and birds', start: 8, least: 0, most: 10 },

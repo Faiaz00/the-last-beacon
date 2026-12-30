@@ -16,7 +16,9 @@ export class Settings {
 
   constructor(private readonly store: Pick<Storage, 'getItem' | 'setItem'> | null) {
     try {
-      const old = JSON.parse(store?.getItem(KEY) ?? '{}') as Partial<Values> | null;
+      const old = JSON.parse(store?.getItem(KEY) ?? '{}') as (Partial<Values> & { since?: number }) | null;
+      // A key beside two others used to switch the sound off, mostly by accident. That is not kept.
+      if (old && old.since === undefined) delete old.sound;
       for (const n of OPTION_NAMES) if (typeof old?.[n] === 'number') this.now[n] = this.fit(n, old[n]);
     } catch {
       // Something unreadable was kept. What it is set to at first will do.
@@ -51,7 +53,7 @@ export class Settings {
 
   private keep(): void {
     try {
-      this.store?.setItem(KEY, JSON.stringify(this.now));
+      this.store?.setItem(KEY, JSON.stringify({ ...this.now, since: 2 }));
     } catch {
       // No room or no permission. It still counts until the page is closed.
     }

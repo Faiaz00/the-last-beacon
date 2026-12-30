@@ -271,3 +271,42 @@
 {"at":"2026-12-30T06:20:48.222Z","kind":"move","id":69,"to":"solved","by":"director","note":"fixed, awaiting a check"}
 {"at":"2026-12-30T06:25:12.300Z","kind":"bug","who":"camera","title":"When a boss darts past Toma, the locked view whips half round at once","place":"village","where":"-11, -8","bad":"annoys","how":"lock on to Sorgan and stand still: at every knifeDart the view starts at 18 to 25 degrees in one picture and swings half round in about a quarter second, some 480 to 690 degrees in 5 to 9 s of fight. Same when Kharga passes him at the falls. Both stay in the picture","seen":"every dart in 3 fights","shot":"1798611911296-camera.jpg"}
 {"at":"2026-12-30T06:25:13.427Z","kind":"bug","who":"camera","title":"The gate post near the lens stands as a thick dark slab with a ragged bite","place":"fort","where":"-14.6, 6.3","bad":"polish","how":"put -14.6 6.3 90; turn 90; then turn 20 and turn -40. Also in the fight with the gate guard","seen":"3 of 3","shot":"1798611912798-camera.jpg"}
+{"at":"2026-12-30T06:31:01.738Z","kind":"move","id":64,"to":"solved","by":"director","note":"fixed, awaiting a check"}
+{"at":"2026-12-30T06:31:01.770Z","kind":"move","id":65,"to":"solved","by":"director","note":"fixed, awaiting a check"}
+{"at":"2026-12-30T06:31:01.803Z","kind":"move","id":66,"to":"solved","by":"director","note":"fixed, awaiting a check"}
+{"at":"2026-12-30T06:31:01.835Z","kind":"move","id":70,"to":"solved","by":"director","note":"fixed, awaiting a check"}
+{"at":"2026-12-30T06:31:01.867Z","kind":"move","id":71,"to":"solved","by":"director","note":"fixed, awaiting a check"}
+{"at":"2026-12-30T06:44:36.044Z","kind":"bug","who":"visuals","title":"Aiming with a low box behind him, the view jumps out and in without end","place":"fort","where":"0, 10.7","bad":"annoys","how":"bow out, put 0 9.5 180, hold right mouse, hold s for 3 s: he climbs the box backwards, slides off and climbs again, camera goes aim, explore, aim, crosshair comes and goes","seen":"2 of 2"}
+{"at":"2026-12-30T06:44:36.101Z","kind":"bug","who":"visuals","title":"The captains' thrown stone is one flat # letter, like a piece of a jigsaw","place":"horde","where":"17, 7.2","bad":"polish","how":"stand on the archers' stand, let Bayan throw, film from beside him or beside the stand; same with Qadan at the fort","seen":"5 of 5 films"}
+{"at":"2026-12-30T06:44:36.157Z","kind":"bug","who":"visuals","title":"Qadan's throwing stone sticks right through the door on his left arm","place":"fort","where":"-19.6, -4.6","bad":"polish","how":"stand on the archers' stand, let Qadan throw, film him from beside while he picks the stone up","seen":"2 of 2 films"}
+{"at":"2026-12-30T06:44:36.211Z","kind":"move","id":30,"to":"checked","by":"visuals","note":"dark prints in the temple snow, 2 of 2 walks"}
+{"at":"2026-12-30T06:44:36.270Z","kind":"move","id":34,"to":"checked","by":"visuals","note":"arch meets the cliff from two sides"}
+{"at":"2026-12-30T06:44:36.324Z","kind":"move","id":35,"to":"checked","by":"visuals","note":"net hangs on a post, 2 views"}
+{"at":"2026-12-30T06:44:36.388Z","kind":"move","id":36,"to":"checked","by":"visuals","note":"both gateways free"}
+{"at":"2026-12-30T06:44:36.448Z","kind":"move","id":37,"to":"checked","by":"visuals","note":"posts at both ends, 3 views"}
+{"at":"2026-12-30T06:44:36.504Z","kind":"move","id":49,"to":"checked","by":"visuals","note":"readable on yard ground and on snow"}
+{"at":"2026-12-30T06:44:36.563Z","kind":"move","id":50,"to":"checked","by":"visuals","note":"blade and quiver hang side by side, yard, temple, cave, fort"}
+{"at":"2026-12-30T06:44:36.627Z","kind":"move","id":51,"to":"checked","by":"visuals","note":"chest closed in 5 views, standing, walking, running"}
+{"at":"2026-12-30T06:44:36.701Z","kind":"move","id":52,"to":"checked","by":"visuals","note":"chin clean in 2 views"}
+{"at":"2026-12-30T06:44:36.775Z","kind":"move","id":53,"to":"checked","by":"visuals","note":"line gone in bag and upgrades"}
+{"at":"2026-12-30T06:47:08.499Z","kind":"move","id":38,"to":"checked","by":"story","note":"Tried 6 times: bow by map twice, by closing twice (at 0.2 and 1.5 s), heron feather once each. Prize, coins and items were his every time"}
+{"at":"2026-12-30T06:47:08.728Z","kind":"move","id":39,"to":"checked","by":"story","note":"Seen twice: 3 of 11 in the cave, 8 of 11 in the fort"}
+{"at":"2026-12-30T06:47:08.963Z","kind":"move","id":40,"to":"checked","by":"story","note":"Kiku before the cave tried 3 times, after the cave once. She and Goro now agree"}
+{"at":"2026-12-30T06:47:09.301Z","kind":"move","id":41,"to":"checked","by":"story","note":"Guard struck first twice at the horde, Sorgan's helper once in the village: they die without a word, the boss speaks for himself"}
+{"at":"2026-12-30T06:47:09.538Z","kind":"move","id":42,"to":"checked","by":"story","note":"Gonza stays away until both throwers burn (2 tries), Dol until the third heap (2 tries). Both then speak and the road opens"}
+{"at":"2026-12-30T06:47:09.770Z","kind":"move","id":44,"to":"found","by":"story","note":"Half solved. The line now says quiet, but the white ! for the missing archers still stands under the place on the map: cave and fort, both without the bow. Pictures captures/tester/5192-v2-map-cave.png and 5192-v2-map-fort.png"}
+{"at":"2026-12-30T06:47:10.096Z","kind":"move","id":45,"to":"checked","by":"story","note":"Eastern ship first: first alarm, second alarm, Dorben with the third ship, words fit"}
+{"at":"2026-12-30T06:47:10.363Z","kind":"move","id":46,"to":"checked","by":"story","note":"Twice with the riders beaten: Arslan first. Before the riders the old words, as they should be"}
+{"at":"2026-12-30T06:47:10.878Z","kind":"move","id":47,"to":"checked","by":"story","note":"Heard twice: All of their captains"}
+{"at":"2026-12-30T06:47:11.163Z","kind":"move","id":48,"to":"checked","by":"story","note":"Heard twice without the bow: She was curious"}
+{"at":"2026-12-30T06:47:11.723Z","kind":"bug","who":"story","title":"'That was the last of them' is said at the first of three burnt saddle heaps","place":"horde","where":"6.6, -14","bad":"polish","how":"beat the camps, burn the heap by the tents first. Same kind: 'Nor that one' at the first thrower (7.2, 12 in the fort), 'One.' at the third ship when the western one burns last","seen":"horde 1, fort 1, harbour 1, each word is fixed to its place","shot":"1798613231401-story.jpg"}
+{"at":"2026-12-30T06:49:01.517Z","kind":"bug","who":"controls","title":"Music and sound go off while playing","bad":"blocks","how":"press N by accident, or play on a busy computer","seen":"reported by the player"}
+{"at":"2026-12-30T06:49:01.734Z","kind":"move","id":77,"to":"solved","by":"director","note":"N removed, old mute forgotten, sound mends itself, voices limited, music without holes"}
+{"at":"2026-12-30T06:49:01.949Z","kind":"bug","who":"visuals","title":"The bow crosshair is far too big","bad":"annoys","how":"aim with the bow","seen":"reported by the player"}
+{"at":"2026-12-30T06:49:02.200Z","kind":"move","id":78,"to":"solved","by":"director","note":"one small X"}
+{"at":"2026-12-30T06:49:02.467Z","kind":"bug","who":"combat","title":"Trying to parry with the bow starts aiming instead","bad":"annoys","how":"bow in hand, right button at a yellow mark","seen":"reported by the player"}
+{"at":"2026-12-30T06:49:02.797Z","kind":"move","id":79,"to":"solved","by":"director","note":"the bow cannot parry and yellow marks stay away"}
+{"at":"2026-12-30T06:49:03.184Z","kind":"move","id":73,"to":"solved","by":"director","note":"fixed, see the next push"}
+{"at":"2026-12-30T06:49:03.414Z","kind":"move","id":74,"to":"solved","by":"director","note":"fixed, see the next push"}
+{"at":"2026-12-30T06:49:03.646Z","kind":"move","id":75,"to":"solved","by":"director","note":"fixed, see the next push"}
+{"at":"2026-12-30T06:51:43.474Z","kind":"bug","who":"story","title":"Between the waves at the bell the arrow sends him into the tower","place":"temple","where":"12, -3.6","bad":"polish","how":"strike the bell, look at the arrow for the first three seconds and again after each wave: it points at the guard in the tower (14.2, 19), whom nobody has to beat","seen":"4 of 4","shot":"1798613503197-story.jpg"}

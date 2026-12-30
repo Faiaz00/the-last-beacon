@@ -206,7 +206,7 @@ export class Hud {
   }
   private slack = 0;
 
-  /** Where the arrow will go: a point in the middle of the view, and four small marks that close in as he pulls. */
+  /** Where the arrow will go: one small X in the middle of the view, golden when the string is fully drawn. */
   private sight(): void {
     const { text, fresh } = this;
     const me = this.fight.player;
@@ -216,17 +216,10 @@ export class Hud {
     const full = a.pull >= 1;
     const head = a.mark && a.point.y > this.q.setFromMatrixPosition(a.mark.figure.skeleton.frames[Bone.neck]!).y + 0.02;
     const ink: Ink = !me.pack!.arrows ? 'red' : full ? 'gold' : 'paper';
-    const r = Math.round(3 + 4 * (1 - a.pull));
-    const side = Math.round(r * WIDE);
-    // Darkness round every stroke, so that it can be seen on snow, straw and leaves.
-    for (const from of [x - side - 5, x + side - 1]) for (const row of [y - 2, y, y - 1]) text.write(from, row, '      ', ink, 1, 0.8);
-    for (const from of [y - r - 4, y + r - 2]) for (let i = 0; i < 5; i++) text.write(x - 2, from + i, '    ', ink, 1, 0.8);
-    for (const from of [x - side - 4, x + side]) text.write(from, y - 1, '====', ink, 1, 0.9);
-    for (const from of [y - r - 3, y + r - 1]) for (let i = 0; i < 3; i++) text.write(x - 1, from + i, 'HH', ink, 1, 0.9);
-    text.write(x - 1, y - 1, head ? '*' : a.mark ? 'o' : '+', a.covered ? 'dim' : head ? 'yellow' : a.mark ? 'gold' : ink, 2, 0.95);
+    text.write(x - 1, y - 1, 'X', a.covered ? 'dim' : head ? 'yellow' : a.mark ? 'gold' : ink, 2, 0.6);
     // Four strokes say that it struck, gold ones that it struck a head.
     const t = fresh.struck;
-    if (t < 0.4) for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) for (let i = 0; i < (this.gold ? 4 : 2); i++) text.write(x + Math.round(sx * (3 + i + t * 6) * WIDE), y + Math.round(sy * (3 + i + t * 6)), sx * sy > 0 ? '\\' : '/', this.gold ? 'yellow' : 'paper', 1, 0.3);
+    if (t < 0.4) for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) for (let i = 0; i < (this.gold ? 2 : 1); i++) text.write(x + Math.round(sx * (2 + i + t * 4) * WIDE), y + Math.round(sy * (2 + i + t * 4)), sx * sy > 0 ? '\\' : '/', this.gold ? 'yellow' : 'paper', 1, 0.3);
   }
   private gold = false;
 
@@ -576,7 +569,9 @@ export class Hud {
       const hidden = world.solids.clear(x, y, z, p.x, p.y, p.z, 0.02) < 0.97;
       p.project(camera);
       const outside = p.z > 1 || Math.abs(p.x) > 0.97;
-      const told = this.tells.get(f);
+      const warned = this.tells.get(f);
+      // With a bow in his hands a yellow one cannot be turned, so it is not shown.
+      const told = warned?.tell === 'gold' && !me.parries && !(warned.cut ?? this.bout.phase === 'firstCut') ? undefined : warned;
       const shoots = !!told?.act?.move?.shoot;
       const urgent = !!told && (d < 7 || shoots);
       if (told && urgent && outside) this.aside(told, f, aside);

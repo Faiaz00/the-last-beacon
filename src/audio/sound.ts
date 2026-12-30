@@ -11,6 +11,11 @@ import { Kit } from './kit';
 import { Music } from './music';
 import * as V from './voices';
 
+/** Voices at the same time: from `few` on the faint ones are left out, and beyond `most` the oldest makes room. */
+const CROWD = { few: 14, most: 26, faint: 0.16 };
+/** Seconds without a sign of life before the ears are tried again, and before they are made anew. Every `span` seconds it is measured whether the sound keeps up, and `lag` is too little. `slack` is the sound kept ready ahead, at first and at most. */
+const CARE = { again: 0.7, anew: 2.5, span: 3, lag: 0.6, slack: [0.035, 0.14] } as const;
+
 const RANKS = Object.keys(RARITIES) as Rarity[];
 export interface Levels {
   music: number;
@@ -33,16 +38,80 @@ export class Sound {
   private readonly was = new Map<Fighter, { hand: string; mode: string; act: number; held: Hold | null }>();
   private quiet = 0;
   private heard = -1;
+  /** What rings now, and until when. */
+  private ringing: { nodes: AudioNode[]; gain: GainNode; until: number }[] = [];
+  /** The clock of the ears when it last moved, and when that was. */
+  private pulse = { clock: -1, at: 0, tried: 0 };
+  private span = { clock: 0, at: 0 };
+  private slack: number = CARE.slack[0];
   levels: Levels = { music: 0.7, effects: 0.9, ambience: 0.8 };
   muted = false;
 
   /** Browsers only allow sound after the first click or key. */
   wake(): void {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+    if (this.ctx && this.ctx.state !== 'closed') this.revive();
+    else this.build();
+  }
+
+  /** Another window, a sleeping computer or new headphones may stop the ears. Then they are asked to go on. */
+  revive(): void {
+    const { ctx } = this;
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed') return;
+    ctx.resume().catch(() => undefined);
+  }
+
+  /** Called with every picture: nothing may keep the game silent for longer than a moment. */
+  private tend(ctx: AudioContext): void {
+    const now = performance.now() / 1000;
+    const { pulse } = this;
+    // No picture for a while, so nobody was watching the clock.
+    if (now - this.drawn > 1) pulse.at = this.span.at = now;
+    if (this.span.at === now) this.span.clock = ctx.currentTime;
+    this.drawn = now;
+    // On a computer with too much to do the sound falls behind until hardly any is left. More of it in store helps.
+    if (now - this.span.at > CARE.span) {
+      const pace = (ctx.currentTime - this.span.clock) / (now - this.span.at);
+      this.span = { clock: ctx.currentTime, at: now };
+      if (ctx.state === 'running' && this.sang && pace < CARE.lag && this.slack < CARE.slack[1]) {
+        this.slack = Math.min(CARE.slack[1], this.slack * 2);
+        this.build();
+        return;
+      }
+    }
+    if (ctx.state === 'running' && ctx.currentTime !== pulse.clock) {
+      pulse.clock = ctx.currentTime;
+      pulse.at = now;
       return;
     }
-    const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
+    const still = now - pulse.at;
+    // A clock that says it runs and stands still belongs to a loudspeaker that has gone.
+    if (this.sang && still > CARE.anew) {
+      pulse.at = now;
+      this.build();
+    } else if (still > CARE.again && now - pulse.tried > CARE.again) {
+      pulse.tried = now;
+      this.revive();
+    }
+  }
+  private drawn = 0;
+  /** The browser has let it play at least once. */
+  private sang = false;
+
+  private build(): void {
+    const old = this.ctx;
+    if (old && old.state !== 'closed') old.close().catch(() => undefined);
+    this.ringing = [];
+    this.heard = -1;
+    // A little more room than the shortest: a busy picture must not tear holes into the sound.
+    const ctx = (this.ctx = new AudioContext({ latencyHint: this.slack }));
+    const at = performance.now() / 1000;
+    this.span = { clock: 0, at };
+    this.pulse = { clock: -1, at, tried: 0 };
+    ctx.addEventListener('statechange', () => {
+      if (ctx !== this.ctx) return;
+      if (ctx.state === 'running') this.sang = true;
+      else if (this.sang) this.revive();
+    });
     this.kit = new Kit(ctx);
     const press = ctx.createDynamicsCompressor();
     press.threshold.value = -14;
@@ -89,7 +158,8 @@ export class Sound {
         this.from(who, V.whoosh(weapon(who), heavy));
         if (heavy || this.luck(who.team ? 0.5 : 0.28)) this.from(who, V.effort(deep(who), heavy), 1.4);
       }),
-      events.on('tell', ({ who, tell }) => this.from(who, V.tell(tell), 1)),
+      // With a bow in his hands nothing can be parried, so nothing calls for it.
+      events.on('tell', ({ who, tell }) => this.from(who, V.tell(tell === 'gold' && !play.fight.player.parries ? 'white' : tell), 1)),
       events.on('blow', (b) => {
         const w = weapon(b.from);
         if (b.outcome === 'hit') {
@@ -211,28 +281,54 @@ export class Sound {
 
   /** A sound that comes from somewhere: quieter far away, and from its own side. */
   at(x: number, y: number, z: number, voice: V.Voice, level = 1, delay = 0): void {
-    if (!this.ctx || this.muted || !this.camera || this.ctx.state !== 'running') return;
+    if (!this.ctx || !this.camera) return;
     const p = this.camera.position;
     const [dx, dy, dz] = [x - p.x, y - p.y, z - p.z];
     const d = Math.hypot(dx, dy, dz);
-    const g = this.ctx.createGain();
-    g.gain.value = (level * 4.2) / (4.2 + Math.max(0, d - 3) * 1.15);
-    if (g.gain.value < 0.02) return;
+    const loud = (level * 4.2) / (4.2 + Math.max(0, d - 3) * 1.15);
+    if (!(loud >= 0.02) || !this.room(loud)) return;
     const e = this.camera.matrixWorld.elements;
     const pan = this.ctx.createStereoPanner();
     pan.pan.value = d > 0.1 ? Math.max(-0.8, Math.min(0.8, ((dx * e[0]! + dy * e[1]! + dz * e[2]!) / d) * 0.9)) : 0;
-    g.connect(pan).connect(this.buses.effects);
-    voice(this.kit, g, this.ctx.currentTime + 0.002 + delay);
+    this.ring(voice, loud, delay, pan);
   }
   private from(f: Fighter, voice: V.Voice, level = 1, delay = 0): void {
     this.at(f.x, f.mover.y + 1.1, f.z, voice, level, delay);
   }
   ui(voice: V.Voice, delay = 0, level = 0.8): void {
-    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
-    const g = this.ctx.createGain();
-    g.gain.value = level;
-    g.connect(this.buses.effects);
-    voice(this.kit, g, this.ctx.currentTime + 0.002 + delay);
+    if (this.room(level)) this.ring(voice, level, delay);
+  }
+
+  /** Whether one more may be heard. In a crowd the faint ones are left out and the oldest makes room. */
+  private room(loud: number): boolean {
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return false;
+    this.sweep(this.ctx.currentTime);
+    if (this.ringing.length >= CROWD.few && loud < CROWD.faint) return false;
+    if (this.ringing.length >= CROWD.most) this.hush(this.ringing[0]!, this.ctx.currentTime);
+    return true;
+  }
+  private ring(voice: V.Voice, loud: number, delay: number, last?: AudioNode): void {
+    const { ctx, kit } = this;
+    const gain = ctx!.createGain();
+    gain.gain.value = loud;
+    (last ? gain.connect(last) : gain).connect(this.buses.effects);
+    kit.until = 0;
+    voice(kit, gain, ctx!.currentTime + 0.002 + delay);
+    this.ringing.push({ nodes: last ? [gain, last] : [gain], gain, until: kit.until });
+  }
+  /** Fades one out at once. */
+  private hush(r: { gain: GainNode; until: number }, now: number): void {
+    r.gain.gain.setTargetAtTime(0, now, 0.012);
+    r.until = Math.min(r.until, now + 0.06);
+    this.ringing.push(this.ringing.shift()!);
+  }
+  /** Takes away what has ended, so nothing piles up in a long evening. */
+  private sweep(now: number): void {
+    this.ringing = this.ringing.filter((r) => {
+      if (r.until > now) return true;
+      for (const n of r.nodes) n.disconnect();
+      return false;
+    });
   }
 
   /** The music steps back for a moment, so one sound can ring. */
@@ -240,6 +336,7 @@ export class Sound {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     for (const n of ['music', 'ambience'] as const) {
+      this.buses[n].gain.cancelScheduledValues(t);
       this.buses[n].gain.setTargetAtTime(this.levels[n] * to, t, 0.02);
       this.buses[n].gain.setTargetAtTime(this.levels[n], t + seconds * 0.4, seconds * 0.35);
     }
@@ -253,7 +350,11 @@ export class Sound {
     const t = this.ctx.currentTime;
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setTargetAtTime(on ? 0.85 : 0, t, 0.05);
-    for (const n of ['music', 'effects', 'ambience'] as const) this.buses[n].gain.setTargetAtTime(levels[n], t, 0.05);
+    for (const n of ['music', 'effects', 'ambience'] as const) {
+      // The end of a bell must not bring back how loud it was before.
+      this.buses[n].gain.cancelScheduledValues(t);
+      this.buses[n].gain.setTargetAtTime(levels[n], t, 0.05);
+    }
   }
 
   /** Once per simulation step: feet, hands and falls. */
@@ -292,16 +393,18 @@ export class Sound {
   /** Once per picture. */
   update(camera: THREE.PerspectiveCamera): void {
     this.camera = camera;
+    if (this.ctx) this.tend(this.ctx);
     const { play, ctx } = this;
     if (!play || !ctx || ctx.state !== 'running') return;
     const { world, fight, bout } = play;
     const now = ctx.currentTime;
     if (now - this.heard < 0.06) return;
     this.heard = now;
+    this.sweep(now);
     const p = fight.player;
     const watched = fight.fighters.some((f) => f.team === 1 && !f.dead && !f.away && !f.aware && (f.notice > 0.2 || p.reach(f) < 14));
     this.music.stage = bout.boss?.stage ?? 0;
-    this.music.tension = bout.phase === 'lost' || bout.phase === 'firstCut' ? 'silent' : bout.boss ? 'boss' : bout.phase === 'fight' && fight.hunters().length ? 'fight' : bout.phase === 'coming' || watched ? 'watched' : 'calm';
+    this.music.tension = bout.phase === 'firstCut' ? 'silent' : bout.phase === 'lost' ? 'after' : bout.boss ? 'boss' : bout.phase === 'fight' && fight.hunters().length ? 'fight' : bout.phase === 'coming' || watched ? 'watched' : 'calm';
     this.music.update(now);
     const c = camera.position;
     let river = 0;

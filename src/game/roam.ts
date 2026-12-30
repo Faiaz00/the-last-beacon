@@ -518,7 +518,9 @@ export class Roam {
     journey.work(this.place.id, i);
     world.works.finish(i);
     this.events.emit('work', { work: w, at: world.terrain.height(w.x, w.z) });
-    if (w.line) this.hud.say('Toma', w.line, 4);
+    // Several of the same: the words follow the order he does them in, not the places they stand in.
+    const kin = this.place.works!.flatMap((o, n) => (o.line && o.text === w.text ? [{ line: o.line, done: journey.worked(this.place.id, n) }] : []));
+    if (w.line) this.hud.say('Toma', kin[kin.filter((o) => o.done).length - 1]!.line, 4);
     const called = this.journey.summons(this.place.id, i);
     if (called !== undefined) this.bout.summon(called, w.kind === 'ring' ? 200 : 110);
     const y = world.terrain.height(w.x, w.z);

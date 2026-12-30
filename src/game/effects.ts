@@ -60,6 +60,7 @@ export class Effects {
       events.on('tell', ({ who, tell }) => {
         const tip = who.edge[1];
         if (tell === 'white') return this.put(tip, STAR, STEEL, 0.12, 0.12);
+        if (tell === 'gold' && !fight.player.parries) return this.put(tip, STAR, STEEL, 0.12, 0.12);
         const color = tell === 'gold' ? MARK : ALARM;
         this.put(tip, STAR, color, 0.16, 0.2);
         this.throw(tip, 10, color, HOT, 1.8, 0.26, 0.055);
@@ -166,7 +167,8 @@ export class Effects {
       const move = f.act?.move;
       if (f.away || !move?.shoot || !SHOTS[move.shoot].left || f.act!.frame < move.windup * 0.3 || f.act!.frame > move.windup) continue;
       const p = new THREE.Vector3().setFromMatrixPosition(f.figure.skeleton.frames[Bone.handL]!);
-      this.stone(p.x, p.y, p.z, 0);
+      // Before the hand and a little over it, clear of what he wears on that arm.
+      this.stone(p.x + Math.sin(f.mover.heading) * 0.34, p.y + 0.2, p.z + Math.cos(f.mover.heading) * 0.34, 0);
     }
     for (const m of near) {
       const shot = SHOTS[m.kind];
@@ -176,8 +178,9 @@ export class Effects {
         continue;
       }
       const on = m.state === 'fly';
-      const hot = on && (m.tell !== 'white' || shot.ink === 'gold');
-      const tip: Rgb = !on ? STEEL : m.tell === 'gold' ? MARK : m.tell === 'red' ? ALARM : shot.ink === 'gold' ? GOLD : WHITE;
+      const turns = m.tell === 'gold' && fight.player.parries;
+      const hot = on && (turns || m.tell === 'red' || shot.ink === 'gold');
+      const tip: Rgb = !on ? STEEL : turns ? MARK : m.tell === 'red' ? ALARM : shot.ink === 'gold' ? GOLD : WHITE;
       const d = m.at.distanceTo(eye);
       // Far away it is drawn larger, or nobody would see it coming.
       const k = on ? 1 + Math.min(1.6, d * (foe ? 0.07 : 0.04)) : 1;
@@ -194,7 +197,14 @@ export class Effects {
   }
 
   private stone(x: number, y: number, z: number, age: number): void {
-    for (const [c, s] of [['#', 0.42], ['%', 0.3], ['@', 0.2]] as const) this.bursts.hold({ x, y, z, code: code(c), color: STONE, size: s, spin: age * (6 + s * 8) });
+    // Small letters on a ball that turns. The side to the light is pale, so it looks round.
+    for (let i = 0; i < 26; i++) {
+      const up = 1 - (2 * (i + 0.5)) / 26;
+      const [flat, turn] = [Math.sqrt(1 - up * up), i * 2.4 + age * 7];
+      const [dx, dy, dz] = [Math.sin(turn) * flat, up, Math.cos(turn) * flat];
+      const lit = 0.55 + 0.5 * Math.max(0, dy * 0.8 + dx * 0.4);
+      this.bursts.hold({ x: x + dx * 0.17, y: y + dy * 0.15, z: z + dz * 0.17, code: code('#%@8'[i % 4]!), color: [STONE[0] * lit, STONE[1] * lit, STONE[2] * lit], size: 0.13 });
+    }
   }
 
   /** A pot of fire on its way, and the place on the ground where it will come down. */
@@ -326,7 +336,7 @@ export class Effects {
         if (SHOTS[m.kind].burst!.fire) bursts.add({ x: m.at.x, y: m.at.y + 0.15, z: m.at.z, vx: rng.range(-0.4, 0.4), vy: rng.range(0, 0.8), vz: rng.range(-0.4, 0.4), life: 0.5, code: rng.pick(HOT), color: rng.pick(FIRE), size: 0.08, glow: true, drag: 1 }, time);
         continue;
       }
-      const color: Rgb = m.tell === 'gold' ? [1.6, 1.3, 0.1] : m.tell === 'red' ? [1.5, 0.02, 0.01] : ink === 'gold' ? GOLD : [0.9, 0.95, 1.05];
+      const color: Rgb = m.tell === 'gold' && fight.player.parries ? [1.6, 1.3, 0.1] : m.tell === 'red' ? [1.5, 0.02, 0.01] : ink === 'gold' ? GOLD : [0.9, 0.95, 1.05];
       for (let i = 0; i < 3; i++) {
         const k = (i + rng.next()) / 3;
         bursts.add({ x: m.was.x + (m.at.x - m.was.x) * k, y: m.was.y + (m.at.y - m.was.y) * k, z: m.was.z + (m.at.z - m.was.z) * k, vx: m.way.x, vy: m.way.y, vz: m.way.z, life: 0.14 + 0.16 * m.pull, code: DASH, color, size: 0.09, glow: true, how: 'stay' }, time);

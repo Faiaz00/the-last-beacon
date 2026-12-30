@@ -5,6 +5,7 @@ import type { Blow } from '../src/combat/fight';
 import type { Fighter } from '../src/combat/fighter';
 import { Brain } from '../src/combat/brain';
 import { Pack } from '../src/combat/pack';
+import { judge } from '../src/combat/rules';
 import { BOW, QUIVER, SHOTS } from '../src/content/bow';
 import { KINDS, type KindName } from '../src/content/fighters';
 import { MOVES } from '../src/content/moves';
@@ -59,6 +60,17 @@ describe('the bow', () => {
     look(r, 0, 1.2);
     shoot(r, 80);
     expect(r.blows.map((b) => [b.outcome, b.head])).toEqual([['hit', false]]);
+  });
+  it('turns no blow: the button that parries with a sword only aims here', () => {
+    for (const from of ['sword', 'bow'] as const) {
+      const r = range('swordsman', 2, { bow: from === 'bow' });
+      r.a.run(40);
+      expect(r.me.parries).toBe(from === 'sword');
+      r.a.hands.press('block');
+      r.a.hands.down.add('block');
+      r.a.run(2);
+      expect(judge('gold', r.me.stance(r.foe)), from).toMatch(from === 'sword' ? /perfect|parry/ : /hit/);
+    }
   });
   it('is pulled by a button that was pressed while he still reached for it', () => {
     for (const after of [1, 5, 9, 12, 16]) for (const from of ['sword', 'bow'] as const) {

@@ -31,6 +31,5 @@ export const HELP: readonly (readonly Help[])[] = [
     { keys: ['I'], pad: 'Start', sign: 'bag', what: 'bag' },
     { keys: ['U'], pad: 'Start', sign: 'armour', what: 'upgrades' },
     { keys: ['Esc'], pad: 'Start', sign: 'clock', what: 'pause' },
-    { keys: ['N'], pad: '', sign: 'loud', what: 'sound' },
   ],
 ];

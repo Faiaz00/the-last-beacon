@@ -102,3 +102,6 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - **Steep rock has layers.** All cliffs show tilted beds, cracks and wet streaks (`terrain.ts`), because a high wall in one colour looked flat in letters.
 - **A captain who cannot reach him throws stones.** From an archers' stand or a roof a boss could be shot without an answer. Now he comes nearer under his guard, never in a straight line, and throws stones with a red mark. He lies open only while he throws.
 - **Wide spins reach less far at somebody who dashed on the red mark.** Otherwise a dash to the side would never have been enough, and only the one away from him.
+- **The bow turns nothing.** Right button and K aim it, so with a bow in his hands he cannot block or parry, and yellow marks are neither shown nor sounded. He dashes, moves away or takes another weapon. The crosshair is one small X.
+- **No key for the sound.** N sat beside B and M and switched everything off by accident, and the choice was kept. Sound is switched in the settings only, and a journey from before starts with it on.
+- **The music has no holes.** A low breath and shorter pauses fill the calm, and a breath stays after a death. Only the first cut is silent.

@@ -5,6 +5,8 @@ export class Kit {
   readonly white: AudioBuffer;
   readonly rng = new Rng(90210);
   private readonly strings = new Map<string, AudioBuffer>();
+  /** When the last thing that was asked for will have ended. */
+  until = 0;
 
   constructor(readonly ctx: BaseAudioContext) {
     this.white = this.fill(3, () => this.rng.range(-1, 1));
@@ -57,6 +59,7 @@ export class Kit {
     o.connect(out);
     o.start(t);
     o.stop(t + seconds);
+    this.until = Math.max(this.until, t + seconds);
     return o;
   }
 
@@ -73,6 +76,7 @@ export class Kit {
     s.connect(f).connect(out);
     s.start(t, this.rng.range(0, 2));
     s.stop(t + seconds);
+    this.until = Math.max(this.until, t + seconds);
     return f;
   }
 
@@ -123,5 +127,6 @@ export class Kit {
     g.gain.value = level;
     s.connect(g).connect(out);
     s.start(t);
+    this.until = Math.max(this.until, t + b.duration * 1.1);
   }
 }

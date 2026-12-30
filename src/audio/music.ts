@@ -2,9 +2,9 @@ import { BOSS, BREATHS, FIGHT, note, PHRASES, type Beat } from '../content/music
 import type { Kit } from './kit';
 import { drum, flute } from './voices';
 
-export type Tension = 'silent' | 'calm' | 'watched' | 'fight' | 'boss';
+export type Tension = 'silent' | 'after' | 'calm' | 'watched' | 'fight' | 'boss';
 
-/** Plays itself a little ahead of time. Tension decides which layers are heard, and silence is one of them. */
+/** Plays itself a little ahead of time. Tension decides which layers are heard. Only the first cut is silent, and after a death a low breath is left. */
 export class Music {
   tension: Tension = 'calm';
   stage = 0;
@@ -54,10 +54,10 @@ export class Music {
     const beating = t === 'fight' || t === 'boss';
     this.fade(this.calm, t === 'calm' ? 0.55 : t === 'watched' ? 0.18 : 0, now, t === 'silent' ? 0.25 : 1.2);
     this.fade(this.fight, beating ? 0.62 : 0, now, beating ? 0.12 : 0.5);
-    this.fade(this.low, t === 'watched' ? 0.3 : t === 'fight' ? 0.2 : t === 'boss' ? 0.34 : 0, now, t === 'silent' ? 0.3 : 1.4);
+    this.fade(this.low, t === 'watched' ? 0.3 : t === 'fight' ? 0.2 : t === 'boss' ? 0.34 : t === 'calm' ? 0.1 : t === 'after' ? 0.16 : 0, now, t === 'silent' ? 0.3 : 1.4);
     const ahead = now + 0.22;
 
-    if (this.nextPhrase < now) this.nextPhrase = now + 1.5;
+    if (this.nextPhrase < now) this.nextPhrase = now + 0.1;
     if (this.nextPhrase < ahead && (t === 'calm' || t === 'watched')) {
       let i = k.rng.int(0, PHRASES.length);
       if (i === this.lastPhrase) i = (i + 1) % PHRASES.length;
@@ -68,7 +68,7 @@ export class Music {
         if (k.rng.next() < 0.22) k.play(k.string(note(n - 5), 0.95, 3), at + 0.02, 0.3, this.calm);
         at += beats * 0.52 * k.rng.range(0.97, 1.05);
       }
-      this.nextPhrase = at + k.rng.range(2.5, 7);
+      this.nextPhrase = at + k.rng.range(1, 2.8);
     }
     if (this.nextBreath < now) this.nextBreath = now + k.rng.range(7, 15);
     if (this.nextBreath < ahead && t === 'calm') {
