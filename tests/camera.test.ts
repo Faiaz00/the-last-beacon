@@ -295,3 +295,35 @@ describe('the view afterwards', () => {
     check(rig, at);
   });
 });
+
+describe('no room behind him', () => {
+  it.each([0.1, 0.25, 0.5])('keeps Toma there while he aims, wall at %s m', (gap) => {
+    const solids = new Solids({ height: () => 0 });
+    solids.add({ kind: 'box', x: 0, z: -1 - gap - 0.3, turn: 0, hx: 4, hz: 1, y0: 0, y1: 3.2 });
+    const rig = new CameraRig(solids);
+    const at = new THREE.Vector3();
+    rig.follow = false;
+    rig.mode = 'aim';
+    rig.reset({ at, heading: 0, speed: 0 });
+    for (let i = 0; i < 120; i++) rig.update(1 / 60, { at, heading: 0, speed: 0 }, null);
+    expect(rig.close).toBe(false);
+    // Beside him, never inside his head.
+    expect(Math.hypot(rig.camera.position.x, rig.camera.position.z)).toBeGreaterThan(0.27);
+  });
+  it('turns to a face without a rush, over the nearer shoulder', () => {
+    for (const from of [-1.2, 1.2]) {
+      const rig = new CameraRig(new Solids({ height: () => 0 }));
+      const at = new THREE.Vector3();
+      rig.reset({ at, heading: from, speed: 0 });
+      rig.mode = 'talk';
+      let most = 0;
+      for (let i = 0; i < 150; i++) {
+        const { yaw } = rig;
+        rig.update(1 / 60, { at, heading: 0, speed: 0 }, new THREE.Vector3(0, 0, 1.5));
+        most = Math.max(most, Math.abs(rig.yaw - yaw) * 60);
+      }
+      expect(most).toBeLessThan(2.2);
+      expect(Math.sign(rig.yaw)).toBe(Math.sign(from));
+    }
+  });
+});

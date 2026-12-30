@@ -42,6 +42,8 @@ export class CameraRig {
   private whirl = 0;
   /** 1 while he aims: then the view starts from his shoulder, and only the hand moves it. */
   private aim = 0;
+  /** 1 when he aims and there is no room behind him. */
+  private tight = 0;
   private readonly foe = new THREE.Vector3();
   private readonly nudge = { x: 0, y: 0 };
   private readonly dir = new THREE.Vector3();
@@ -171,7 +173,7 @@ export class CameraRig {
     this.pitch = VIEWS[this.mode].pitch;
     this.spot.copy(s.at);
     this.open = 1;
-    this.pair = this.many = this.round = this.extra = this.aim = this.side = this.face = this.over = this.whirl = this.nudge.x = this.nudge.y = 0;
+    this.pair = this.many = this.round = this.extra = this.aim = this.tight = this.side = this.face = this.over = this.whirl = this.nudge.x = this.nudge.y = 0;
     Object.assign(this.now, { swing: 0, lean: 0.3 }, VIEWS[this.mode]);
   }
 
@@ -193,7 +195,10 @@ export class CameraRig {
     const { x, y, z } = this.spot;
     const room = (by: number): number => this.solids.clear(x, y + want.up, z, x - Math.sin(aim + by) * want.distance, y + want.up, z - Math.cos(aim + by) * want.distance, VIEW.radius);
     const swing = want.swing ?? 0;
-    return room(-swing) > room(swing) + 0.12 ? -1 : 1;
+    const [l, r] = [room(-swing), room(swing)];
+    if (Math.abs(l - r) > 0.12) return l > r ? -1 : 1;
+    // Room on both sides: the one that is nearer to where the view is.
+    return Math.abs(wrap(aim - swing - this.yaw)) < Math.abs(wrap(aim + swing - this.yaw)) ? -1 : 1;
   }
 
   update(dt: number, s: Subject, target: THREE.Vector3 | null): void {
@@ -236,7 +241,8 @@ export class CameraRig {
       if (this.mode === 'talk' && !this.side) this.side = this.better(Math.atan2(dx, dz), want);
       const aim = Math.atan2(dx, dz) + now.swing * (this.side || 1) + this.nudge.x + this.round;
       // Whoever leaps past him is followed with the head, not thrown round after.
-      this.whirl = damp(this.whirl, clamp(wrap(aim - this.yaw) * 6.5, -VIEW.whirl, VIEW.whirl), 14, dt);
+      const most = this.mode === 'talk' ? VIEW.talk : VIEW.whirl;
+      this.whirl = damp(this.whirl, clamp(wrap(aim - this.yaw) * (this.mode === 'talk' ? 4 : 6.5), -most, most), this.mode === 'talk' ? 8 : 14, dt);
       this.yaw = wrap(this.yaw + this.whirl * dt);
       this.pitch = damp(this.pitch, want.pitch + this.nudge.y, 5, dt);
       apart = clamp((gap - 2.6) * 0.32, 0, 2.6);
@@ -259,7 +265,10 @@ export class CameraRig {
     dir.set(Math.sin(this.yaw) * Math.cos(tilt), -Math.sin(tilt), Math.cos(this.yaw) * Math.cos(tilt));
     right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     head.copy(this.spot).setY(this.spot.y + now.up + VIEW.crowd.up * this.many);
-    look.copy(head).addScaledVector(right, now.side);
+    // Aiming with a wall at his back, the lens comes in to his shoulder, so that bow and hands stay in the picture.
+    this.tight = damp(this.tight, aiming ? 1 - smooth(0.2, 0.55, this.open) : 0, 9, dt);
+    look.copy(head).addScaledVector(right, lerp(now.side, VIEW.tight.side, this.tight));
+    look.y += VIEW.tight.up * this.tight;
     // With a wall at his back the lens comes up beside his ear, never into his neck.
     if (this.aim > 0.01) head.lerp(look, this.aim * Math.max(0, this.solids.clear(head.x, head.y, head.z, look.x, look.y, look.z, VIEW.radius) - 0.02));
     if (this.pair > 0.01) {
@@ -312,7 +321,8 @@ export class CameraRig {
     }
     this.rise = damp(this.rise, rise, 8, dt);
     camera.position.y += this.over * this.rise;
-    this.close = Math.hypot(room, this.over * this.rise) < 0.62;
+    // Beside his shoulder the lens is not in his way.
+    this.close = Math.hypot(room, this.over * this.rise) < 0.62 && this.aim < 0.6;
     this.settle(dt);
     camera.position.add(this.jolt);
     const floor = this.solids.ground.height(camera.position.x, camera.position.z) + 0.22;
