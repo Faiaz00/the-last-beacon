@@ -97,3 +97,12 @@
 {"at":"2026-12-30T00:10:23.429Z","kind":"task","key":"smoke","title":"Smoke balls: a way out when several men are at him","state":"now","group":"This round"}
 {"at":"2026-12-30T00:10:23.510Z","kind":"move","id":9,"to":"solved","by":"director","note":"Three groups come to the beacon while the fire grows"}
 {"at":"2026-12-30T00:11:38.141Z","kind":"task","key":"smoke","title":"Smoke balls: a way out when several men are at him","state":"done","group":"This round"}
+{"at":"2026-12-30T00:14:32.871Z","kind":"move","id":8,"to":"fixing","by":"director"}
+{"at":"2026-12-30T00:14:32.901Z","kind":"move","id":8,"to":"solved","by":"director","note":"The bowls hang above the view now"}
+{"at":"2026-12-30T00:14:32.929Z","kind":"move","id":20,"to":"fixing","by":"director"}
+{"at":"2026-12-30T00:14:32.957Z","kind":"move","id":20,"to":"solved","by":"director","note":"The view climbs over his head at a wall, attackers stay in the picture"}
+{"at":"2026-12-30T00:14:32.984Z","kind":"move","id":21,"to":"fixing","by":"director"}
+{"at":"2026-12-30T00:14:33.014Z","kind":"move","id":21,"to":"solved","by":"director","note":"Feet step round one after the other at once"}
+{"at":"2026-12-30T00:14:33.041Z","kind":"move","id":22,"to":"fixing","by":"director"}
+{"at":"2026-12-30T00:14:33.069Z","kind":"move","id":22,"to":"solved","by":"director","note":"Lock-on takes whoever is close behind him when nobody is in view"}
+{"at":"2026-12-30T00:15:20.068Z","kind":"task","key":"riders","title":"Riders on horseback","state":"next","group":"Next"}

@@ -139,7 +139,8 @@ With the towers, stands and shooters the same machine under other load measured,
 
 ## Next
 1. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
-2. Then M4 of the spec, as far as the island does not cover it already.
+2. Playtest round one: camera, controls and movement have reported and their bugs are fixed; combat, visuals and story are playing, `play-performance` still has to go in alone. Then have bugs 11 to 22 on the board checked on a new frozen copy.
+3. Then the rest of M4: riders on horseback (charge, wheel round, charge again; fall off and go on fighting on foot).
 
 ## Known limits
 - Combat sound has not been judged by ear.
