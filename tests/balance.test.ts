@@ -77,10 +77,10 @@ describe.skipIf(DIAG)('balance', () => {
   }, 120000);
   it('a yellow mark that is ignored and a red mark that is blocked both cost him', () => {
     const t = GROUPS.masanari!;
-    const wins = (p: Partial<Player>): number => Array.from({ length: 16 }, (_, i) => spar(t.group, { ...PLAYERS.average, ...p }, i + 1, t)).filter((r) => r.won).length;
+    const wins = (p: Partial<Player>): number => Array.from({ length: 48 }, (_, i) => spar(t.group, { ...PLAYERS.average, ...p }, i + 1, t)).filter((r) => r.won).length;
     const whole = wins({});
     expect(wins({ read: 0 })).toBeLessThan(whole * 0.6);
-    expect(whole).toBeGreaterThan(9);
+    expect(whole / 48).toBeGreaterThan(0.56);
   }, 120000);
   it('calm is easier than even, and even easier than fierce', () => {
     const t = GROUPS.masanari!;

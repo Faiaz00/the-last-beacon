@@ -5,6 +5,7 @@ import { ANKLE, BALL, HEEL } from '../src/actors/footwork';
 import type { Manner } from '../src/actors/animator';
 import { CAST, type Who } from '../src/actors/cast';
 import { Bone, BONE_COUNT } from '../src/actors/skeleton';
+import { arena } from './bot';
 import { ACTS, actCommand, type Act } from '../src/debug/acts';
 import { Solids } from '../src/world/solids';
 
@@ -116,4 +117,30 @@ describe('everyone in the cast, every move they have', () => {
       }
     });
   }
+});
+
+describe('turning round', () => {
+  it.each([false, true])('his feet come round with him, running: %s', (run) => {
+    const a = arena(['toma']);
+    const p = a.fight.player;
+    p.mover.place(0, 0, 0);
+    a.hands.run = run;
+    a.hands.z = 1;
+    a.run(50);
+    // From a stand, as when somebody looks about first.
+    a.hands.z = 0;
+    a.run(36);
+    a.hands.z = -1;
+    let wrong = 0;
+    const line: string[] = [];
+    a.run(40, () => {
+      const h = p.mover.heading;
+      const off = p.figure.animator.feet.feet.map((f) => Math.abs(Math.atan2(Math.sin(f.yaw - h), Math.cos(f.yaw - h))));
+      // A foot still points back where he came from.
+      if (Math.max(...off) > 1.6) wrong++;
+      if (import.meta.env.VITE_DIAG) line.push(off.map((o) => o.toFixed(1)).join('/'));
+    });
+    if (import.meta.env.VITE_DIAG) console.log('feet behind for', wrong, line.join(' '));
+    expect(wrong).toBeLessThan(10);
+  });
 });

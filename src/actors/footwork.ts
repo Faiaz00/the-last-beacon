@@ -10,6 +10,8 @@ export const HEEL = 0.07;
 
 /** Seconds a foot takes to come down after a jump or a clip. */
 const DROP = 0.13;
+/** A foot that points this far away from him, in radians, does not wait for its turn. */
+const ABOUT = 0.8;
 /** The longest a foot may stay behind or ahead before the leg runs out, front to back. */
 const STANCE_TRAVEL = 0.84;
 
@@ -119,7 +121,10 @@ export class Footwork {
         const u = (this.phase + f.side * 0.5) % 1;
         const lifts = (u0 < duty && u >= duty) || (u < u0 && u0 < duty);
         const far = Math.hypot(f.spot.x - w.x, f.spot.z - w.z) > 0.66 * w.scale;
-        if (f.planted && (lifts || far)) this.lift(f);
+        // He has turned about: a foot that still points the old way steps round, one after the other.
+        const o = feet[f.side ? 0 : 1];
+        const about = this.off(f, w) > ABOUT && (o.planted || o.p > 0.4);
+        if (f.planted && (lifts || far || about)) this.lift(f);
       }
     } else {
       // Standing: step only when a foot is clearly out of place, one at a time.
@@ -150,7 +155,7 @@ export class Footwork {
       }
       const u = (this.phase + f.side * 0.5) % 1;
       const late = this.walking && u < duty && u < 0.3;
-      f.p = Math.min(1, f.p + (dt / (f.drop ? DROP : this.walking ? swing : w.step?.quick ?? 0.27)) * (late ? 2 : 1));
+      f.p = Math.min(1, f.p + (dt / (f.drop ? DROP : this.walking ? swing : w.step?.quick ?? 0.27)) * (late || (this.walking && Math.abs(wrap(w.heading + w.homes[f.side].yaw - f.fromYaw)) > ABOUT) ? 2 : 1));
       const left = ((1 - f.p) * (f.drop ? DROP : swing) + (duty * stride) / Math.max(v, 0.3) / 2) * this.gait;
       const to = f.drop && !this.walking ? new THREE.Vector3(f.from.x, w.floor(f.from.x, f.from.z) + ANKLE * w.scale, f.from.z) : this.aim(f, w, left, new THREE.Vector3());
       const e = f.p * f.p * (3 - 2 * f.p);
@@ -195,6 +200,11 @@ export class Footwork {
   /** Gives up a foothold the leg can no longer reach. */
   release(side: 0 | 1): void {
     this.lift(this.feet[side]);
+  }
+
+  /** How far a foot points away from where he faces. */
+  private off(f: Foot, w: Walker): number {
+    return Math.abs(wrap(w.heading + w.homes[f.side].yaw - f.yaw));
   }
 
   private lift(f: Foot, drop = false): void {

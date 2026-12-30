@@ -2,6 +2,9 @@ import type { Input } from '../core/input';
 import type { Actor } from './actor';
 import { wrap, type Command } from './mover';
 
+/** Nobody in view: then whoever is this close behind him, in metres. */
+const BEHIND = 9;
+
 /** Turns the player's hands into commands for Toma, relative to where the camera looks. */
 export class Pilot implements Command {
   x = 0;
@@ -57,7 +60,7 @@ export class Pilot implements Command {
     // Nobody runs behind a raised blade.
     this.run = input.held('run') && !this.block;
     this.raised = this.block || input.presses.waiting('block') ? 14 : Math.max(0, this.raised - 1);
-    if (this.take('lock')) this.target = this.target ? null : this.nearest(yaw);
+    if (this.take('lock')) this.target = this.target ? null : (this.nearest(yaw) ?? this.nearest(yaw, Math.min(BEHIND, this.reachOf())));
     if (this.take('nextTarget') && this.target) this.target = this.next(yaw);
     if (this.target) {
       this.hidden = this.sees(this.target) ? 0 : this.hidden + 1;

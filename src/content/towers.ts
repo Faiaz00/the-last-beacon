@@ -464,7 +464,8 @@ export function furnish(b: MeshBuilder, solids: Solids, t: Tower, h: H, rng: Rng
   });
 }
 
-const FLAME = 1.92;
+/** Over everybody's head, and over the view that follows him. */
+const FLAME = 2.34;
 const lampAt = (t: Tower, l: number): [number, number] => inside(t, -sideOf(l) * 1.2, -t.half + 1.5);
 
 /** An iron bowl of oil on three ropes from the ceiling. */
@@ -475,7 +476,7 @@ function hangingLamp(b: MeshBuilder, x: number, y: number, z: number, turn: numb
   b.place(new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z));
   b.tube([[-0.16, 0.03], [-0.13, 0.1], [-0.05, 0.17], [0.03, 0.19], [0.045, 0.2]].map(([k, r]) => ({ c: V(0, FLAME + k!, 0), rx: r!, rz: r! })), iron, { sides: 10, capStart: true });
   b.tube([{ c: V(0, FLAME - 0.01, 0), rx: 0.17, rz: 0.17 }, { c: V(0, FLAME, 0), rx: 0.17, rz: 0.17 }], { color: 0xffa040, mat: Mat.fire }, { sides: 10, capEnd: true });
-  const knot = FLAME + 0.78;
+  const knot = FLAME + 0.46;
   for (let i = 0; i < 3; i++) {
     const a = (i * Math.PI * 2) / 3;
     b.tube([{ c: V(Math.sin(a) * 0.19, FLAME + 0.03, Math.cos(a) * 0.19), rx: 0.014, rz: 0.014 }, { c: V(0, knot, 0), rx: 0.014, rz: 0.014 }], rope, { sides: 4 });

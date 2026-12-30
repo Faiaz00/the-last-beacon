@@ -8,7 +8,7 @@
 //   node tools/tester.mjs 5191 close
 //
 // Commands, separated by ;
-//   hold w+Shift 800     keys for so many milliseconds (w a s d Shift Space c q e f r g t 1 2 3 4 z x v Tab m i Escape, left right middle)
+//   hold w+Shift 800     keys for so many milliseconds (w a s d Shift Space c q e f r b g t 1 2 3 4 z x v Tab m i Escape, left right middle)
 //   tap q                one press          down w / up w     until told otherwise
 //   turn 90              look so many degrees to the right      tilt 10    down      face x z    toward a spot
 //   wheel 1              one notch down, -1 up                  wait 500
@@ -226,7 +226,7 @@ async function lose() {
   await page.waitForTimeout(300);
   await page.evaluate(() => { delete document.hasFocus; window.dispatchEvent(new Event('focus')); });
 }
-const look = () => page.evaluate(() => { const p = window.beacon.play; const m = p.fight.player.mover; return { x: m.x, z: m.z, yaw: p.rig.yaw, block: p.pilot.block, dead: p.fight.player.dead, still: p.still, menu: !!p.menu?.open, book: !!p.book?.open, act: !!p.fight.player.act }; });
+const look = () => page.evaluate(() => { const p = window.beacon.play; const m = p.fight.player.mover; return { x: m.x, z: m.z, yaw: p.rig.yaw, block: p.pilot.block, dead: p.fight.player.dead, title: p.resting, still: p.still, menu: !!p.menu?.open, book: !!p.book?.open, act: !!p.fight.player.act }; });
 /** Closes whatever is open, as a player would. */
 async function shut() {
   for (let i = 0; i < 6; i++) { const s = await look(); if (!s.still && !s.menu && !s.book) return true; await page.keyboard.press('Escape'); await page.waitForTimeout(350); }
@@ -236,7 +236,7 @@ async function monkey(seconds, seed) {
   let n = seed || 1;
   const chance = () => ((n = (n * 16807) % 2147483647) / 2147483647);
   const pick = (a) => a[Math.floor(chance() * a.length)];
-  const KEYS = ['w', 'a', 's', 'd', 'w', 'Shift', 'Space', 'q', 'e', 'f', 'c', 't', 'r', 'g', '1', '2', '3', '4', 'z', 'x', 'v', 'Tab', 'j', 'k', 'l', 'ArrowLeft', 'ArrowRight', 'm', 'i', 'Escape', 'Control', 'Alt', ...BUTTONS];
+  const KEYS = ['w', 'a', 's', 'd', 'w', 'Shift', 'Space', 'q', 'e', 'f', 'c', 't', 'r', 'g', '1', '2', '3', '4', 'z', 'x', 'v', 'b', 'Tab', 'j', 'k', 'l', 'ArrowLeft', 'ArrowRight', 'm', 'i', 'Escape', 'Control', 'Alt', ...BUTTONS];
   const down = new Set(), done = [];
   const until = Date.now() + seconds * 1000;
   while (Date.now() < until) {
@@ -250,6 +250,8 @@ async function monkey(seconds, seed) {
   for (const k of ['w', 'a', 's', 'd', 'Shift', 'Space', 'c', 'Tab', 'q', 'e', 'f', 'j', 'k', 'l', 'ArrowLeft', 'ArrowRight', 'Control', 'Alt', ...down]) await real(k, false);
   for (const k of BUTTONS) await real(k, false);
   const out = [];
+  // The last button of the pause page leads to the title page. From there he goes on as a player would.
+  if ((await look()).title) { done.push('(title page)'); await page.waitForTimeout(500); for (let i = 0; i < 8 && (await look()).title; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(700); } }
   if (!(await shut())) out.push(`WRONG no way back into the game: ${JSON.stringify(await look())}`);
   // Nobody disturbs the check, and he starts alive on open ground.
   await page.evaluate(() => { const p = window.beacon.play; for (const f of p.fight.fighters) if (f.team === 1) f.away = true; });
