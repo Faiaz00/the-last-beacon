@@ -105,6 +105,8 @@ export class Fighter {
   readonly archer: Archer | null = null;
   /** Harm his blows do, times this. */
   power = 1;
+  /** Share of a plain cut his armour keeps. */
+  mail = 0;
   /** What his block still takes, how long he has none, and frames since it was struck. Only Toma's wears out. */
   readonly ward = { now: WARDS[0]!.most, most: WARDS[0]!.most, gone: 0, wait: 1, since: NEVER };
   /** Health that still flows back, and how fast. */

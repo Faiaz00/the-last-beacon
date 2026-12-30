@@ -24,6 +24,8 @@ export interface Kind {
   name: string;
   health: number;
   posture: number;
+  /** Share of a plain cut his armour swallows. Danger lays more iron on him. */
+  mail: number;
   /** Sword guard that beats this enemy. */
   weak: Guard | null;
   edges: readonly Edge[];
@@ -55,9 +57,9 @@ export type KindName = 'toma' | 'swordsman' | 'spearman' | 'veteran' | 'brute' |
 const main = (from: number, to: number): Edge => ({ bone: Bone.weapon, from, to });
 
 export const KINDS: Record<KindName, Kind> = {
-  toma: { name: 'Toma', health: 100, posture: 100, weak: null, edges: [main(0.16, 0.96)], ring: [0, 0], plans: [], patience: [0, 0], cover: 0, back: 0, rush: 'running', riposte: 0 },
+  toma: { name: 'Toma', health: 100, posture: 100, mail: 0, weak: null, edges: [main(0.16, 0.96)], ring: [0, 0], plans: [], patience: [0, 0], cover: 0, back: 0, rush: 'running', riposte: 0 },
   swordsman: {
-    name: 'Swordsman', health: 55, posture: 100, weak: 'middle', edges: [main(0.14, 0.9)], ring: [2.5, 3.4],
+    name: 'Swordsman', health: 60, posture: 105, mail: 0, weak: 'middle', edges: [main(0.14, 0.9)], ring: [2.5, 3.4],
     plans: [
       { moves: ['sabreSlash', 'sabreReturn'], from: 0, to: 2.5, weight: 5, delay: [6, 24] },
       { moves: ['sabreSlash'], from: 0, to: 2.5, weight: 2 },
@@ -67,10 +69,10 @@ export const KINDS: Record<KindName, Kind> = {
       { moves: ['sabreLeap'], from: 2.6, to: 4.4, weight: 2 },
       { moves: ['sabreLeap', 'sabreReturn'], from: 2.6, to: 4.2, weight: 2.4, delay: [4, 18] },
     ],
-    patience: [26, 80], cover: 0.66, back: 0.16, rush: 'sabreLeap', riposte: 0.62,
+    patience: [22, 62], cover: 0.66, back: 0.16, rush: 'sabreLeap', riposte: 0.62,
   },
   spearman: {
-    name: 'Spearman', health: 54, posture: 88, weak: 'low', edges: [main(1.0, 1.69), main(-1.05, -0.5)], ring: [3.3, 4.3],
+    name: 'Spearman', health: 58, posture: 95, mail: 0, weak: 'low', edges: [main(1.0, 1.69), main(-1.05, -0.5)], ring: [3.3, 4.3],
     plans: [
       { moves: ['spearThrust', 'spearSecond'], from: 1.7, to: 3.6, weight: 5, delay: [2, 18] },
       { moves: ['spearDrive'], from: 1.7, to: 3.6, weight: 4 },
@@ -81,10 +83,10 @@ export const KINDS: Record<KindName, Kind> = {
       { moves: ['spearHook'], from: 0, to: 1.75, weight: 5 },
       { moves: ['spearButt', 'spearDrive'], from: 0, to: 1.75, weight: 4, delay: [4, 10] },
     ],
-    patience: [34, 92], cover: 0.46, back: 0.4, rush: 'spearLunge', riposte: 0.55,
+    patience: [28, 72], cover: 0.46, back: 0.4, rush: 'spearLunge', riposte: 0.55,
   },
   veteran: {
-    name: 'Veteran', health: 78, posture: 120, weak: 'middle', edges: [main(0.14, 0.92)], ring: [2.3, 3.2],
+    name: 'Veteran', health: 96, posture: 140, mail: 0.25, weak: 'middle', edges: [main(0.14, 0.92)], ring: [2.3, 3.2],
     plans: [
       { moves: ['sabreSlash', 'sabreReturn', 'sabreSlash', 'sabreReturn'], from: 0, to: 2.4, weight: 3, delay: [0, 26] },
       { moves: ['sabreReturn', 'sabreChop'], from: 0, to: 2.5, weight: 3, delay: [2, 22] },
@@ -92,10 +94,10 @@ export const KINDS: Record<KindName, Kind> = {
       { moves: ['sabreSpin'], from: 0, to: 2.4, weight: 1.4 },
       { moves: ['sabreSweep'], from: 0, to: 2.5, weight: 2 },
     ],
-    patience: [24, 70], cover: 0.78, back: 0.14, rush: 'sabreLeap', riposte: 0.75, steady: 0.35, learns: true,
+    patience: [16, 50], cover: 0.78, back: 0.14, rush: 'sabreLeap', riposte: 0.75, steady: 0.35, learns: true,
   },
   brute: {
-    name: 'Brute', health: 96, posture: 190, weak: 'high', edges: [main(0.3, 1.02)], ring: [2.6, 3.6],
+    name: 'Brute', health: 124, posture: 215, mail: 0.3, weak: 'high', edges: [main(0.3, 1.02)], ring: [2.6, 3.6],
     plans: [
       { moves: ['clubSlam'], from: 0, to: 2.9, weight: 1.8 },
       { moves: ['clubSwipe', 'clubSlam'], from: 0, to: 2.6, weight: 2.2, delay: [0, 16] },
@@ -104,10 +106,10 @@ export const KINDS: Record<KindName, Kind> = {
       { moves: ['clubSweep'], from: 0, to: 2.6, weight: 2.4 },
       { moves: ['clubCharge'], from: 2.8, to: 5.4, weight: 3 },
     ],
-    patience: [48, 110], cover: 0, back: 0.05, rush: 'clubCharge', riposte: 0, steady: 0.9,
+    patience: [34, 80], cover: 0, back: 0.05, rush: 'clubCharge', riposte: 0, steady: 0.9,
   },
   archer: {
-    name: 'Archer', health: 46, posture: 72, weak: null, edges: [{ bone: Extra.bow, from: -0.6, to: 0.62 }], ring: [1.8, 2.8], range: [8, 17], eyes: 1.25,
+    name: 'Archer', health: 46, posture: 72, mail: 0, weak: null, edges: [{ bone: Extra.bow, from: -0.6, to: 0.62 }], ring: [1.8, 2.8], range: [8, 17], eyes: 1.25,
     plans: [
       { moves: ['steppeShot'], from: 4.5, to: 27, weight: 5 },
       { moves: ['steppeShot', 'steppeNext'], from: 5, to: 24, weight: 3, delay: [0, 26] },
@@ -118,7 +120,7 @@ export const KINDS: Record<KindName, Kind> = {
     patience: [44, 120], cover: 0, back: 0.5, rush: 'steppeShove', riposte: 0,
   },
   thrower: {
-    name: 'Fire thrower', health: 64, posture: 96, weak: null, edges: [{ bone: Bone.handL, from: -0.2, to: 0.05 }], ring: [1.8, 2.8], range: [6.5, 12.5],
+    name: 'Fire thrower', health: 64, posture: 96, mail: 0.1, weak: null, edges: [{ bone: Bone.handL, from: -0.2, to: 0.05 }], ring: [1.8, 2.8], range: [6.5, 12.5],
     plans: [
       { moves: ['clayLob'], from: 4, to: 17, weight: 5 },
       { moves: ['clayLob', 'clayLob'], from: 5, to: 15, weight: 2, delay: [0, 18] },
@@ -127,7 +129,7 @@ export const KINDS: Record<KindName, Kind> = {
     patience: [70, 150], cover: 0, back: 0.5, rush: 'clayShove', riposte: 0, steady: 0.8,
   },
   marksman: {
-    name: 'Marksman of the Banner', health: 108, posture: 150, weak: null, edges: [{ bone: Extra.bow, from: -0.6, to: 0.62 }], ring: [1.8, 2.8], range: [10, 22], eyes: 1.45, steady: 0.5,
+    name: 'Marksman of the Banner', health: 108, posture: 150, mail: 0.2, weak: null, edges: [{ bone: Extra.bow, from: -0.6, to: 0.62 }], ring: [1.8, 2.8], range: [10, 22], eyes: 1.45, steady: 0.5,
     plans: [
       { moves: ['steppeShot', 'steppeNext', 'steppeNext'], from: 5, to: 28, weight: 4, delay: [0, 30] },
       { moves: ['steppeNext', 'steppeIron'], from: 7, to: 28, weight: 3, delay: [0, 12] },
@@ -138,7 +140,7 @@ export const KINDS: Record<KindName, Kind> = {
     patience: [30, 80], cover: 0, back: 0.6, rush: 'steppeShove', riposte: 0,
   },
   naidan: {
-    name: 'Naidan', title: 'the Spear on the Shore', health: 720, posture: 270, weak: 'low', edges: [main(1.0, 2.05), main(-1.05, -0.5)], ring: [3.4, 4.6],
+    name: 'Naidan', title: 'the Spear on the Shore', health: 720, posture: 270, mail: 0.12, weak: 'low', edges: [main(1.0, 2.05), main(-1.05, -0.5)], ring: [3.4, 4.6],
     plans: [
       { moves: ['spearThrust', 'spearSecond'], from: 1.7, to: 4, weight: 4, delay: [0, 20] },
       { moves: ['spearThrust', 'spearDrive'], from: 1.7, to: 4, weight: 4, delay: [0, 14] },
@@ -166,7 +168,7 @@ export const KINDS: Record<KindName, Kind> = {
     ],
   },
   masanari: {
-    name: 'Kuga Masanari', title: 'the Captain who Lived', health: 520, posture: 270, weak: 'middle', edges: [main(0.16, 1.0)], ring: [2.4, 3.4],
+    name: 'Kuga Masanari', title: 'the Captain who Lived', health: 520, posture: 270, mail: 0.15, weak: 'middle', edges: [main(0.16, 1.0)], ring: [2.4, 3.4],
     plans: [
       { moves: ['captainOne', 'captainTwo'], from: 0, to: 2.6, weight: 4, delay: [0, 26] },
       { moves: ['captainOne', 'captainTwo', 'captainRise'], from: 0, to: 2.6, weight: 4, delay: [0, 18] },
@@ -192,7 +194,7 @@ export const KINDS: Record<KindName, Kind> = {
     ],
   },
   arslan: {
-    name: 'Arslan Noyan', title: 'Commander of the Vanguard', health: 760, posture: 340, weak: 'high', edges: [main(0.14, 0.96)], ring: [2.6, 3.8], learns: true,
+    name: 'Arslan Noyan', title: 'Commander of the Vanguard', health: 820, posture: 340, mail: 0.2, weak: 'high', edges: [main(0.14, 0.96)], ring: [2.6, 3.8], learns: true,
     plans: [
       { moves: ['sabreSlash', 'sabreReturn', 'sabreChop'], from: 0, to: 2.6, weight: 4, delay: [0, 26] },
       { moves: ['sabreSpin', 'sabreReturn'], from: 0, to: 2.6, weight: 3, delay: [0, 14] },

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { KINDS, type KindName, type Plan } from '../src/content/fighters';
 import { MOVES } from '../src/content/moves';
+import type { Arms } from '../src/content/weapons';
 import type { ItemName } from '../src/content/items';
 import { PLAYERS, spar, type Player, type PlayerName, type Spar } from './bot';
 
 /** Every group on the island, with what somebody usually owns by the time he meets it. */
-interface Test { group: readonly KindName[]; danger: number; gear: number; bag?: Partial<Record<ItemName, number>> }
+interface Test { group: readonly KindName[]; danger: number; gear: number; arms?: Arms; bag?: Partial<Record<ItemName, number>> }
 const FULL = { riceBall: 3, gourd: 2, salve: 1 };
 export const GROUPS: Record<string, Test> = {
   'yard, sword': { group: ['swordsman'], danger: 1, gear: 0 },
@@ -13,16 +14,17 @@ export const GROUPS: Record<string, Test> = {
   'village, two': { group: ['swordsman', 'spearman'], danger: 2, gear: 1 },
   'village, brute': { group: ['brute', 'swordsman'], danger: 2, gear: 1 },
   'river, veteran': { group: ['veteran', 'swordsman'], danger: 2, gear: 1 },
-  'ridge, brute': { group: ['brute'], danger: 3, gear: 1 },
-  'cape, guard': { group: ['veteran', 'brute'], danger: 5, gear: 3, bag: FULL },
-  'beacon, three': { group: ['veteran', 'spearman', 'swordsman'], danger: 5, gear: 3, bag: FULL },
-  'stand, first': { group: ['swordsman', 'spearman', 'swordsman'], danger: 5, gear: 3, bag: FULL },
-  'stand, second': { group: ['veteran', 'spearman', 'thrower'], danger: 5, gear: 3, bag: FULL },
-  'stand, third': { group: ['brute', 'veteran', 'swordsman'], danger: 5, gear: 3, bag: FULL },
-  naidan: { group: ['naidan'], danger: 3, gear: 2, bag: FULL },
+  'ridge, brute': { group: ['brute'], danger: 3, gear: 1, arms: 'daggers' },
+  'cape, guard': { group: ['veteran', 'brute'], danger: 5, gear: 3, arms: 'great', bag: FULL },
+  'beacon, three': { group: ['veteran', 'spearman', 'swordsman'], danger: 5, gear: 3, arms: 'great', bag: FULL },
+  'stand, first': { group: ['swordsman', 'spearman', 'swordsman'], danger: 5, gear: 3, arms: 'great', bag: FULL },
+  'stand, second': { group: ['veteran', 'spearman', 'thrower'], danger: 5, gear: 3, arms: 'great', bag: FULL },
+  'stand, third': { group: ['brute', 'veteran', 'swordsman'], danger: 5, gear: 3, arms: 'club', bag: FULL },
+  'falls, veteran': { group: ['veteran', 'spearman'], danger: 3, gear: 2, arms: 'club' },
+  naidan: { group: ['naidan'], danger: 3, gear: 2, arms: 'daggers', bag: FULL },
   'bare naidan': { group: ['naidan'], danger: 3, gear: 0 },
-  masanari: { group: ['masanari'], danger: 4, gear: 2, bag: FULL },
-  arslan: { group: ['arslan'], danger: 5, gear: 3, bag: FULL },
+  masanari: { group: ['masanari'], danger: 4, gear: 2, arms: 'nunchucks', bag: FULL },
+  arslan: { group: ['arslan'], danger: 5, gear: 3, arms: 'great', bag: FULL },
 };
 const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
 const f = (n: number, d = 0): string => n.toFixed(d);
@@ -38,7 +40,7 @@ const pick = import.meta.env.VITE_GROUP as string | undefined;
 /** Printed only on request: VITE_DIAG=1 VITE_GROUP=naidan npx vitest run tests/balance.test.ts --silent=false */
 describe.runIf(DIAG)('how the fights go', () => {
   it.each(Object.keys(GROUPS).filter((k) => !pick || k.includes(pick)))('%s', (name) => {
-    const t = GROUPS[name]!;
+    const t: Test = { ...GROUPS[name]!, ...(import.meta.env.VITE_ARMS ? { arms: import.meta.env.VITE_ARMS as Arms } : {}) };
     const n = Number(import.meta.env.VITE_ROUNDS ?? 16);
     for (const who of Object.keys(PLAYERS) as PlayerName[]) {
       const { wins, list } = many(t, who, n);
@@ -74,6 +76,17 @@ describe.skipIf(DIAG)('balance', () => {
     // Long enough to be a duel, and the yellow marks were worth something.
     expect(mean(good.list.map((r) => r.seconds))).toBeGreaterThan(24);
     expect(mean(good.list.map((r) => r.stuns))).toBeGreaterThan(0.8);
+  }, 120000);
+  it('deep in the island the best sword is not enough, and the weapons won on the way are', () => {
+    for (const name of ['masanari', 'arslan', 'cape, guard']) {
+      const t = GROUPS[name]!;
+      const won = many(t, 'average', 24);
+      const sword = many({ ...t, arms: 'sword' }, 'average', 24);
+      expect(won.wins, name).toBeGreaterThan(sword.wins + 0.2);
+      expect(sword.wins, name).toBeLessThan(0.65);
+    }
+    // It never closes the way altogether: whoever masters his timing gets through.
+    expect(many({ ...GROUPS.arslan!, arms: 'sword' }, 'good', 24).wins).toBeGreaterThan(0.1);
   }, 120000);
   it('a yellow mark that is ignored and a red mark that is blocked both cost him', () => {
     const t = GROUPS.masanari!;

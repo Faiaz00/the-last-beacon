@@ -30,7 +30,7 @@ import type { Fighter } from '../combat/fighter';
 import { Pack } from '../combat/pack';
 import { KINDS, type KindName } from '../content/fighters';
 import type { Arms } from '../content/weapons';
-import { foeDamage, foeHealth } from '../content/gear';
+import { foeDamage, foeHealth, foeMail } from '../content/gear';
 import { Trees, type TreeKind, type TreeSpot } from './trees';
 import { Water, type WaterDef } from './water';
 import { Wheel, type WheelDef } from './wheel';
@@ -255,7 +255,7 @@ export class World {
       if (!(who in KINDS)) throw new Error(`${who} cannot fight`);
       // At ease the blade is in its sheath.
       if (who === 'swordsman') Object.assign(a.manner, { idle: 'stand', walk: 'hilt' });
-      this.fighters.set(a, i ? fight.add(a, who as KindName, 1, foeHealth(danger), foeDamage(danger)) : fight.add(a, who as KindName, 0));
+      this.fighters.set(a, i ? fight.add(a, who as KindName, 1, foeHealth(danger), foeDamage(danger), foeMail(KINDS[who as KindName].mail, danger)) : fight.add(a, who as KindName, 0));
     });
     const me = fight.player;
     const start = def.actors[0]!;

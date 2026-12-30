@@ -272,7 +272,10 @@ export class Effects {
     if (outcome === 'hit') {
       const n = b.crit || b.unseen ? 46 : heavy ? 34 : 18;
       if (b.head) this.throw(at, 18, GOLD, HOT, 5.5, 0.4, 0.08, { along: true });
-      this.throw(at, n, INK, DRIP, heavy ? 4.2 : 3, 0.7, 0.07, { way, gravity: 8, lit: true });
+      // His armour kept most of it: grey splinters instead of a wound.
+      const kept = b.dulled ?? 0;
+      if (kept > 0.2) this.throw(at, 8 + Math.round(20 * kept), STEEL, SHARD, 3.4, 0.5, 0.075, { way, gravity: 9, up: 0.8 });
+      this.throw(at, Math.round(n * (1 - kept)), INK, DRIP, heavy ? 4.2 : 3, 0.7, 0.07, { way, gravity: 8, lit: true });
       this.throw(at, heavy ? 12 : 6, WHITE, HOT, 5, 0.18, 0.06, { way, along: true });
       this.put(at, STAR, WHITE, heavy ? 0.42 : 0.28, 0.1);
       push(mine ? 2.1 : heavy ? 1.6 : 0.8, heavy ? 70 : 26);

@@ -412,7 +412,7 @@ export class Menu {
       sym.press(mid, 62, pad ? s.pad : s.press, s.mark ? landed : beat > 0.35 && beat < 0.9, 'gold');
       text.write(Math.round(mid - s.how.length), 70, s.how, s.color, 2, 0.97);
     });
-    LESSONS.forEach((l, i) => this.tile(text, LEFT + 2 + i * 73, 78, l, i, pad));
+    LESSONS.forEach((l, i) => this.tile(text, LEFT + 2 + i * 58, 78, l, i, pad));
   }
 
   private keys(text: TextGrid, pad: boolean): void {

@@ -3,7 +3,7 @@ import type { Figure } from '../actors/actor';
 import { wrap } from '../actors/mover';
 import { Bone } from '../actors/skeleton';
 import { SMOKE, type ItemName } from '../content/items';
-import { ARMS, type Arms } from '../content/weapons';
+import { ARMS, WEAPONS, type Arms } from '../content/weapons';
 import { GUARD } from '../content/gear';
 import { DIFFICULTY, KINDS, TRIALS, type KindName, type Trial } from '../content/fighters';
 import { SHOTS } from '../content/bow';
@@ -29,6 +29,8 @@ export interface Blow {
   unseen: boolean;
   crit: boolean;
   health: number;
+  /** Share of it that his armour kept. */
+  dulled?: number;
   /** Came through the air, and whether it struck a head. */
   far?: boolean;
   head?: boolean;
@@ -119,10 +121,11 @@ export class Fight {
   }
 
   /** `tough` and `power` multiply what a man can take and what he hands out. */
-  add(figure: Figure, kind: KindName, team: 0 | 1, tough = 1, power = 1): Fighter {
+  add(figure: Figure, kind: KindName, team: 0 | 1, tough = 1, power = 1, mail = KINDS[kind].mail): Fighter {
     const k = KINDS[kind];
     const f = new Fighter(figure, tough === 1 ? k : { ...k, health: Math.round(k.health * tough), posture: Math.round(k.posture * (1 + (tough - 1) * 0.5)) }, team, this);
     f.power = power;
+    f.mail = mail;
     this.fighters.push(f);
     return f;
   }
@@ -401,6 +404,10 @@ export class Fight {
       t.posture *= k;
     }
     if (unseen && (act?.fatal || far?.head) && !o.kind.phases && outcome === 'hit') t.health = Math.max(t.health, 1e4);
+    // Iron keeps a part of the blow. Where he lies open, or bareheaded, there is none.
+    const open = unseen || crit || !!far?.head || o.broken || !!act?.fatal || move.health > 900;
+    const dulled = f.team === 0 && outcome === 'hit' && !open ? o.mail * (1 - WEAPONS[far ? 'bow' : f.arms].pierce) : 0;
+    t.health *= 1 - dulled;
     const heavy = !!move.heavy || crit;
     const pause = pauseFor(outcome, heavy);
     const dx = o.x - f.x;
@@ -412,7 +419,7 @@ export class Fight {
     const way = far ? far.way : this.wayOf(f);
     const h = o.mover.heading;
     const side = way.x * Math.cos(h) - way.z * Math.sin(h) >= 0 ? 1 : -1;
-    const blow: Blow = { from: f, to: o, outcome, heavy, move: act?.name ?? far!.name, tell: move.tell, at: this.at.clone(), way, suited, unseen, crit, health: outcome === 'hit' ? Math.min(t.health, o.health / Math.max(0.1, f.power)) : 0, ...(far ? { far: true, head: far.head } : {}) };
+    const blow: Blow = { from: f, to: o, outcome, heavy, move: act?.name ?? far!.name, tell: move.tell, at: this.at.clone(), way, suited, unseen, crit, health: outcome === 'hit' ? Math.min(t.health, o.health / Math.max(0.1, f.power)) : 0, dulled, ...(far ? { far: true, head: far.head } : {}) };
     if (act) f.pause = Math.max(f.pause, pause);
     o.pause = Math.max(o.pause, pause);
     o.resolve = Math.min(COMBAT.resolve, o.resolve + t.resolve);

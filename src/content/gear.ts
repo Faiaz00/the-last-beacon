@@ -1,5 +1,6 @@
 import type { Emblem } from './emblems';
 import type { KindName } from './fighters';
+import { WEAPONS, type Arms } from './weapons';
 
 /** Everything that can be made better, in the order the menu shows it. */
 export const GEAR_NAMES = ['sword', 'daggers', 'bow', 'spear', 'club', 'nunchucks', 'great', 'armour', 'guard'] as const;
@@ -29,15 +30,16 @@ export interface Gear {
 }
 /** One thing a piece of gear does: what stands for it, its name in a word, how full its bar is, and the number. */
 export interface Stat { sign: Emblem; word: string; share: number; text: string }
-const harm = (l: number): Stat[] => [{ sign: 'strike', word: 'harm', share: l / TOP, text: `+${Math.round(100 * GAIN.weapon * l)}%` }];
+const harm = (arms: Arms) => (l: number): Stat[] => [{ sign: 'strike', word: 'harm', share: l / TOP, text: `+${Math.round(100 * GAIN.weapon * l)}%` },
+  { sign: 'armour', word: 'through iron', share: WEAPONS[arms].pierce, text: `${Math.round(100 * WEAPONS[arms].pierce)}%` }];
 export const GEAR: Record<GearName, Gear> = {
-  sword: { names: ['Long sword', 'Whetted long sword', 'Oil-quenched long sword', 'Folded long sword', 'Sword of the last watch'], costs: [40, 85, 150, 230], stats: harm },
-  daggers: { names: ['Twin daggers', 'Honed daggers', 'Tide-steel daggers', 'Night daggers', 'The two that wait'], costs: [35, 75, 130, 200], stats: harm },
-  nunchucks: { names: ['Nunchucks', 'Oak nunchucks', 'Iron-capped nunchucks', 'Bronze nunchucks', 'Thunder and its brother'], costs: [35, 75, 130, 200], stats: harm },
-  bow: { names: ['Bow of the last watch', 'Rattan-bound bow', 'Horn-backed bow', 'Lacquered war bow', 'Bow that calls the boats'], costs: [40, 85, 150, 230], stats: harm },
-  spear: { names: ['Spear of the shore', 'Whetted spear', 'Oak-hearted spear', 'Winged war spear', 'Spear the tide obeys'], costs: [45, 95, 165, 250], stats: harm },
-  club: { names: ['Iron club', 'Bound iron club', 'Studded iron club', 'Bronze-shod club', 'Hammer of the ridge'], costs: [45, 95, 165, 250], stats: harm },
-  great: { names: ['The headsman\'s blade', 'Whetted great blade', 'Oil-quenched great blade', 'Folded great blade', 'Blade without a master'], costs: [60, 120, 200, 300], stats: harm },
+  sword: { names: ['Long sword', 'Whetted long sword', 'Oil-quenched long sword', 'Folded long sword', 'Sword of the last watch'], costs: [40, 85, 150, 230], stats: harm('sword') },
+  daggers: { names: ['Twin daggers', 'Honed daggers', 'Tide-steel daggers', 'Night daggers', 'The two that wait'], costs: [35, 75, 130, 200], stats: harm('daggers') },
+  nunchucks: { names: ['Nunchucks', 'Oak nunchucks', 'Iron-capped nunchucks', 'Bronze nunchucks', 'Thunder and its brother'], costs: [35, 75, 130, 200], stats: harm('nunchucks') },
+  bow: { names: ['Bow of the last watch', 'Rattan-bound bow', 'Horn-backed bow', 'Lacquered war bow', 'Bow that calls the boats'], costs: [40, 85, 150, 230], stats: harm('bow') },
+  spear: { names: ['Spear of the shore', 'Whetted spear', 'Oak-hearted spear', 'Winged war spear', 'Spear the tide obeys'], costs: [45, 95, 165, 250], stats: harm('spear') },
+  club: { names: ['Iron club', 'Bound iron club', 'Studded iron club', 'Bronze-shod club', 'Hammer of the ridge'], costs: [45, 95, 165, 250], stats: harm('club') },
+  great: { names: ['The headsman\'s blade', 'Whetted great blade', 'Oil-quenched great blade', 'Folded great blade', 'Blade without a master'], costs: [60, 120, 200, 300], stats: harm('great') },
   armour: { names: ['Beach-worn armour', 'Mended armour', 'Laced armour', 'Lacquered armour', 'Armour of thirty-one men'], costs: [50, 100, 170, 260], stats: (l) => [
     { sign: 'armour', word: 'harm taken', share: l / TOP, text: `-${Math.round(100 * GAIN.armour * l)}%` },
     { sign: 'life', word: 'health', share: (100 + GAIN.health * l) / (100 + GAIN.health * TOP), text: `+${GAIN.health * l}` },
@@ -49,11 +51,13 @@ export const GEAR: Record<GearName, Gear> = {
 };
 
 /** Places are not equally dangerous. Every step up makes the men there harder to kill and harder to stand up to. */
-export const DANGER = { health: 0.36, damage: 0.22 } as const;
+export const DANGER = { health: 0.46, damage: 0.36, mail: 0.12, most: 0.74 } as const;
 /** By how much every place grows more dangerous each time he walks the island again. */
 export const ROUND_DANGER = 2;
 export const foeHealth = (danger: number): number => 1 + DANGER.health * (danger - 1);
 export const foeDamage = (danger: number): number => 1 + DANGER.damage * (danger - 1);
+/** The deeper into the island, the more iron they wear. A sword alone does not get through it. */
+export const foeMail = (mail: number, danger: number): number => Math.min(DANGER.most, mail + DANGER.mail * (danger - 1));
 
 /** Coins on a man, before danger adds to it. */
 export const PURSE: Record<Exclude<KindName, 'toma'>, number> = { swordsman: 11, spearman: 11, veteran: 26, brute: 32, archer: 16, thrower: 22, marksman: 44, naidan: 130, masanari: 130, arslan: 160 };

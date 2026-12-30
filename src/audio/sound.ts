@@ -94,6 +94,7 @@ export class Sound {
         const w = weapon(b.from);
         if (b.outcome === 'hit') {
           if (b.far) this.from(b.to, V.thud(1), 1.1);
+          if ((b.dulled ?? 0) > 0.2) this.from(b.to, V.block(false), 0.5 + b.dulled!);
           this.from(b.to, V.strike(b.far ? 'sword' : w, b.heavy || b.crit), 1.1);
           if (b.unseen) this.from(b.to, V.quietKill);
           else if (this.luck(0.6)) this.from(b.to, V.effort(deep(b.to), b.heavy), 1.3);

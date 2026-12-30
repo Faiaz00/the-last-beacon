@@ -1,3 +1,4 @@
+import type { Arms } from '../src/content/weapons';
 import { Figure } from '../src/actors/actor';
 import type { Manner } from '../src/actors/animator';
 import type { Command } from '../src/actors/mover';
@@ -10,7 +11,7 @@ import type { PoseName } from '../src/actors/poses';
 import { Bout, type Camp } from '../src/combat/bout';
 import { Fight } from '../src/combat/fight';
 import type { Fighter } from '../src/combat/fighter';
-import { foeDamage, foeHealth, GEAR_NAMES } from '../src/content/gear';
+import { foeDamage, foeHealth, foeMail, GEAR_NAMES } from '../src/content/gear';
 import { Pack } from '../src/combat/pack';
 import { Solids } from '../src/world/solids';
 
@@ -78,18 +79,22 @@ export function arena(kinds: KindName[], seed = 1): { fight: Fight; hands: Hands
 }
 
 /** `nerve` 1 answers nearly every attack, 0 only swings. */
-export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: number, most = 60 * 240, food = false, o: { danger?: number; gear?: number; hold?: boolean } = {}): { won: boolean; round: number; health: number; frames: number; log: Record<string, number> } {
+export function play(kinds: KindName[], rounds: Camp[], nerve: number, seed: number, most = 60 * 240, food = false, o: { danger?: number; gear?: number; hold?: boolean; arms?: Arms } = {}): { won: boolean; round: number; health: number; frames: number; log: Record<string, number> } {
   const solids = new Solids(flat);
   const fight = new Fight(seed);
   const hands = new Hands();
   fight.add(figure('toma', solids), 'toma', 0).input = hands;
   const danger = o.danger ?? 1;
-  for (const k of kinds) fight.add(figure(k, solids), k, 1, foeHealth(danger), foeDamage(danger));
+  for (const k of kinds) fight.add(figure(k, solids), k, 1, foeHealth(danger), foeDamage(danger), foeMail(KINDS[k].mail, danger));
   const bout = new Bout(fight, rounds, solids, { x: 0, z: 0, heading: Math.PI }, { delay: 30, inTurn: true });
   const p = fight.player;
   p.mover.place(0, 0, Math.PI);
   if (food || o.gear) p.pack = new Pack({ items: food ? undefined : {} });
   if (o.gear) for (const g of GEAR_NAMES) p.pack!.gear[g] = o.gear;
+  if (o.arms) {
+    p.pack!.found.add(o.arms);
+    p.arm(o.arms);
+  }
   p.fit();
   p.health = p.kind.health;
   const log: Record<string, number> = {};
@@ -198,14 +203,14 @@ export interface Spar {
 }
 
 /** One group of enemies against one player who sees what is on the screen and is as slow and wrong as people are. */
-export function spar(group: readonly KindName[], who: Player, seed: number, o: { danger?: number; gear?: number; bag?: Partial<Record<ItemName, number>>; most?: number; trial?: number } = {}): Spar {
+export function spar(group: readonly KindName[], who: Player, seed: number, o: { danger?: number; gear?: number; bag?: Partial<Record<ItemName, number>>; most?: number; trial?: number; arms?: Arms } = {}): Spar {
   const solids = new Solids(flat);
   const fight = new Fight(seed);
   if (o.trial !== undefined) fight.trial = TRIALS[o.trial]!;
   const hands = new Hands();
   const danger = o.danger ?? 1;
   fight.add(figure('toma', solids), 'toma', 0).input = hands;
-  for (const k of group) fight.add(figure(k, solids), k, 1, foeHealth(danger), foeDamage(danger));
+  for (const k of group) fight.add(figure(k, solids), k, 1, foeHealth(danger), foeDamage(danger), foeMail(KINDS[k].mail, danger));
   const camp: Camp = { title: '', boss: group.some((k) => KINDS[k].phases), who: group.map((_, i) => ({ enemy: i, x: (i - (group.length - 1) / 2) * 3, z: -8 })) };
   const bout = new Bout(fight, [camp], solids, { x: 0, z: 0, heading: Math.PI }, { delay: 5, inTurn: true });
   const p = fight.player;
@@ -215,6 +220,11 @@ export function spar(group: readonly KindName[], who: Player, seed: number, o: {
   p.fit();
   p.health = p.kind.health;
   p.mover.drawn = true;
+  if (o.arms) {
+    p.pack.found.add(o.arms);
+    p.arm(o.arms);
+    p.fit();
+  }
   const out: Spar = { won: false, left: 0, seconds: 0, done: 0, told: { white: 0, gold: 0, red: 0 }, lost: { white: 0, gold: 0, red: 0 }, stuns: 0, parries: 0, shattered: 0, eaten: 0, hits: 0, doubled: 0, why: {} };
   let f = 0;
   let last: { by: Fighter; at: number } | null = null;

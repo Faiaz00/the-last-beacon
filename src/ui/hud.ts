@@ -620,8 +620,16 @@ export class Hud {
       text.write(left - 4 - beat, y, '<', 'gold', 2, 0.6);
       text.write(left + w + 2 + beat, y, '>', 'gold', 2, 0.6);
     }
+    if (f.aware && near) this.iron(f, left, y - 3);
     // Fury burns on top of the line.
     if (angry) for (let i = 0; i < w; i += 2) text.write(left + i, y - 1 - (Math.sin(i * 1.7 + time * 6) > 0.3 ? 1 : 0), Math.sin(i * 0.9 - time * 4) > 0 ? '^' : "'", 'scarlet', 1, 0.3);
+  }
+
+  /** The plates of his armour: grey ones stop the weapon in Toma's hand, hollow ones do not. */
+  private iron(f: Fighter, x: number, y: number): void {
+    const plates = Math.round(f.mail * 7);
+    const stops = Math.round(f.mail * (1 - WEAPONS[this.fight.player.arms].pierce) * 7);
+    for (let i = 0; i < plates; i++) this.text.write(x + i * 3, y, i < stops ? 'H' : 'n', i < stops ? 'steel' : 'dim', i < stops ? 2 : 1, i < stops ? 0.6 : 0.4);
   }
 
   /** How far the ring still has to close, 1 to 0, and whether now is the moment. */
@@ -713,6 +721,7 @@ export class Hud {
     this.centre(3, ` ${b.kind.name} `, 'paper', 2, 0.5);
     this.sym.strip(this.time, left, 6, w, 2, k, this.ghost.get(b) ?? 1, b.stunned || b.broken ? 'yellow' : b.temper > 0 ? 'scarlet' : 'gold', { light: '@', parts: 6 });
     this.sym.strip(this.time, left + 6, 8, w - 12, 1, b.posture / b.kind.posture, 0, 'blue', { full: '=', light: '~', empty: ' ' });
+    this.iron(b, left + 8, 10);
     // Two waves run out from the ends.
     for (const s of [-1, 1]) {
       const at = s < 0 ? left - 3 : left + w + 2;

@@ -219,7 +219,7 @@ export class Goods {
     this.medal(mid, 31, 12 + flash, signOf(thing), 'paper', { n, of, lit: 'gear' in thing ? ink : 'green', rim: ink, glint: true });
     const name = 'gear' in thing ? GEAR[thing.gear].names[level]! : 'item' in thing ? ITEMS[thing.item].name : 'charm' in thing ? CHARMS[thing.charm].name : 'Arrows';
     centre(47, name, 'gold', 3);
-    let row = 60;
+    let row = 'gear' in thing && isArms(thing.gear) ? 59 : 60;
     const line = (s: Stat, next?: Stat): void => {
       const better = next && next.text !== s.text;
       sym.emblem(PANEL.x + 9, row + 1, 2.8, s.sign, 'paper', { shade: 0.98 });
@@ -227,7 +227,7 @@ export class Goods {
       text.write(PANEL.x + 66, row, s.text, 'paper', 2, 0.98);
       if (better) text.write(PANEL.x + 66, row + 3, next.text, 'blue', 2, 0.98), text.write(PANEL.x + 62, row + 3, Math.sin(time * 5) > 0 ? '>' : '-', 'blue', 2, 0.98);
       text.write(PANEL.x + 17, row - 3, s.word, 'dim', 2, 0.98);
-      row += 10;
+      row += next ? 10 : 9;
     };
     let act: { sign: Emblem; cost?: number } | null = null;
     if ('gear' in thing) {
@@ -236,7 +236,7 @@ export class Goods {
       const now = GEAR[gear].stats(level);
       const then = shop && level < TOP ? GEAR[gear].stats(level + 1) : [];
       now.forEach((s, i) => line(s, then[i]));
-      if (isArms(gear)) this.skills(gear, 78, pad);
+      if (isArms(gear)) this.skills(gear, 84, pad);
       if (shop && level < TOP) act = { sign: 'rise', cost: pack.price(gear)! };
       if (!shop && isArms(gear) && gear !== (me.wants ?? me.arms)) act = { sign: 'hand' };
     } else if ('item' in thing) {
@@ -284,7 +284,7 @@ export class Goods {
       sym.crest(x, y, 7, 1, ink, 0.98);
       sym.emblem(x, y, 3.2, s.move as Emblem, 'paper', { shade: 0.98 });
       sym.text.write(x - 4, y + 9, pad ? 'XYB'[i]! : 'ZXV'[i]!, 'gold', 2, 0.98);
-      if (i === 1) sym.text.write(MID - 14, y + 12, 'costs ( resolve', 'dim', 2, 0.98);
+      if (i === 1) sym.text.write(MID - 14, y + 11, 'costs ( resolve', 'dim', 2, 0.98);
       for (let k = 0; k < s.resolve; k++) sym.text.write(x + k * 3, y + 9, Math.sin(time * 4.2 + k * 1.9 + i) > 0 ? ')' : '(', 'gold', 2, 0.98);
     });
   }
