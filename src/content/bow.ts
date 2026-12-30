@@ -26,11 +26,11 @@ export interface Shot {
 }
 
 export const SHOTS: Record<ShotName, Shot> = {
-  arrow: { speed: [24, 52], health: [9, 35], posture: [8, 28], drop: 6, push: 0.35, head: 1.9, ink: 'steel' },
+  arrow: { speed: [24, 52], health: [9, 35], posture: [8, 28], drop: 6, push: 0.35, head: 2.6, ink: 'steel' },
   // Three beside each other.
-  goose: { speed: [44, 44], health: [22, 22], posture: [22, 22], drop: 6, push: 0.5, head: 1.5, frail: true, ink: 'gold' },
+  goose: { speed: [44, 44], health: [22, 22], posture: [22, 22], drop: 6, push: 0.5, head: 2, frail: true, ink: 'gold' },
   // One that no body stops.
-  gate: { speed: [64, 64], health: [58, 58], posture: [95, 95], drop: 2, push: 1.8, head: 1.6, heavy: true, through: true, frail: true, ink: 'gold' },
+  gate: { speed: [64, 64], health: [58, 58], posture: [95, 95], drop: 2, push: 1.8, head: 2, heavy: true, through: true, frail: true, ink: 'gold' },
   // Falls out of the sky.
   rain: { speed: [30, 30], health: [16, 16], posture: [20, 20], drop: 9, push: 0.2, head: 1.3, frail: true, ink: 'gold' },
   steppe: { speed: [27, 27], health: [17, 17], posture: [20, 20], drop: 6, push: 0.4, head: 1, ink: 'gold' },
@@ -45,19 +45,17 @@ export const BOW = {
   least: 0.34,
   /** Frames the bow stays up after a shot. */
   rest: 26,
-  /** How far he can be helped: metres for a quick shot, and angles for it and for a careful one. */
-  far: 32, wide: 0.6, near: 0.05,
-  /** Share of a runner's way that is thought of beforehand. */
-  lead: 0.9,
+  /** The farthest his rain of arrows goes, in metres. */
+  far: 32,
   /** How far ahead a glance through the crosshair looks for something to hit. */
   sight: 80,
 } as const;
 
 /** What the quiver holds, what it starts with, and what he always finds again on arriving somewhere. */
-export const QUIVER = { most: 16, start: 12, least: 6, bundle: 5, cost: 12, reach: 1.15 } as const;
+export const QUIVER = { most: 16, start: 12, least: 6, bundle: 5, cost: 12, reach: 1.9, high: 3.6 } as const;
 
-/** Arrows that lie or stick about stay this many seconds, and never more than so many at once. */
-export const SPENT = { seconds: 90, most: 30 } as const;
+/** Arrows that lie or stick about stay as long as he is in the place, but never more than so many at once. */
+export const SPENT = { most: 48 } as const;
 
 /** Rain out of one shot: how many, how wide, how long it falls. */
 export const RAIN = { count: 12, wide: 2.3, over: 44, high: 13, after: 26 } as const;

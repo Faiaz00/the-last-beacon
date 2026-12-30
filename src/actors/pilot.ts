@@ -2,6 +2,8 @@ import type { Input } from '../core/input';
 import type { Actor } from './actor';
 import { wrap, type Command } from './mover';
 
+/** How far away he can keep somebody in sight. */
+const REACH = 13;
 /** Nobody in view: then whoever is this close behind him, in metres. */
 const BEHIND = 9;
 
@@ -16,14 +18,14 @@ export class Pilot implements Command {
   target: Actor | null = null;
   /** Whoever he should hold his block against right now. */
   threat: () => Actor | null = () => null;
+  /** Nobody can be locked on to. */
+  loose = false;
   /** The guard helps itself to the right direction. */
   assist = true;
   /** He stands still, whatever is pressed. */
   idle = false;
   /** The line through the middle of the view. */
   sight: Command['sight'] = null;
-  /** How far away he can keep somebody in sight. */
-  reachOf: () => number = () => 13;
   /** Whether he could fight him from here, and not only on a map. */
   sees: (a: Actor) => boolean = () => true;
   /** Frames without a free line to the one he watches. */
@@ -60,11 +62,12 @@ export class Pilot implements Command {
     // Nobody runs behind a raised blade.
     this.run = input.held('run') && !this.block;
     this.raised = this.block || input.presses.waiting('block') ? 14 : Math.max(0, this.raised - 1);
-    if (this.take('lock')) this.target = this.target ? null : (this.nearest(yaw) ?? this.nearest(yaw, Math.min(BEHIND, this.reachOf())));
+    if (this.loose) this.target = null;
+    if (this.take('lock') && !this.loose) this.target = this.target ? null : (this.nearest(yaw) ?? this.nearest(yaw, Math.min(BEHIND, REACH)));
     if (this.take('nextTarget') && this.target) this.target = this.next(yaw);
     if (this.target) {
       this.hidden = this.sees(this.target) ? 0 : this.hidden + 1;
-      if (this.hidden > 40 || this.reach(this.target) > this.reachOf() + 3) this.target = null;
+      if (this.hidden > 40 || this.reach(this.target) > REACH + 3) this.target = null;
     }
     const at = (this.raised && this.assist ? this.threat() : null) ?? this.target;
     // The feet go wherever the keys say. The blade stays between him and them, or where he looks when nobody is there.
@@ -81,7 +84,7 @@ export class Pilot implements Command {
 
   /** Whoever is closest to the middle of the view. */
   private nearest(yaw: number, within = 0): Actor | null {
-    const far = within || this.reachOf();
+    const far = within || REACH;
     let best: Actor | null = null;
     let low = Infinity;
     for (const a of this.others()) {
@@ -98,7 +101,7 @@ export class Pilot implements Command {
   }
 
   private next(yaw: number): Actor | null {
-    const near = this.others().filter((a) => this.reach(a) < this.reachOf() && this.sees(a)).sort((a, b) => this.bearing(b, yaw) - this.bearing(a, yaw));
+    const near = this.others().filter((a) => this.reach(a) < REACH && this.sees(a)).sort((a, b) => this.bearing(b, yaw) - this.bearing(a, yaw));
     if (!near.length) return null;
     return near[(near.indexOf(this.target!) + 1) % near.length]!;
   }

@@ -93,3 +93,4 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - Three levels of challenge (calm, even, fierce) and a second, harder journey after the ending. The spec had one level.
 - **Tools (SPEC 6.3).** One tool, the smoke ball, on one key (B), in place of four: it fits fights against several men and stealth, and keeps the screen quiet. Clay fire pots stay with the enemies who throw them.
 - **Switch strikes** come only after a combo blow that has landed, and one never opens the way for the next, so that changing weapons without end is not the best way to fight.
+- **The bow is aimed by hand.** No lock-on, no pull toward the nearest man, no foresight for runners: the arrow goes where the small mark in the middle points, lower when the string is hardly pulled. A head takes 2.6 times the harm. Arrows stay where they land until he leaves the place, and come back to the quiver when he walks near. The user found the old help felt like the game aiming for him.

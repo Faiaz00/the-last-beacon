@@ -19,7 +19,7 @@ export class Archer {
   /** Where the arrow should go, and who stands there. */
   readonly point = new THREE.Vector3();
   mark: Fighter | null = null;
-  /** Something stands before every part of him. */
+  /** Something stands between the bow and him. */
   covered = false;
   private drawn = 0;
   private rest = 0;
@@ -30,7 +30,7 @@ export class Archer {
 
   /** The bow is up, so he walks slowly and keeps his face to the target. */
   get busy(): boolean {
-    return this.aiming || this.drawing || this.rest > 0;
+    return this.aiming;
   }
   get face(): { x: number; z: number } | null {
     return this.busy ? { x: this.point.x, z: this.point.z } : null;
@@ -65,9 +65,9 @@ export class Archer {
     }
     if (this.again && me.input.held?.('light') && me.pack!.arrows) this.press();
     this.again = false;
-    // A long pull is aimed as well, unless his eyes or his arrow are on somebody already.
-    this.aiming = me.input.block || (this.drawing && !me.target && (this.aiming || (this.drawn > 0.3 && !this.mark)));
+    // Every shot is aimed by hand, with the right button or by pulling the string.
     if (this.rest > 0) this.rest--;
+    this.aiming = me.input.block || this.drawing || this.rest > 0;
     if (this.busy) this.look();
     view.up = clamp(view.up + (this.busy ? 0.095 : -0.05), 0, 1);
     if (this.drawing && view.load >= 1 && view.up > 0.55) {
@@ -99,40 +99,13 @@ export class Archer {
     const seen = fight.arrows.cast(me, o, d, Math.max(0, chest.clone().sub(o).dot(d)) + 0.45);
     this.mark = seen.who;
     point.copy(seen.at);
-    if (!this.mark) {
-      const helped = this.aiming ? this.along(o, d, BOW.near) : me.target && !me.target.dead && !me.target.away ? me.target : this.along(o, d, BOW.wide);
-      if (helped) {
-        this.mark = helped;
-        Arrows.chest(helped, point);
-      }
-    }
-    // Behind a screen only his neck and head show, so there it goes.
-    this.covered = false;
-    if (this.mark) {
-      const from = this.origin;
-      if (fight.place.free(from, point) < 1) this.covered = !fight.arrows.reach(from, this.mark, point);
-    }
+    this.covered = !!this.mark && fight.place.free(this.origin, point) < 1;
     const flat = Math.hypot(point.x - chest.x, point.z - chest.z);
     // Right in front of a wall the arrow still goes where he looks.
     if (flat < 1.1 && !this.mark) point.copy(chest).addScaledVector(d, 12);
     const eye = me.mover.y + (me.mover.crouched ? 1.13 : 1.4);
     const pitch = Math.atan2(point.y - eye, Math.max(0.6, Math.hypot(point.x - chest.x, point.z - chest.z)));
     view.pitch += (clamp(pitch, -1.1, 1.1) - view.pitch) * 0.35;
-  }
-
-  /** Whoever stands closest to a line, and can be seen from here. */
-  private along(o: THREE.Vector3, d: THREE.Vector3, wide: number): Fighter | null {
-    const { me } = this;
-    const p = new THREE.Vector3();
-    let best: Fighter | null = null;
-    let low = wide;
-    for (const f of me.fight.foes(me)) {
-      const far = Math.hypot(f.x - me.x, f.z - me.z);
-      if (far > BOW.far) continue;
-      const off = Arrows.chest(f, p).sub(o).angleTo(d) + far * 0.004;
-      if (off < low && me.fight.place.open(me.mover, f.mover)) [low, best] = [off, f];
-    }
-    return best;
   }
 
   /** From where an arrow leaves. Never through the wall he leans against. */
@@ -143,21 +116,13 @@ export class Archer {
     return me.fight.place.free(chest, bow) < 1 ? chest : bow;
   }
 
-  /** Where the target will be when something this fast gets there. */
-  private ahead(from: THREE.Vector3, speed: number): THREE.Vector3 {
-    const to = this.point.clone();
-    if (!this.mark) return to;
-    const t = (from.distanceTo(to) / speed) * BOW.lead;
-    const { vx, vz } = this.mark.mover;
-    return to.add(new THREE.Vector3(vx * t, 0, vz * t));
-  }
-
   private loose(): void {
     const { me } = this;
     const shot = SHOTS.arrow;
     const from = this.origin;
     const speed = lerp(shot.speed[0], shot.speed[1], this.drawn);
-    me.fight.arrows.loose(me, 'arrow', from, Arrows.toward(from, this.ahead(from, speed), speed, shot.drop), { pull: this.drawn, harm: me.power });
+    // He looks along the arrow for a full pull. With less it is slower and comes down short.
+    me.fight.arrows.loose(me, 'arrow', from, Arrows.toward(from, this.point, shot.speed[1], shot.drop).setLength(speed), { pull: this.drawn, harm: me.power });
     me.pack!.arrows--;
     this.view.load = 0;
     this.rest = BOW.rest;
@@ -180,7 +145,7 @@ export class Archer {
       }
       return arrows.rain(me, at);
     }
-    const v = Arrows.toward(from, this.ahead(from, shot.speed[1]), shot.speed[1], shot.drop);
+    const v = Arrows.toward(from, this.point, shot.speed[1], shot.drop);
     for (const by of kind === 'goose' ? [-0.075, 0, 0.075] : [0]) arrows.loose(me, kind, from, v.clone().applyAxisAngle(UP, by), { harm: me.power });
   }
 

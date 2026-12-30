@@ -43,7 +43,39 @@ const shoot = (r: Range, hold: number, after = 60): void => {
   r.a.run(after);
 };
 
+/** His eyes go through this point beside or on the other man, whatever happens. */
+const look = (r: Range, x: number, y: number): void => {
+  const d = new THREE.Vector3(x - 0.5, y - 1.6, r.foe.z + 1.8).normalize();
+  r.a.hands.sight = { x: 0.5, y: 1.6, z: -1.8, dx: d.x, dy: d.y, dz: d.z };
+};
+
 describe('the bow', () => {
+  it('shoots where he looks, not at whoever stands near or is locked on to', () => {
+    const r = range('swordsman', 12);
+    look(r, 0.75, 1.2);
+    shoot(r, 80);
+    expect(r.blows).toEqual([]);
+    expect(r.me.pack!.arrows).toBe(11);
+    look(r, 0, 1.2);
+    shoot(r, 80);
+    expect(r.blows.map((b) => [b.outcome, b.head])).toEqual([['hit', false]]);
+  });
+  it('hurts a head far more than a chest', () => {
+    const harm = (y: number): number => {
+      const r = range('swordsman', 12);
+      r.foe.health = 1000;
+      look(r, 0, y);
+      shoot(r, 90);
+      return 1000 - r.foe.health;
+    };
+    expect(harm(1.7)).toBeGreaterThan(harm(1.2) * 2);
+  });
+  it('comes down short when the string is hardly pulled', () => {
+    const r = range('swordsman', 28);
+    look(r, 0, 1.15);
+    shoot(r, 4, 120);
+    expect(r.blows).toEqual([]);
+  });
   it.each([4, 12, 25])('reaches somebody %d metres away', (far) => {
     const r = range('swordsman', far);
     shoot(r, 80);
@@ -85,7 +117,10 @@ describe('the bow', () => {
     expect(left).toBeDefined();
     shoot(r, 80);
     expect(empty).toBe(1);
-    r.me.mover.place(left.at.x, left.at.z, 0);
+    // They wait for him, however long he takes, and he need not step right on them.
+    r.a.run(60 * 100);
+    expect(left.state).toBe('still');
+    r.me.mover.place(left.at.x + 1.5, left.at.z, 0);
     r.a.run(3);
     expect(r.me.pack!.arrows).toBe(1);
     expect(r.a.fight.arrows.all.length).toBe(0);
@@ -121,15 +156,22 @@ describe('a man behind a screen', () => {
     };
     Object.assign(r.a.fight, { place: { ...r.a.fight.place, free, height: () => 0, open: () => true, hides: () => 0, way: () => 'straight' } });
   };
-  it('is hit where he shows', () => {
-    const r = range('swordsman', 10);
-    wall(r, 1.42);
-    shoot(r, 80);
-    expect(r.blows.map((b) => b.outcome)).toEqual(['hit']);
+  it('is hit only where he shows', () => {
+    const chest = range('swordsman', 10);
+    wall(chest, 1.42);
+    shoot(chest, 80);
+    expect(chest.blows).toEqual([]);
+    const head = range('swordsman', 10);
+    wall(head, 1.42);
+    look(head, 0, 1.68);
+    shoot(head, 80);
+    expect(head.blows.map((b) => [b.outcome, b.head])).toEqual([['hit', true]]);
   });
-  it('is marked as covered when nothing of him shows', () => {
+  it('is marked as covered when the eyes see over it and the bow does not', () => {
     const r = range('swordsman', 10);
-    wall(r, 2.4);
+    wall(r, 1.48);
+    const d = new THREE.Vector3(0, 1.45 - 2.9, r.foe.z + 1.8).normalize();
+    r.a.hands.sight = { x: 0, y: 2.9, z: -1.8, dx: d.x, dy: d.y, dz: d.z };
     r.a.hands.press('light');
     r.a.hands.down.add('light');
     r.a.run(60);

@@ -20,7 +20,7 @@ import { Effects } from './effects';
 import type { Journey } from './journey';
 import { Settings } from './settings';
 import { Roam } from './roam';
-import { BOW, QUIVER } from '../content/bow';
+import { QUIVER } from '../content/bow';
 import { FINAL } from '../content/ending';
 import { TRIALS } from '../content/fighters';
 import type { Picture } from '../content/prologue';
@@ -96,7 +96,6 @@ export class Play {
       return (up < 1.7 || this.fight.player.arms === 'bow' || Math.hypot(a.mover.x - me.mover.x, a.mover.z - me.mover.z) > up * 2.6) && this.fight.place.open(me.mover, a.mover);
     };
     // A bow reaches further than a sword, and so do his eyes.
-    this.pilot.reachOf = () => (this.fight.player.arms === 'bow' && me.mover.drawn ? BOW.far : 13);
     this.rig = new CameraRig(world.solids);
     this.effects = new Effects(world, this.fight, this.rig, pipe.glyphs.big);
     this.hud = new Hud(pipe.text, world, this.fight, this.bout, input);
@@ -198,6 +197,8 @@ export class Play {
     const { position: o } = this.rig.camera;
     const d = this.rig.camera.getWorldDirection(this.aim);
     pilot.sight = { x: o.x, y: o.y, z: o.z, dx: d.x, dy: d.y, dz: d.z };
+    // With the bow in his hands nothing holds his eyes: where it points is up to the mouse alone.
+    pilot.loose = me.arms === 'bow' && me.mover.drawn;
     pilot.step(this.rig.yaw);
     // Whoever speaks with somebody stays where he is.
     if (this.roam?.talking) pilot.x = pilot.z = 0;

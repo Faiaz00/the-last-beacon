@@ -38,6 +38,7 @@ export class Hands implements Command {
   block = false;
   face: { x: number; z: number } | null = null;
   readonly down = new Set<Action>();
+  sight: Command["sight"] = null;
   private readonly pressed = new Map<Action, number>();
   press(a: Action): void {
     this.pressed.set(a, 8);

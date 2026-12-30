@@ -55,7 +55,7 @@ export class Hud {
   /** Coins that came in just now. */
   private gain = { n: 0, left: 0 };
   /** Seconds since things in the corners changed. */
-  private readonly fresh = { arms: 9, food: 9, block: 9, quiver: 9, full: 9 };
+  private readonly fresh = { arms: 9, food: 9, block: 9, quiver: 9, struck: 9 };
   private readonly learnt = { parry: 0, dodge: 0 };
   /** What somebody is saying to him right now. Stays until he goes on. */
   speech: { who: string; text: string } | null = null;
@@ -89,7 +89,11 @@ export class Hud {
       if (!who.team) this.fresh.quiver = 0;
     });
     events.on('gather', () => void (this.fresh.quiver = 0));
-    events.on('full', () => void (this.fresh.full = 0));
+    events.on('blow', (b) => {
+      if (b.from !== this.fight.player || b.head === undefined || b.outcome !== 'hit') return;
+      this.fresh.struck = 0;
+      this.gold = b.head;
+    });
     events.on('empty', () => this.pop('arrow', { no: true }));
     events.on('wake', ({ who }) => void this.woke.set(who, 1.1));
     events.on('swap', ({ who }) => {
@@ -179,7 +183,7 @@ export class Hud {
     this.busy = Math.max(0, this.busy - dt);
     if (this.fight.hunters().length) this.busy = Math.max(this.busy, 1.5);
     this.out = clamp(this.out + (this.busy > 0 ? dt : -dt) * 5, 0, 1);
-    for (const k of ['arms', 'food', 'block', 'quiver', 'full'] as const) this.fresh[k] += dt;
+    for (const k of ['arms', 'food', 'block', 'quiver', 'struck'] as const) this.fresh[k] += dt;
     this.names(camera);
     this.heads(dt, camera, target);
     this.own(dt, target);
@@ -189,7 +193,7 @@ export class Hud {
     if (!this.quiet) this.middle(dt);
     if (!this.quiet) this.stamped(dt);
     this.grip(dt);
-    if (!this.quiet) this.sight(camera);
+    if (!this.quiet) this.sight();
     this.steps(dt, camera);
   }
 
@@ -202,28 +206,26 @@ export class Hud {
   }
   private slack = 0;
 
-  /** Where the arrow will go: a ring that closes as he pulls, with a point in the middle. */
-  private sight(camera: THREE.PerspectiveCamera): void {
-    const a = this.fight.player.archer;
-    if (!a?.busy || this.fight.player.dead) return;
-    const { text, time, p, fresh } = this;
-    p.copy(a.point).project(camera);
-    // Aimed by hand it stays in the middle, where he looks.
-    const mine = a.aiming || p.z > 1;
-    const x = mine ? text.cols / 2 : (p.x * 0.5 + 0.5) * text.cols;
-    const y = mine ? text.rows / 2 : (0.5 - p.y * 0.5) * text.rows;
+  /** Where the arrow will go: a point in the middle of the view, and four small marks that close in as he pulls. */
+  private sight(): void {
+    const { text, fresh } = this;
+    const me = this.fight.player;
+    const a = me.archer;
+    if (!a?.busy || me.dead) return;
+    const [x, y] = [Math.round(text.cols / 2), Math.round(text.rows / 2)];
     const full = a.pull >= 1;
     const head = a.mark && a.point.y > this.q.setFromMatrixPosition(a.mark.figure.skeleton.frames[Bone.neck]!).y + 0.02;
-    const ink: Ink = !this.fight.player.pack!.arrows ? 'red' : a.covered ? 'dim' : head ? 'yellow' : a.mark ? 'gold' : 'paper';
-    const r = 13 - 7 * a.pull + (full ? 0.35 * Math.sin(time * 16) : 0) + 2.5 * (1 - smooth(0, 0.14, fresh.quiver));
-    for (let i = 0; i < 4; i++) {
-      const at = i / 4 + 0.125;
-      this.sym.arc(x, y, r, at - 0.085, at + 0.085, full ? '#' : '*', full ? ink : 'paper', 0.6);
-    }
-    for (const [dx, dy, ch] of [[-3, 0, '-'], [3, 0, '-'], [0, -3, '|'], [0, 3, '|']] as const) text.write(Math.round(x) + dx, Math.round(y) + dy, ch, ink, 1, 0.5);
-    text.write(Math.round(x) - 1, Math.round(y) - 1, head ? '*' : '+', ink, 2, 0.5);
-    if (fresh.full < 0.2) this.sym.arc(x, y, r + 1 + fresh.full * 16, 0, 1, '*', 'gold', 0.1);
+    const ink: Ink = !me.pack!.arrows ? 'red' : full ? 'gold' : 'paper';
+    const r = Math.round(3 + 4 * (1 - a.pull));
+    const side = Math.round(r * WIDE);
+    for (const from of [x - side - 4, x + side]) text.write(from, y - 1, '====', ink, 1, 0.9);
+    for (const from of [y - r - 3, y + r - 1]) for (let i = 0; i < 3; i++) text.write(x - 1, from + i, 'HH', ink, 1, 0.9);
+    text.write(x - 1, y - 1, head ? '*' : a.mark ? 'o' : '.', a.covered ? 'dim' : head ? 'yellow' : a.mark ? 'gold' : ink, 2, 0.5);
+    // Four strokes say that it struck, gold ones that it struck a head.
+    const t = fresh.struck;
+    if (t < 0.4) for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) for (let i = 0; i < (this.gold ? 4 : 2); i++) text.write(x + Math.round(sx * (3 + i + t * 6) * WIDE), y + Math.round(sy * (3 + i + t * 6)), sx * sy > 0 ? '\\' : '/', this.gold ? 'yellow' : 'paper', 1, 0.3);
   }
+  private gold = false;
 
   /** The list at the top left. A finished line is ticked before it goes, and a new chapter is written in letter by letter. */
   private steps(dt: number, camera: THREE.PerspectiveCamera): void {

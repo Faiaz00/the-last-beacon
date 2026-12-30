@@ -75,18 +75,6 @@ export class Arrows {
     return out.setFromMatrixPosition(s[Bone.chest]!);
   }
 
-  /** The first part of him an arrow from here can get to: chest, neck, or what shows of his head. False when all of him is covered. */
-  reach(from: THREE.Vector3, o: Fighter, out: THREE.Vector3): boolean {
-    const s = o.figure.skeleton.frames;
-    for (const bone of [Bone.chest, Bone.neck, Bone.head]) {
-      out.setFromMatrixPosition(s[bone]!);
-      if (bone === Bone.head) out.y += 0.08;
-      if (this.fight.place.free(from, out) >= 1) return true;
-    }
-    Arrows.chest(o, out);
-    return false;
-  }
-
   /** An enemy lets go of what he aimed. */
   fire(by: Fighter, move: Move, to: Fighter): void {
     const { rng } = this.fight;
@@ -138,7 +126,7 @@ export class Arrows {
     for (const f of this.fight.foes(from)) {
       const g = this.gap(a, b, f, p);
       const l = a.distanceTo(p);
-      if (g < this.room(f) + 0.06 && l < near) {
+      if (g < this.room(f) && l < near) {
         near = l;
         who = f;
         b.copy(p);
@@ -310,14 +298,16 @@ export class Arrows {
       const f = who.figure.skeleton.frames[bone]!;
       m.at.copy(at).applyMatrix4(f);
       m.way.copy(way).transformDirection(f);
-      if (who.away || (!who.dead && m.age > 40)) m.state = 'gone';
-      if (!who.dead) return;
+      if (who.away) {
+        // The body is gone, the arrow stays where it lay.
+        m.body = null;
+        m.at.y = fight.place.height(m.at.x, m.at.z) + 0.05;
+      } else if (!who.dead) return;
     }
-    if (m.age > SPENT.seconds) m.state = 'gone';
     const me = fight.player;
     const { pack } = me;
     if (m.age < 0.35 || !pack?.found.has('bow') || me.dead || pack.arrows >= QUIVER.most) return;
-    if (Math.hypot(me.x - m.at.x, me.z - m.at.z) > QUIVER.reach || m.at.y < me.mover.y - 0.7 || m.at.y > me.mover.y + 2.1) return;
+    if (Math.hypot(me.x - m.at.x, me.z - m.at.z) > QUIVER.reach || m.at.y < me.mover.y - 0.7 || m.at.y > me.mover.y + QUIVER.high) return;
     pack.arrows++;
     m.state = 'gone';
     fight.events.emit('gather', { at: m.at.clone(), n: 1 });

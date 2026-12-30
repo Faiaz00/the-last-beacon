@@ -5,7 +5,7 @@ import type { Actor } from '../actors/actor';
 import type { Blow, Fight } from '../combat/fight';
 import type { Fighter } from '../combat/fighter';
 import type { Missile } from '../combat/arrows';
-import { SHOTS } from '../content/bow';
+import { QUIVER, SHOTS } from '../content/bow';
 import { SMOKE } from '../content/items';
 import type { Tell } from '../content/moves';
 import type { CameraRig } from '../camera/rig';
@@ -181,7 +181,7 @@ export class Effects {
         bursts.hold({ x: m.at.x - m.way.x * back, y: m.at.y - m.way.y * back, z: m.at.z - m.way.z * back, vx: m.way.x, vy: m.way.y, vz: m.way.z, code, color: i === 0 ? tip : i > 3 ? DOWN : hot ? tip : SHAFT, size: (i === 0 ? 0.2 : i > 3 ? 0.15 : 0.13) * k, glow: on, how: 'stay' });
       }
       // What can be taken back twinkles now and then.
-      if (m.state === 'still' && !(m.body && !m.body.who.dead) && fight.player.pack?.found.has('bow') && Math.sin(world.time * 3 + m.id * 2.1) > 0.86) bursts.hold({ x: m.at.x - m.way.x * long, y: m.at.y - m.way.y * long + 0.05, z: m.at.z - m.way.z * long, code: STAR, color: WHITE, size: 0.12, glow: true });
+      if (m.state === 'still' && !(m.body && !m.body.who.dead) && fight.player.pack?.found.has('bow') && fight.player.pack.arrows < QUIVER.most && Math.sin(world.time * 3 + m.id * 2.1) > 0.3) bursts.hold({ x: m.at.x - m.way.x * long, y: m.at.y - m.way.y * long + 0.05, z: m.at.z - m.way.z * long, code: STAR, color: GOLD, size: 0.17, glow: true });
     }
   }
 
