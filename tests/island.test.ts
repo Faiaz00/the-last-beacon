@@ -3,7 +3,7 @@ import { MAX_ACTORS } from '../src/render/globals';
 import { describe, expect, it } from 'vitest';
 import { CAST } from '../src/actors/cast';
 import { KINDS } from '../src/content/fighters';
-import { BOSSES, entrance, PLACE_IDS, PLACES, START, stage, type PlaceId } from '../src/content/places';
+import { BOSSES, entrance, passed, PLACE_IDS, PLACES, START, stage, type PlaceId } from '../src/content/places';
 import { Rng } from '../src/core/rng';
 import { MeshBuilder } from '../src/actors/builder';
 import { Pack } from '../src/combat/pack';
@@ -75,6 +75,9 @@ describe('the island', () => {
     const place = PLACES[id];
     const { near, free } = walk(id);
     for (const e of place.exits) {
+      const start = entrance(place, e.to);
+      const spots = [...place.camps.flatMap((c) => c.who), ...place.chests ?? [], ...place.finds ?? [], ...place.people ?? [], ...place.works ?? []];
+      for (const s of [start, ...spots]) expect(place.exits.some((o) => passed(o, s)), `${s.x}, ${s.z} lies beyond a way out`).toBe(false);
       expect(near(e.x, e.z), `path to ${e.to}`).toBeLessThan(1.2);
       expect(Math.hypot(e.x - place.bounds.x, e.z - place.bounds.z), `path to ${e.to} is inside`).toBeLessThan(place.bounds.r);
     }

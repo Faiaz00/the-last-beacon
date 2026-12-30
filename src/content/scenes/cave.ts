@@ -18,7 +18,7 @@ const way = (z: number): number => Math.sin(z * 0.16) * 2.6;
 export function cave(): SceneDef {
   const n = landNoise(401);
   /** The lagoon: 0 dry, 1 deep. */
-  const pool = (x: number, z: number): number => Math.max(1 - smooth(0.72, 1.1, Math.hypot((x - 12.5) / 9.5, (z + 3) / 14) + n(x, z, 7, 2) * 0.3), smooth(14, 19, x) * (1 - smooth(5.5, 8.5, Math.abs(z + 3))));
+  const pool = (x: number, z: number): number => Math.max(1 - smooth(0.54, 1.12, Math.hypot((x - 12.5) / 9.5, (z + 3) / 14) + n(x, z, 7, 2) * 0.3), smooth(14, 19, x) * (1 - smooth(3.6, 8.8, Math.abs(z + 3))));
   const height = (x: number, z: number): number => {
     const shelf = 1.1 + n(x, z, 8, 2) * 0.42;
     const wet = pool(x, z);

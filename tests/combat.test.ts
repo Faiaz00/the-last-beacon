@@ -155,8 +155,51 @@ describe('changing the weapon in a combo', () => {
   });
 });
 
+describe('a weapon asked for', () => {
+  const start = (...found: ('daggers' | 'bow' | 'spear')[]) => {
+    const a = arena(['toma', 'swordsman']);
+    const p = a.fight.player;
+    p.pack = new Pack();
+    found.forEach((f) => p.pack!.found.add(f));
+    p.fit();
+    a.fight.fighters[1]!.mover.place(0, 12, Math.PI);
+    a.run(30);
+    return { a, p };
+  };
+  it('in the middle of a blow is in his hand after it', () => {
+    for (const blow of ['light', 'heavy'] as const) for (const after of [1, 4, 9, 14, 20, 30]) {
+      const { a, p } = start('daggers');
+      a.hands.press(blow);
+      a.run(after);
+      a.hands.press('weapon2');
+      a.run(110);
+      expect(p.arms, `${blow} ${after}`).toBe('daggers');
+    }
+  });
+  it('by the wheel when there is only the sword stays where it is', () => {
+    const { a, p } = start();
+    for (const w of ['nextWeapon', 'lastWeapon', 'nextWeapon'] as const) {
+      a.hands.press(w);
+      a.run(60);
+      expect(p.mover.drawn).toBe(true);
+    }
+  });
+  it('strikes as soon as it is out, whenever the button was pressed', () => {
+    for (const after of [1, 5, 8, 11, 14, 18]) {
+      const { a, p } = start('spear');
+      let swung = 0;
+      a.fight.events.on('swing', (e) => void (e.who === p && swung++));
+      a.hands.press('weapon4');
+      a.run(after);
+      a.hands.press('light');
+      a.run(70);
+      expect(swung, `${after}`).toBe(1);
+    }
+  });
+});
+
 describe('a red blow', () => {
-  const hits = (kind: 'brute' | 'spearman' | 'swordsman', move: string, after: number, x: number, z: number, away: number): boolean => {
+  const hits = (kind: 'brute' | 'spearman' | 'swordsman' | 'bayan' | 'kharga' | 'qadan', move: string, after: number, x: number, z: number, away: number): boolean => {
     const a = arena(['toma', kind]);
     const foe = a.fight.fighters[1]!;
     const p = a.fight.player;
@@ -176,7 +219,7 @@ describe('a red blow', () => {
     });
     return hurt;
   };
-  it.each([['brute', 'clubCharge', 2.6], ['brute', 'clubSlam', 1.8], ['swordsman', 'sabreChop', 1.7], ['spearman', 'spearSweep', 2.2], ['spearman', 'spearFall', 4], ['swordsman', 'sabreSweep', 1.6]] as const)('of a %s (%s) falls where he stood, however early he dashed', (kind, move, away) => {
+  it.each([['brute', 'clubCharge', 2.6], ['brute', 'clubSlam', 1.8], ['swordsman', 'sabreChop', 1.7], ['spearman', 'spearSweep', 2.2], ['spearman', 'spearFall', 4], ['swordsman', 'sabreSweep', 1.6], ['bayan', 'bannerWheel', 1.6], ['kharga', 'axeReaper', 1.6], ['qadan', 'malletMill', 1.5], ['spearman', 'spearWheel', 1.5]] as const)('of a %s (%s) falls where he stood, however early he dashed', (kind, move, away) => {
     expect(MOVES[move]!.tell).toBe('red');
     expect(hits(kind, move, 500, 1, 0, away), 'it does hit who stays').toBe(true);
     const bad: string[] = [];

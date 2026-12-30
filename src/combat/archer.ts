@@ -32,6 +32,12 @@ export class Archer {
   get busy(): boolean {
     return this.aiming;
   }
+  /** The eyes stay where they are through a jolt, as long as his fingers have not let go. */
+  get steady(): boolean {
+    const { me } = this;
+    const { mode } = me.mover;
+    return this.aiming || (!me.dead && me.arms === 'bow' && me.mover.drawn && me.act?.kind !== 'attack' && mode !== 'hang' && mode !== 'climb' && (this.again || (!!me.act && me.input.block)));
+  }
   get face(): { x: number; z: number } | null {
     return this.busy ? { x: this.point.x, z: this.point.z } : null;
   }
@@ -45,6 +51,13 @@ export class Archer {
     if (!me.pack!.arrows) return me.fight.events.emit('empty', { who: me });
     if (!this.drawing) this.drawn = 0;
     this.drawing = true;
+  }
+
+  /** Something else has his attention: the string goes back slowly, and the arrow stays on it. */
+  relax(): void {
+    this.again ||= this.drawing;
+    this.drawing = this.aiming = false;
+    this.rest = this.drawn = 0;
   }
 
   step(): void {

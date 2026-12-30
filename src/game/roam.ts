@@ -12,7 +12,7 @@ import { WEAPONS, type Arms } from '../content/weapons';
 import { CAMP_COINS, coinsFor, ROUND_DANGER, STROKE_COINS } from '../content/gear';
 import { Tally } from '../combat/tally';
 import type { KindName } from '../content/fighters';
-import { PLACES, type Exit, type Person, type Place, type PlaceId, type Work } from '../content/places';
+import { passed, PLACES, type Exit, type Person, type Place, type PlaceId, type Work } from '../content/places';
 import { Events } from '../core/events';
 import { Rng } from '../core/rng';
 import type { Emblem } from '../content/emblems';
@@ -678,7 +678,7 @@ export class Roam {
     if (this.fight.player.dead) return;
     const near = place.exits.find((e) => !this.open.has(e.to) && this.distance(e.x, e.z) < 4.4);
     if (near) this.blocked(near);
-    const out = place.exits.find((e) => this.open.has(e.to) && Math.hypot(m.x - e.x, m.z - e.z) < 1.9);
+    const out = place.exits.find((e) => this.open.has(e.to) && passed(e, m));
     if (out && !this.left) {
       if (this.calm) {
         this.left = true;

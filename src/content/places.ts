@@ -591,6 +591,14 @@ export const BOSSES = PLACE_IDS.filter((p) => PLACES[p].boss);
 /** Every path once, for drawing the map. */
 export const PATHS: readonly (readonly [PlaceId, PlaceId])[] = PLACE_IDS.flatMap((a) => PLACES[a].exits.filter((e) => a < e.to).map((e) => [a, e.to] as const));
 
+/** He has come to the end of a road, or has run past it on open ground. */
+export const passed = (e: Exit, m: { x: number; z: number }): boolean => {
+  const [dx, dz] = [m.x - e.x, m.z - e.z];
+  if (Math.hypot(dx, dz) < 1.9) return true;
+  const [s, c] = [Math.sin(e.heading), Math.cos(e.heading)];
+  return dx * s + dz * c < 0.4 && Math.abs(dx * c - dz * s) < 4.6;
+};
+
 /** Metres from the path's end at which he appears, so he does not walk straight out again. */
 const STEP_IN = 7;
 export function entrance(place: Place, from: PlaceId | null): { x: number; z: number; heading: number } {

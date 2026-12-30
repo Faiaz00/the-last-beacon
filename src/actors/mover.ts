@@ -366,7 +366,8 @@ export class Mover {
     this.solids.push(this, MOVE.radius, MOVE.height, MOVE.stepUp);
     const { ground } = this.solids;
     const f = this.solids.floor(this.x, this.z, this.y, MOVE.stepUp);
-    if (this.mode !== 'air' && !f.solid) {
+    // Under water he pushes himself up any bank.
+    if (this.mode !== 'air' && !f.solid && this.waterLevel(this.x, this.z) - this.y < 0.12) {
       const e = 0.35;
       const nx = ground.height(this.x - e, this.z) - ground.height(this.x + e, this.z);
       const nz = ground.height(this.x, this.z - e) - ground.height(this.x, this.z + e);

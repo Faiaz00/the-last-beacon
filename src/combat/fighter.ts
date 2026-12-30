@@ -118,6 +118,8 @@ export class Fighter {
   stage = 0;
   /** A weapon chosen but not yet in the hand. */
   wants: Arms | null = null;
+  /** A blow asked for while the weapon was still on its way out. With a bow that was put away only if the finger stays down. */
+  private eager: 'no' | 'yes' | 'held' = 'no';
   /** Not taking part: waiting out of sight. */
   away = false;
   /** It is not his turn yet: he only stands there. */
@@ -408,6 +410,7 @@ export class Fighter {
     this.prey = null;
     Object.assign(this.ward, { now: this.ward.most, gone: 0, since: NEVER });
     this.wants = null;
+    this.eager = 'no';
     if (this.mover.stamina !== null) this.mover.stamina = STAMINA.most;
     this.mover.winded = false;
     this.mover.place(x, z, heading, y);
@@ -485,6 +488,7 @@ export class Fighter {
   /** Reaches for another weapon, or puts this one away. */
   arm(arms: Arms): void {
     this.wants = null;
+    this.eager = 'no';
     if (arms === this.arms) {
       this.pass.add('weapon1');
       return;
@@ -659,13 +663,9 @@ export class Fighter {
       if (this.resolve >= COMBAT.heal.resolve && this.health < this.kind.health) return this.suffer('heal', COMBAT.heal.frames, 0, 0, 0);
     }
     // Hands are free in every gait, on the run, crouched and in the middle of a dash.
-    if ((chain || !a) && m.mode !== 'climb' && m.mode !== 'hang' && m.hand !== 'sheathe') {
-      const mine = this.pack?.arms ?? ARMS;
-      for (const a of ARMS) if (input.take(weaponKey(a)) && mine.includes(a)) this.wants = a;
-      // The mouse wheel goes round through all he carries.
-      const by = input.take('nextWeapon') ? 1 : input.take('lastWeapon') ? -1 : 0;
-      if (by) this.wants = mine[(mine.indexOf(this.arms) + by + mine.length) % mine.length]!;
-      if (this.wants) {
+    if (m.mode !== 'climb' && m.mode !== 'hang') {
+      this.heed(!!a);
+      if (this.wants && (chain || !a) && m.hand !== 'sheathe') {
         // A combo that has landed flows on into the new weapon. Only a combo: one such blow does not open the way for the next.
         const { enter } = WEAPONS[this.wants];
         const flows = !!enter && this.wants !== this.arms && a?.kind === 'attack' && a.combo > 0 && a.landed && m.mode === 'act';
@@ -694,15 +694,41 @@ export class Fighter {
         return this.attack(w.heavy(m.guard));
       }
     }
-    if (this.arms === 'bow' && m.drawn && m.hand === 'none' && chain && (grounded || m.mode === 'air') && input.take('light')) {
+    if (a && a.kind !== 'attack') this.eager = 'no';
+    // The weapon is still on its way out: the blow follows as soon as he has it.
+    if (m.drawn && m.hand === 'draw' && (this.arms === 'bow' || m.handFrame > 6) && input.take('light')) this.eager = 'yes';
+    if (this.arms === 'bow' && m.drawn && m.hand === 'none' && chain && (grounded || m.mode === 'air') && this.strikes()) {
       // Somebody helpless within arm's reach gets the blade, everybody else an arrow.
       const by = (o: Fighter): boolean => this.reach(o) < COMBAT.unseen.reach && Math.abs(wrap(this.bearing(o) - m.heading)) < 1.5;
       if (grounded && this.fight.foes(this).some((o) => by(o) && (!o.aware || (o.broken && o.act!.name !== 'spent') || this.counter > 0))) return this.light(a);
       if (a) this.end();
       return this.archer!.press();
     }
-    if (m.mode === 'air' && !a && m.drawn && input.take('light')) return this.attack(w.jumping);
-    if ((chain || (this.side > 0 && m.mode === 'dodge' && m.frame > 6)) && (grounded || this.side > 0) && m.mode !== 'climb' && m.mode !== 'hang' && input.take('light')) this.light(a);
+    if (m.mode === 'air' && !a && m.drawn && this.strikes()) return this.attack(w.jumping);
+    if ((chain || (this.side > 0 && m.mode === 'dodge' && m.frame > 6)) && (grounded || this.side > 0) && m.mode !== 'climb' && m.mode !== 'hang' && this.strikes()) this.light(a);
+  }
+
+  /** Listens which weapon he should take, also in the middle of a blow. It changes hands when the blow lets it. */
+  private heed(busy: boolean): void {
+    const { input } = this;
+    const mine = this.pack?.arms ?? ARMS;
+    for (const w of ARMS) if (input.take(weaponKey(w)) && mine.includes(w)) this.wants = busy && w === this.arms ? null : w;
+    // The mouse wheel goes round through all he carries.
+    const by = input.take('nextWeapon') ? 1 : input.take('lastWeapon') ? -1 : 0;
+    if (!by) return;
+    if (mine.length > 1) this.wants = mine[(mine.indexOf(this.wants ?? this.arms) + by + mine.length) % mine.length]!;
+    // With nothing to change to it only draws.
+    else if (!this.mover.drawn) this.wants = this.arms;
+  }
+
+  /** The strike key, now or while his hand was still busy. */
+  private strikes(): boolean {
+    const { eager } = this;
+    if (eager !== 'no' && this.mover.hand !== 'draw') {
+      this.eager = 'no';
+      if (eager === 'yes' || this.input.held?.('light')) return true;
+    }
+    return this.input.take('light');
   }
 
   private light(a: Act | null): void {
@@ -716,7 +742,11 @@ export class Fighter {
       this.target = blind;
       return this.attack(w.silent);
     }
-    if (this.arms === 'bow' && !m.drawn) return m.pull(COMBAT.swap);
+    if (this.arms === 'bow' && !m.drawn) {
+      m.pull(COMBAT.swap);
+      this.eager = 'held';
+      return;
+    }
     if (!m.drawn || m.hand === 'draw') {
       if (m.drawn && m.handFrame > 6) return;
       const near = foes.some((o) => this.reach(o) < COMBAT.assist.reach + 0.6);

@@ -80,7 +80,7 @@ export class Arrows {
     const { rng } = this.fight;
     const shot = SHOTS[move.shoot!];
     const s = by.figure.skeleton.frames;
-    const from = new THREE.Vector3().setFromMatrixPosition(s[shot.lob ? Bone.handR : Extra.bow]!);
+    const from = new THREE.Vector3().setFromMatrixPosition(s[shot.left ? Bone.handL : shot.lob ? Bone.handR : Extra.bow]!);
     const target = Arrows.chest(to);
     const { vx, vz } = to.mover;
     if (shot.lob) {
@@ -321,7 +321,7 @@ export class Arrows {
     m.state = 'gone';
     m.at.copy(at);
     const y = Math.max(fight.place.height(at.x, at.z), at.y - 0.15);
-    fight.events.emit('burst', { at: at.clone(), reach });
+    fight.events.emit('burst', { at: at.clone(), reach, fire: !!fire });
     for (const o of fight.fighters) {
       if (o.team === m.from.team || o.dead || o.away) continue;
       const d = Math.hypot(o.x - at.x, o.z - at.z);
@@ -332,7 +332,7 @@ export class Arrows {
       const k = 1 - 0.45 * (d / reach);
       fight.strike(m.from, o, outcome, { windup: 0, active: 1, recovery: 0, step: 0, ideal: 0, tell: 'red', push: shot.push, heavy: true, health: shot.health[1] * k * m.harm, posture: shot.posture[1] }, { at: new THREE.Vector3(o.x, o.mover.y + 1.1, o.z), way, head: false, name: m.kind });
     }
-    this.fires.push({ x: at.x, y, z: at.z, reach: fire.reach, left: fire.seconds, seconds: fire.seconds, harm: fire.harm, by: m.from });
+    if (fire) this.fires.push({ x: at.x, y, z: at.z, reach: fire.reach, left: fire.seconds, seconds: fire.seconds, harm: fire.harm, by: m.from });
   }
 
   clear(): void {

@@ -1,5 +1,5 @@
 /** Everything that is shot or thrown, by him and at him. */
-export type ShotName = 'arrow' | 'goose' | 'gate' | 'rain' | 'steppe' | 'iron' | 'clay';
+export type ShotName = 'arrow' | 'goose' | 'gate' | 'rain' | 'steppe' | 'iron' | 'clay' | 'stone';
 
 export interface Shot {
   /** Metres per second at the weakest and at the fullest pull. */
@@ -19,8 +19,10 @@ export interface Shot {
   head: number;
   /** Seconds in the air for things that are thrown in a high arc. */
   lob?: number;
+  /** Thrown with the left, the weapon stays in the right. */
+  left?: boolean;
   /** Bursts: how far around, and the fire it leaves, with harm twice a second. */
-  burst?: { reach: number; fire: { seconds: number; reach: number; harm: number } };
+  burst?: { reach: number; fire?: { seconds: number; reach: number; harm: number } };
   /** Colour of its trail. */
   ink: 'steel' | 'gold' | 'red' | 'ember';
 }
@@ -36,6 +38,8 @@ export const SHOTS: Record<ShotName, Shot> = {
   steppe: { speed: [27, 27], health: [17, 17], posture: [20, 20], drop: 6, push: 0.4, head: 1, ink: 'gold' },
   iron: { speed: [44, 44], health: [30, 30], posture: [40, 40], drop: 3, push: 1.1, head: 1, heavy: true, ink: 'red' },
   clay: { speed: [12, 12], health: [24, 24], posture: [40, 40], drop: 13, push: 1.3, head: 1, heavy: true, lob: 1.15, burst: { reach: 1.9, fire: { seconds: 4.2, reach: 1.45, harm: 4 } }, ink: 'ember' },
+  // What a captain throws at somebody he cannot reach.
+  stone: { speed: [12, 12], health: [26, 26], posture: [45, 45], drop: 13, push: 2.4, head: 1, heavy: true, lob: 1.05, left: true, burst: { reach: 1.5 }, ink: 'red' },
 };
 
 export const BOW = {

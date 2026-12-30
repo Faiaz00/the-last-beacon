@@ -273,6 +273,8 @@ export const MOVES: Record<string, Move> = {
   steppeShove: cut(28, 5, 28, 14, 18, { warn: 15, step: 0.8, ideal: 1, push: 1.7, shape: 'bowShove' }),
   // Men with pots of fire.
   clayLob: cut(62, 3, 40, 0, 0, { warn: 40, tell: 'red', step: 0, shoot: 'clay' }),
+  // Anyone who leads men can also throw a stone.
+  stoneThrow: cut(58, 3, 38, 0, 0, { warn: 40, tell: 'red', step: 0, shoot: 'stone' }),
   clayShove: cut(27, 5, 30, 12, 20, { warn: 24, tell: 'gold', step: 0.7, ideal: 0.85, push: 1.9 }),
 };
 
@@ -296,7 +298,7 @@ export const COMBAT = {
   /** A light attack that was parried leaves its owner helpless for three seconds, and hurts him this many times more. */
   stun: { frames: 180, harm: 1.5, end: 0.3 },
   /** Marked: so many frames before a red blow lands, its ring turns white. An earlier dash is safe too, but wins nothing. */
-  dodge: { marked: 12, perfectFrom: 3, perfectTo: 7, resolve: 1, counterFrames: 34 },
+  dodge: { wide: 0.72, marked: 12, perfectFrom: 3, perfectTo: 7, resolve: 1, counterFrames: 34 },
   pause: { light: 3, heavy: 7, perfect: 9, block: 3, parry: 5 },
   /** Share of normal speed, and for how many simulated frames. */
   slow: { perfect: [0.34, 11], dodge: [0.45, 9], last: [0.28, 26], first: [0.2, 14] },

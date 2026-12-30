@@ -12,7 +12,7 @@ import type { CameraRig } from '../camera/rig';
 import { Rng } from '../core/rng';
 import { Billows } from '../world/billows';
 import { Bursts } from '../world/bursts';
-import { codes } from '../world/letters';
+import { code, codes } from '../world/letters';
 import type { World } from '../world/scene';
 
 type Rgb = readonly [number, number, number];
@@ -35,6 +35,7 @@ const DROP = codes("'\"o.,:");
 const SHARD = codes('#%&=<>/');
 const [DASH, RING, STAR, GLOW, HEAD, FEATHER, CROSS] = codes('-o*+>=x') as [number, number, number, number, number, number, number];
 const CLAY: Rgb = [0.75, 0.34, 0.17];
+const STONE: Rgb = [0.62, 0.6, 0.56];
 const SHAFT: Rgb = [0.95, 0.74, 0.46];
 const DOWN: Rgb = [1.0, 0.93, 0.82];
 const FIRE: readonly Rgb[] = [[3.2, 1.9, 0.5], [3.0, 1.0, 0.2], [2.2, 0.4, 0.08]];
@@ -115,10 +116,10 @@ export class Effects {
       events.on('stuck', ({ missile: m, body }) => {
         if (!body) this.throw(m.at, 9, this.ground, SHARD, 1.7, 0.45, 0.05, { gravity: 6, lit: true, way: m.way.clone().negate() });
       }),
-      events.on('burst', ({ at, reach }) => {
-        this.throw(at, 34, CLAY, SHARD, 6, 0.8, 0.09, { gravity: 9, up: 2, lit: true });
-        for (const c of FIRE) this.throw(at, 26, c, FLAME, 4.6, 0.6, 0.11, { gravity: -1.5, up: 1.6 });
-        this.ring(new THREE.Vector3(at.x, at.y + 0.1, at.z), EMBER, reach);
+      events.on('burst', ({ at, reach, fire }) => {
+        this.throw(at, 34, fire ? CLAY : STONE, SHARD, 6, 0.8, 0.09, { gravity: 9, up: 2, lit: true });
+        if (fire) for (const c of FIRE) this.throw(at, 26, c, FLAME, 4.6, 0.6, 0.11, { gravity: -1.5, up: 1.6 });
+        this.ring(new THREE.Vector3(at.x, at.y + 0.1, at.z), fire ? EMBER : STONE, reach);
         const d = this.rig.camera.position.distanceTo(at);
         this.rig.kick(0, 2.2 / (1 + d * 0.25), 0, 60 / (1 + d * 0.3));
       }),
@@ -160,6 +161,13 @@ export class Effects {
     const { all } = fight.arrows;
     const eye = this.rig.camera.position;
     const near = all.length > 34 ? [...all].sort((a, b) => Number(b.state === 'fly') - Number(a.state === 'fly') || a.at.distanceToSquared(eye) - b.at.distanceToSquared(eye)).slice(0, 34) : all;
+    // The stone in a captain's hand, before it flies.
+    for (const f of fight.fighters) {
+      const move = f.act?.move;
+      if (f.away || !move?.shoot || !SHOTS[move.shoot].left || f.act!.frame < move.windup * 0.3 || f.act!.frame > move.windup) continue;
+      const p = new THREE.Vector3().setFromMatrixPosition(f.figure.skeleton.frames[Bone.handL]!);
+      this.stone(p.x, p.y, p.z, 0);
+    }
     for (const m of near) {
       const shot = SHOTS[m.kind];
       const foe = m.from.team === 1;
@@ -185,12 +193,17 @@ export class Effects {
     }
   }
 
+  private stone(x: number, y: number, z: number, age: number): void {
+    for (const [c, s] of [['#', 0.42], ['%', 0.3], ['@', 0.2]] as const) this.bursts.hold({ x, y, z, code: code(c), color: STONE, size: s, spin: age * (6 + s * 8) });
+  }
+
   /** A pot of fire on its way, and the place on the ground where it will come down. */
   private pot(m: Missile, reach: number): void {
     if (m.state !== 'fly') return;
     const { bursts } = this;
     const { at, land } = m;
-    for (const [dx, dy, c, s] of [[0, 0, RING, 0.34], [0.03, 0.02, RING, 0.22], [0, 0.16, STAR, 0.2]] as const) bursts.hold({ x: at.x + dx, y: at.y + dy, z: at.z, code: c, color: c === STAR ? FIRE[0]! : CLAY, size: s, glow: c === STAR, spin: m.age * 9 });
+    if (!SHOTS[m.kind].burst!.fire) this.stone(at.x, at.y, at.z, m.age);
+    else for (const [dx, dy, c, s] of [[0, 0, RING, 0.34], [0.03, 0.02, RING, 0.22], [0, 0.16, STAR, 0.2]] as const) bursts.hold({ x: at.x + dx, y: at.y + dy, z: at.z, code: c, color: c === STAR ? FIRE[0]! : CLAY, size: s, glow: c === STAR, spin: m.age * 9 });
     if (!land) return;
     const t = Math.min(1, m.age / m.flight);
     const y = land.y + 0.07;
@@ -310,7 +323,7 @@ export class Effects {
       if (m.state !== 'fly') continue;
       const { ink, lob } = SHOTS[m.kind];
       if (lob) {
-        bursts.add({ x: m.at.x, y: m.at.y + 0.15, z: m.at.z, vx: rng.range(-0.4, 0.4), vy: rng.range(0, 0.8), vz: rng.range(-0.4, 0.4), life: 0.5, code: rng.pick(HOT), color: rng.pick(FIRE), size: 0.08, glow: true, drag: 1 }, time);
+        if (SHOTS[m.kind].burst!.fire) bursts.add({ x: m.at.x, y: m.at.y + 0.15, z: m.at.z, vx: rng.range(-0.4, 0.4), vy: rng.range(0, 0.8), vz: rng.range(-0.4, 0.4), life: 0.5, code: rng.pick(HOT), color: rng.pick(FIRE), size: 0.08, glow: true, drag: 1 }, time);
         continue;
       }
       const color: Rgb = m.tell === 'gold' ? [1.6, 1.3, 0.1] : m.tell === 'red' ? [1.5, 0.02, 0.01] : ink === 'gold' ? GOLD : [0.9, 0.95, 1.05];

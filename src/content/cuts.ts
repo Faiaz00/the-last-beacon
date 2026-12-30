@@ -84,6 +84,14 @@ export const CUTS: Record<string, Cut> = {
     { t: 2.55, g: [-0.3, 1.02, -0.06], d: [0, 80], l: [0.3, 1.0, 0.2], ld: [0, 0], tw: -0.2, ln: 0.12, y: 0.84, lead: 1, sp: 0.36, n: -1 },
     { t: 2.62, g: [-0.31, 1.04, -0.04], d: [0, 84], l: [0.3, 1.0, 0.2], ld: [0, 0], tw: -0.2, ln: 0.12, y: 0.84, lead: 1, sp: 0.36, n: 0 },
   ),
+  // The weapon stays in the right hand. The left takes a stone from the ground, swings it back and throws it high.
+  stoneThrow: one(
+    { t: 0.36, g: [-0.36, 1.0, 0.14], d: [-16, 60], l: [0.3, 0.6, 0.42], ld: [0, -50], tw: -0.2, ln: 0.42, y: 0.66, f: 0.02, lead: -1, sp: 0.4, n: 0 },
+    { t: 0.8, g: [-0.34, 1.12, 0.24], d: [-16, 62], l: [0.42, 1.52, -0.3], ld: [180, 40], tw: 1.0, ln: -0.14, y: 0.8, f: -0.12, lead: -1, sp: 0.4, n: 0, still: true },
+    { t: 1, g: [-0.38, 1.08, 0.1], d: [-10, 62], l: [0.2, 1.86, 0.16], ld: [0, 70], tw: -0.05, ln: 0.06, y: 0.84, f: 0.06, lead: -1, sp: 0.46, n: 0 },
+    { t: 1.3, g: [-0.4, 1.04, 0.0], d: [-6, 60], l: [0.12, 1.76, 0.38], ld: [0, 40], tw: -0.4, ln: 0.16, y: 0.83, f: 0.1, lead: -1, sp: 0.48, n: 0 },
+    { t: 2.1, g: [-0.4, 1.02, -0.04], d: [-6, 58], l: [-0.06, 1.18, 0.5], ld: [-20, 10], tw: -0.75, ln: 0.28, y: 0.79, f: 0.1, lead: -1, sp: 0.48, n: 0, still: true },
+  ),
   // Keeps the pot out of it and pushes with the flat of his other hand.
   clayShove: one(
     { t: 0.6, g: [-0.42, 1.4, -0.06], d: [180, 80], l: [0.24, 1.24, 0.1], ld: [0, 80], tw: 0.5, ln: 0.04, y: 0.82, f: -0.04, lead: 1, sp: 0.3, still: true },

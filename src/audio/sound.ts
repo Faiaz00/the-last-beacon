@@ -115,7 +115,7 @@ export class Sound {
         if (who.team) this.from(me, V.whistle(Math.min(0.9, me.reach(who) / SHOTS[m.kind].speed[1])), 0.8);
       }),
       events.on('stuck', ({ missile: m, body }) => void (!body && this.at(m.at.x, m.at.y, m.at.z, V.thud(m.kind === 'rain' ? 0.6 : 1), 1.4))),
-      events.on('burst', ({ at }) => this.at(at.x, at.y, at.z, V.burst, 1.7)),
+      events.on('burst', ({ at, fire }) => this.at(at.x, at.y, at.z, fire ? V.burst : V.thud(1), fire ? 1.7 : 2.6)),
       events.on('smoke', ({ at }) => this.at(at.x, at.y, at.z, V.smoke, 1.5)),
       events.on('cough', ({ who }) => {
         for (const at of [0.25, 1.15]) this.from(who, V.cough(deep(who)), 0.9, at);

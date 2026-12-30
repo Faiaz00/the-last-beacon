@@ -58,7 +58,7 @@ export function harbour(): SceneDef {
         jetty(b, solids, x, PLANKS, SHORE, Math.PI, long, 1.15, rng);
         ship(b, OIL[i]!.shipX, -0.5, OIL[i]!.shipZ, turn, 23, 0x8a2f28, solids);
         const { x: ox, z } = OIL[i]!;
-        for (const [dx, dz, s] of [[-0.96, 0, 1], [-0.98, -0.58, 0.9], [0.95, -0.5, 1.05], [0.98, 0.06, 0.8]] as const) jar(b, solids, ox + dx, PLANKS, z + dz, s, 0x4a2c24);
+        for (const [dx, dz, s] of [[-0.86, -2.2, 1], [-0.34, -2.32, 0.85], [0.88, -2.24, 1.05], [0.4, -2.34, 0.8]] as const) jar(b, solids, ox + dx, PLANKS, z + dz, s, 0x4a2c24);
       });
       drumTower(b, solids, 11.4, h(11.4, 11.4), 11.4);
       cage(b, solids, ROWER[0], h(ROWER[0], ROWER[1]), ROWER[1], ROWER[2]);

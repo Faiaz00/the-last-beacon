@@ -20,8 +20,8 @@ const CHARM_NAMES = Object.keys(CHARMS) as CharmName[];
 const ALONG = [34, 80] as const;
 /** The weapons share one row, however many there are. */
 const rack = (n: number): { step: number; r: number } => (n < 5 ? { step: 46, r: 10 } : { step: 180 / n, r: 52 / n - 0.6 });
-/** Where the charms lie: six in a row. */
-const charmAt = (i: number): [number, number] => [113 + (i % 6) * 17.6, 74 + Math.floor(i / 6) * 13];
+/** Where the charms lie: seven in a row. */
+const charmAt = (i: number): [number, number] => [110 + (i % 7) * 15.4, 74 + Math.floor(i / 7) * 13];
 /** A chain of steps begins beside the thing it belongs to. */
 const CHAIN = { from: 33, step: 19, half: 6, w: 100 } as const;
 export const PANEL = { x: 220, y: 14, w: 88, h: 93 } as const;
@@ -40,7 +40,7 @@ export function shelf(on: Shelf, pack: Pack): Slot[] {
       ...ITEM_NAMES.map((item, i) => round({ item }, 30 + i * 37, 55, 7.4)),
       ...(bow ? [round({ arrows: true }, 30 + 4 * 37, 55, 7.4)] : []),
       round({ gear: 'armour' }, ALONG[0], 81, 8), round({ gear: 'guard' }, ALONG[1], 81, 8),
-      ...CHARM_NAMES.flatMap((charm, i) => (pack.charms.has(charm) ? [round({ charm }, ...charmAt(i), 4)] : [])),
+      ...CHARM_NAMES.flatMap((charm, i) => (pack.charms.has(charm) ? [round({ charm }, ...charmAt(i), 3.6)] : [])),
     ];
   }
   // Two columns, and lower steps when there are many.
@@ -86,7 +86,7 @@ export class Goods {
     this.time = time;
     leaf.slots.forEach((s, i) => (leaf.on === 'bag' ? this.owned(s, me, i === leaf.at, leaf.pad) : this.offer(s, me, i === leaf.at)));
     if (leaf.on === 'bag') {
-      CHARM_NAMES.forEach((c, i) => !me.pack!.charms.has(c) && this.sym.arc(...charmAt(i), 3.9, 0, 1, (a) => (Math.sin(a * 44 + time * 0.7) > 0 ? '.' : ' '), 'dim'));
+      CHARM_NAMES.forEach((c, i) => !me.pack!.charms.has(c) && this.sym.arc(...charmAt(i), 3.5, 0, 1, (a) => (Math.sin(a * 44 + time * 0.7) > 0 ? '.' : ' '), 'dim'));
       this.body(me);
     }
     this.panel(me, leaf);

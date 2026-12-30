@@ -260,6 +260,7 @@ export class Play {
   pause(sheet: Sheet = 'pause'): void {
     if (this.still || this.tale || this.goal || this.dark || this.ended) return;
     if (this.wheel.open) this.wheel.end();
+    this.fight.player.archer!.relax();
     this.still = true;
     this.input.page = true;
     this.menu.begin(sheet);
@@ -342,6 +343,7 @@ export class Play {
   unroll(tab: Tab): void {
     if (this.still || this.goal || this.dark || this.ended || this.occupied) return;
     this.nested = false;
+    this.fight.player.archer!.relax();
     this.still = true;
     this.input.page = true;
     this.book.begin(tab, this.roam?.place.id ?? null, this.fight.player.pack!);
@@ -500,7 +502,7 @@ export class Play {
     this.flow = flow < this.flow ? flow : this.flow > 0.98 ? 1 : damp(this.flow, flow, 14, dt);
     const look = this.input.takeLook();
     if (this.still && (this.book.open || this.menu.open)) this.read(dt);
-    const { aiming } = fight.player.archer!;
+    const aiming = fight.player.archer!.steady;
     if (this.wheel.open) this.wheel.push(look.x, look.y);
     // Past an arrow the world turns more slowly.
     else if (!this.still) rig.turn(look.x * (aiming ? 0.55 : 1), look.y * (aiming ? 0.55 : 1));

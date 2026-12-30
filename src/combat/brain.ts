@@ -1,6 +1,6 @@
 import type { Command } from '../actors/mover';
 import { wrap } from '../actors/mover';
-import { SENSES, type Plan } from '../content/fighters';
+import { SENSES, SIEGE, type Plan } from '../content/fighters';
 import { clamp, lerp } from '../core/math';
 import { MOVES } from '../content/moves';
 import type { Fight } from './fight';
@@ -43,6 +43,8 @@ export class Brain implements Command {
   /** Whether a shot would reach him, looked up a few times a second. */
   private clear = false;
   private lookIn = 0;
+  /** Frames until the next stone. */
+  private siegeIn = 0;
 
   constructor(readonly me: Fighter, private readonly fight: Fight) {
     me.input = this;
@@ -341,6 +343,10 @@ export class Brain implements Command {
       return false;
     }
     this.retreat = this.cover = 0;
+    if (way === 'no' && me.kind.phases) {
+      this.besiege(foe);
+      return true;
+    }
     // Nobody waits under a wall for ever.
     if (way === 'no' || ++this.lost > 1500) {
       this.lost++;
@@ -373,6 +379,29 @@ export class Brain implements Command {
     this.face = { x: way.x, z: way.z };
     this.run = d > 2.2 && !this.around;
     return true;
+  }
+
+  /** A captain does not stand and be shot at. He comes under his guard, never in a straight line, and throws stones at whoever is out of his reach. */
+  private besiege(foe: Fighter): void {
+    const { me, fight } = this;
+    const { from, to } = SIEGE;
+    const d = me.reach(foe) || 1e-3;
+    this.block = true;
+    this.unstick();
+    if (--this.turnLeft <= 0) {
+      this.turnLeft = Math.round(fight.rng.range(40, 100));
+      this.turn = fight.rng.next() < 0.5 ? -1 : 1;
+    }
+    const [ux, uz] = [(foe.x - me.x) / d, (foe.mover.z - me.mover.z) / d];
+    const ahead = this.stuck > 0 ? 0.2 : d > to ? 1 : d < from ? -1 : 0;
+    const side = this.turn * (ahead > 0 ? 0.45 : 0.7);
+    const l = Math.hypot(ahead, side);
+    this.x = (ux * ahead + uz * side) / l;
+    this.z = (uz * ahead - ux * side) / l;
+    if (++this.lost < SIEGE.after || d > SIEGE.far || --this.siegeIn > 0 || !fight.mayShoot(me)) return;
+    this.siegeIn = Math.round(fight.rng.range(...SIEGE.every));
+    this.plan = { plan: { moves: ['stoneThrow'], from: 0, to: SIEGE.far, weight: 1 }, next: 1, age: 0 };
+    me.order = { move: 'stoneThrow', wait: 0 };
   }
 
   /** A plan whose distance fits, with luck deciding between those that do. */

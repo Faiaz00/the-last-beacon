@@ -103,7 +103,7 @@ export const FORT: Dressing = {
     table(b, solids, -0.6, h(-0.6, 9.8), 9.8, 0.2);
     cart(b, solids, -20.6, h(-20.6, 1.4), 1.4, 0.7, { broken: true });
     cart(b, solids, 3.4, h(3.4, 12), 12, -0.5, { load: 'crates' });
-    for (const [x, z, t, l] of [[-19, 9.6, 1.2, 2.8], [19.4, 1.8, -1.2, 2.8], [0.4, -13, 0.1, 3]] as const) barricade(b, solids, x, h(x, z), z, t, l, rng);
+    for (const [x, z, t, l] of [[-19.6, 13.4, 0.9, 2.8], [19.4, 1.8, -1.2, 2.8], [0.4, -13, 0.1, 3]] as const) barricade(b, solids, x, h(x, z), z, t, l, rng);
     for (const [x, z, t, k] of [[22.6, 9.6, 0.2, 1], [24, 10.4, 0.1, 0], [23, 11.6, -0.2, 1], [25, 12, 0, 1], [24.4, 8.6, 0.1, 0]] as const) grave(b, x, h(x, z), z, t, { helmet: !!k });
     stump(b, solids, 9.4, h(9.4, 12.2), 12.2, 0.34, true);
     arrows(b, -17.6, 6, 3.5, 16, h, rng, 0.8);

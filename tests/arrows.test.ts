@@ -60,6 +60,48 @@ describe('the bow', () => {
     shoot(r, 80);
     expect(r.blows.map((b) => [b.outcome, b.head])).toEqual([['hit', false]]);
   });
+  it('is pulled by a button that was pressed while he still reached for it', () => {
+    for (const after of [1, 5, 9, 12, 16]) for (const from of ['sword', 'bow'] as const) {
+      const r = range('swordsman', 12);
+      r.me.arm(from);
+      if (from === 'bow') r.me.mover.drawn = false;
+      r.a.run(60);
+      if (from === 'sword') r.a.hands.press('weapon3'), r.a.run(after);
+      r.a.hands.press('light');
+      r.a.hands.down.add('light');
+      r.a.run(100);
+      expect(r.me.archer!.pull, `${from} ${after}`).toBe(1);
+    }
+  });
+  it('keeps the arrow on the string when a page opens', () => {
+    const r = range('swordsman', 12);
+    look(r, 0, 1.2);
+    r.a.hands.press('light');
+    r.a.hands.down.add('light');
+    r.a.run(70);
+    r.me.archer!.relax();
+    r.a.hands.down.clear();
+    r.a.run(60);
+    expect([r.me.pack!.arrows, r.me.archer!.pull]).toEqual([12, 0]);
+    r.a.hands.press('light');
+    r.a.hands.down.add('light');
+    r.a.run(70);
+    r.me.archer!.relax();
+    r.a.run(70);
+    expect([r.me.pack!.arrows, r.me.archer!.pull]).toEqual([12, 1]);
+  });
+  it('leaves his eyes as steady as they were when somebody hits him', () => {
+    const r = range('swordsman', 12);
+    r.a.hands.press('light');
+    r.a.hands.down.add('light');
+    r.a.run(70);
+    expect(r.me.archer!.steady).toBe(true);
+    r.me.suffer('flinch', 24, 0, 1, 0);
+    for (let i = 0; i < 40; i++) {
+      r.a.run(1);
+      expect(r.me.archer!.steady, `frame ${i}`).toBe(true);
+    }
+  });
   it('hurts a head far more than a chest', () => {
     const harm = (y: number): number => {
       const r = range('swordsman', 12);
@@ -206,6 +248,29 @@ describe('several at once', () => {
     expect(shots).toBeGreaterThan(8);
     // A man may still be pushed into the way of something. It must stay rare.
     expect(together).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('a captain who cannot get at him', () => {
+  it.each(['sorgan', 'kharga', 'bayan', 'qadan'] as const)('%s comes under his guard and throws stones', (kind) => {
+    const r = range(kind, 22, { still: false });
+    Object.assign(r.a.fight, { place: { ...r.a.fight.place, way: () => 'no' } });
+    r.me.health = 1e5;
+    const thrown: number[] = [];
+    let [open, frames, side] = [0, 0, 0];
+    r.a.fight.events.on('loose', ({ missile }) => void (missile.kind === 'stone' && thrown.push(missile.land!.distanceTo(new THREE.Vector3(r.me.x, 0, r.me.z)))));
+    r.a.run(1200, () => {
+      r.me.mover.place(0, 0, 0);
+      frames++;
+      if (!r.foe.act && !r.foe.input.block) open++;
+      side = Math.max(side, Math.abs(r.foe.x));
+    });
+    expect(thrown.length).toBeGreaterThan(3);
+    expect(Math.max(...thrown)).toBeLessThan(1);
+    expect(r.blows.some((b) => b.move === 'stone' && b.outcome === 'hit')).toBe(true);
+    expect(open / frames).toBeLessThan(0.05);
+    expect(side).toBeGreaterThan(1);
+    expect(r.foe.reach(r.me)).toBeLessThan(14);
   });
 });
 

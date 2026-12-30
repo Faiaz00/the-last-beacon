@@ -77,7 +77,7 @@ export type FightEvents = {
   /** Something left a string or a hand, came to rest, burst, burned somebody, or went back into the quiver. */
   loose: { who: Fighter; missile: Missile };
   stuck: { missile: Missile; body: Fighter | null };
-  burst: { at: THREE.Vector3; reach: number };
+  burst: { at: THREE.Vector3; reach: number; fire: boolean };
   burn: { who: Fighter; health: number };
   gather: { at: THREE.Vector3; n: number };
   /** The bow is pulled as far as it goes, or there is nothing to put on the string. */
@@ -351,7 +351,7 @@ export class Fight {
       const size = o.figure.manner.scale * (o.figure.manner.wide ?? 1);
       const room = (0.19 * size + 0.06);
       const dashing = o.mover.mode === 'dodge';
-      const gap = move.radius ? (f.reach(o) <= move.radius && Math.abs(o.mover.y - f.mover.y) < 1.4 ? 0 : Infinity) : this.gap(f, o);
+      const gap = move.radius ? (f.reach(o) <= move.radius * (act.spot ? COMBAT.dodge.wide : 1) && Math.abs(o.mover.y - f.mover.y) < 1.4 ? 0 : Infinity) : this.gap(f, o);
       if (move.radius) this.at.set(o.x, o.mover.y + 1.1, o.z);
       // A dodge that only just escaped still counts as a narrow one.
       if (gap > room + (dashing ? 0.75 : 0)) continue;

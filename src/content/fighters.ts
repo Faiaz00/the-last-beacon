@@ -230,6 +230,9 @@ export const DIFFICULTY = { attackers: 2, gap: 50, damage: 1, /** Frames between
 export interface Trial { hurt: number; wait: number; grace: number; follows?: boolean }
 export const TRIALS: readonly Trial[] = [{ hurt: 0.6, wait: 1.35, grace: 4 }, { hurt: 1, wait: 1, grace: 0 }, { hurt: 1.35, wait: 0.75, grace: -2, follows: true }];
 
+/** How a captain deals with somebody he cannot reach: how near he comes, how far he throws, how long he waits first, and between two stones. */
+export const SIEGE = { from: 8, to: 12, far: 19, after: 50, every: [110, 190] } as const;
+
 /** What a man who has not noticed him can see and hear, in metres. */
 export const SENSES = {
   sight: 15, crouched: 7, grass: 2.2, angle: 1.05, near: 1.3,
