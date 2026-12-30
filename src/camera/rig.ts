@@ -261,11 +261,19 @@ export class CameraRig {
     const room = k * head.distanceTo(this.want);
     const lift = this.wall ? 0 : this.fighting ? 1 - smooth(1.1, 2.5, room) : 1 - smooth(0.7, 1.7, room);
     this.over = damp(this.over, lift, 9, dt);
-    // In a fight he must stay in the picture, so it climbs until it looks down on him.
+    // He must stay in the picture, so it climbs until it looks down on him.
     let rise = 0.42;
-    if (this.fighting && this.over > 0.01) {
+    if (this.over > 0.01) {
       const { x, y, z } = camera.position;
-      rise = Math.max(0.42, VIEW.wall.over * this.solids.clear(x, y, z, x, y + VIEW.wall.over, z, VIEW.radius));
+      // Right at the wall there is no measuring from the view itself, so what is free above his head counts as well.
+      const above = (px: number, pz: number): number => this.solids.clear(px, y, pz, px, y + VIEW.wall.over, pz, VIEW.radius);
+      const open = Math.max(above(x, z), above(head.x, head.z));
+      rise = Math.max(0.42, VIEW.wall.over * open);
+      // Low eaves over him open up like everything else between the lens and him. Only a roof with sky above it, and never out of a room.
+      if (open < 0.6 && !this.room) {
+        const sky = VIEW.wall.eaves.find((up) => this.solids.clear(head.x, y + up, head.z, head.x, y + up + 4, head.z, VIEW.radius) === 1);
+        if (sky) rise = sky;
+      }
     }
     this.rise = damp(this.rise, rise, 8, dt);
     camera.position.y += this.over * this.rise;
@@ -276,7 +284,7 @@ export class CameraRig {
     if (camera.position.y < floor) camera.position.y = floor;
     // Pulled in close it looks over his shoulder instead of into his back.
     this.want.copy(camera.position).add(dir).setY(this.want.y - this.over * (0.22 + (this.rise - 0.42) * 1.3));
-    if (this.fighting && this.over > 0.01) {
+    if (this.over > 0.01) {
       // From up there it looks at the ground a step in front of him, so that he stands in the lower half.
       const [sx, sz] = [Math.sin(this.yaw), Math.cos(this.yaw)];
       const down = Math.atan2(camera.position.y - this.spot.y - 0.9, Math.max(0.2, (this.spot.x - camera.position.x) * sx + (this.spot.z - camera.position.z) * sz + 1));

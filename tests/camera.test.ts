@@ -42,6 +42,21 @@ describe('the hand on the view', () => {
   });
 });
 
+describe('with his back to a wall and nobody near', () => {
+  it.each([0.24, 0.3, 0.4, 0.6])('he stays in the picture, %s m from the boards', (gap) => {
+    const solids = new Solids({ height: () => 0 });
+    solids.add({ kind: 'box', x: 0, z: -2 - gap, turn: 0, hx: 4, hz: 2, y0: 0, y1: 3.2 });
+    const rig = new CameraRig(solids);
+    const at = new THREE.Vector3();
+    rig.reset({ at, heading: 0, speed: 0 });
+    for (let i = 0; i < 120; i++) rig.update(1 / 60, { at, heading: 0, speed: 0 }, null);
+    rig.camera.updateMatrixWorld();
+    expect(rig.close).toBe(false);
+    expect(inside(new THREE.Vector3(0, 1.2, 0).project(rig.camera))).toBe(true);
+    expect(rig.yaw).toBe(0);
+  });
+});
+
 describe('the view in a fight', () => {
   it.each([true, false])('keeps him and his man in the picture with a wall behind him, locked on: %s', (locked) => {
     const s = scene({ wall: true, locked });
