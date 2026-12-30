@@ -30,8 +30,9 @@ export interface Spring {
   /** Colours and speed of the brook, where the place has no water of its own to take them from. */
   water?: Pick<WaterDef, 'speed' | 'shallow' | 'deep' | 'streaks' | 'ripple'>;
   stones?: readonly (readonly [x: number, z: number, r: number])[];
-  /** Feet have worn a way to it through these points. */
+  /** Feet have worn a way to it through these points, and other ways that need showing. */
   trail?: readonly (readonly [x: number, z: number])[];
+  ways?: readonly (readonly (readonly [x: number, z: number])[])[];
   /** Pool this far below the ground it lies in. */
   sunk?: number;
 }
@@ -83,9 +84,10 @@ export function well(s: Spring, scene: SceneDef): Pick<SceneDef, 'terrain' | 'wa
       ...scene.terrain, height: land,
       splat: (x, z) => {
         let p = splat(x, z);
-        if (s.trail) {
+        const ways = [...(s.trail ? [s.trail] : []), ...(s.ways ?? [])];
+        if (ways.length) {
           let d = Infinity;
-          for (let i = 1; i < s.trail.length; i++) d = Math.min(d, nearestOnSegment(x, z, ...s.trail[i - 1]!, ...s.trail[i]!).d);
+          for (const w of ways) for (let i = 1; i < w.length; i++) d = Math.min(d, nearestOnSegment(x, z, ...w[i - 1]!, ...w[i]!).d);
           const worn = 1 - smooth(0.7, 1.7, d + 0.25 * Math.sin(x * 2.3) * Math.cos(z * 1.9));
           if (worn > 0) p = { grass: p.grass * (1 - worn), path: Math.max(p.path, worn), sand: p.sand * (1 - worn), tall: p.tall * (1 - worn) };
         }

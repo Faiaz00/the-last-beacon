@@ -237,7 +237,7 @@ export class Hud {
     a.age += dt;
     const over = now?.title !== a.title;
     // The old chapter stays a moment with everything ticked.
-    const show: Aims = over ? { ...a.last, lead: null, lines: a.last.lines.map((l) => ({ ...l, done: l.done || !l.extra, now: false })) } : now!;
+    const show: Aims = over ? { ...a.last, lead: null, lines: a.last.lines.map((l) => ({ ...l, done: l.done || !l.extra, now: false, text: l.extra && !l.done ? l.text : l.text.replace(/\d+\/(\d+)$/, '$1/$1') })) } : now!;
     a.last = show;
     for (const l of show.lines) if (l.done) a.ticked.set(l.text.split('  ')[0]!, (a.ticked.get(l.text.split('  ')[0]!) ?? 0) + dt);
     if (over && Math.min(...show.lines.filter((l) => l.done).map((l) => a.ticked.get(l.text.split('  ')[0]!) ?? 0)) > 1.9) {

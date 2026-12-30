@@ -31,6 +31,8 @@ export interface Dressing {
 
 const pole = (b: MeshBuilder, solids: Solids, x: number, y: number, z: number): void => bannerPole(b, solids, x, y - 1.7, z);
 /** Small camp fire with stones round it. */
+/** From the village street to the harbour road. */
+const HARBOUR_WAY = [[-14.4, 2.6], [-14.4, 11.2], [-19, 12.9], [-23.4, 12.8], [-23.8, 17.6], [-24, 25]] as const;
 const camp = (x: number, z: number, h: H, tall = 0.95): ReturnType<NonNullable<SceneDef['fires']>>[number] => ({
   x, y: h(x, z) + 0.1, z, radius: 0.28, height: tall, letter: 0.17, flames: 90, smoke: 26, embers: 26,
   light: { power: 4.6, reach: 13, falloff: 0.22, color: [1, 0.45, 0.14], lift: 0.5 },
@@ -107,6 +109,7 @@ export const DRESSING: Record<string, Dressing> = {
       pool: 3.2, brook: [[-6, 22, 1.1], [-12, 17.6, 1], [-19, 15.8, 1], [-25, 14.8, 1], [-28.8, 10.5, 1], [-29.4, 6.6, 0.95], [-30.1, 3.2, 1.35], [-29.5, -0.6, 0.85], [-30.3, -4.4, 1.4], [-29.9, -8, 1], [-30.8, -12, 1.4], [-32, -19, 1.8], [-33, -28, 3]],
       stones: [[-7.6, 20.6, 0.5], [-15, 17, 0.4], [-29.2, -0.9, 0.4], [-2, 26.6, 0.7], [-30.6, -7, 0.5]],
       trail: [[-4, 5], [-3.4, 12], [-3.9, 18], [-3.8, 24]],
+      ways: [HARBOUR_WAY],
     },
     wheels: [{ x: -29.6, z: 7.4, turn: 0, r: 1.35, half: 0.42, hub: 1.42, pace: 7 }],
     props: (b, h, rng, solids) => {
@@ -144,6 +147,13 @@ export const DRESSING: Record<string, Dressing> = {
       bucket(b, -5.6, h(-5.6, 3.4), 3.4, 1.4);
       wayside(b, solids, -25.6, h(-25.6, 3.7), 3.7, 2.6);
       for (const [x, z, s] of [[28.2, 4.2, 1], [28.9, 4.5, 0.8], [29.7, 4.3, 0.9]] as const) guardian(b, solids, x, h(x, z), z, Math.PI, s);
+      // The way down to the harbour, between two houses and over the brook, with a light at every turn.
+      HARBOUR_WAY.slice(1).forEach(([x, z], i) => {
+        const [px, pz] = HARBOUR_WAY[i]!;
+        // Planks carry him over the water.
+        if (i !== 3) slabs(b, (t) => [px + (x - px) * t, pz + (z - pz) * t], Math.round(Math.hypot(x - px, z - pz) / 0.85), h, rng, 0.8);
+      });
+      for (const [x, z, t] of [[-13.1, 10.9, 2.6], [-18.6, 11.6, 1.6], [-22.4, 18, 2.8], [-25.4, 22.4, 0]] as const) lampPost(b, solids, x, h(x, z), z, t);
       beds(b, 20.8, 10.2, 0.08, 4.4, 3, h);
       beds(b, 27.4, 11, 0.1, 3.6, 3, h);
       slabs(b, (t) => [19 - t * 38, 1.5 + Math.sin(t * 9) * 0.5], 46, h, rng, 0.8);
@@ -163,6 +173,7 @@ export const DRESSING: Record<string, Dressing> = {
     cloth: (b, h, rng) => {
       clothLine(b, -9.2, h(-9.2, -1.7) + 3, -1.7, -9, h(-9, 4.5) + 3, 4.5, 'lanterns', rng, LANTERN);
       clothLine(b, 6.9, h(6.9, 4.7) + 3, 4.7, 7.4, h(7.4, -1.8) + 3, -1.8, 'lanterns', rng, LANTERN);
+      clothLine(b, -13.7, h(-13.7, 5.2) + 3, 5.2, -15.2, h(-15.2, 5) + 3, 5, 'lanterns', rng, LANTERN);
       clothLine(b, 6.4, h(6.4, -9.8) + 2.1, -9.8, 11, h(11, -9.6) + 2.1, -9.6, 'net', rng);
       clothLine(b, -21, h(-21, -8) + 2.2, -9.2, -18.2, h(-18, -8) + 2.2, -9, 'washing', rng, [0xc8c0b0, 0x4a5a7a, 0x7a5a4a]);
       rag(b, 25.8, h(25.8, -3.6), -3.6, 0.3, 0x7a1f1a);
