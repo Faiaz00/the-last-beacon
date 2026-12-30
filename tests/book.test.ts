@@ -61,6 +61,8 @@ describe('the bag and the upgrades', () => {
     for (const g of GEAR_NAMES) for (let l = 0; l < TOP; l++) {
       const [now, next] = [GEAR[g].stats(l), GEAR[g].stats(l + 1)];
       now.forEach((s, i) => {
+        // What a weapon does to iron lies in its shape, and no smith changes that.
+        if (s.word === 'through iron') return void expect(next[i]).toEqual(s);
         expect(next[i]!.share).toBeGreaterThan(s.share);
         expect(next[i]!.share).toBeLessThanOrEqual(1);
         expect(next[i]!.text).not.toBe(s.text);
