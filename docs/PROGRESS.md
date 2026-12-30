@@ -99,6 +99,7 @@
 - **First round of the seven playtesters**: bugs 11 to 16 on the workshop's board. He slides along deep water, red blows fall where he stood, held keys survive a page, a dash takes back a strike, a rope marks the end of the land (`boundary` in `kit.ts`), rails hold him.
 - **Switch strikes** (`enter` in `weapons.ts`): changing weapon after a combo hit comes in with `swordIn`, `dagIn` or `chuckIn`. Only after a landed combo blow, never twice in a row.
 - **Smoke balls** (`SMOKE` in `items.ts`, `Fight.smoke`, `haze`, `smoked`): key B or pad down. Everyone within 3.9 m coughs and loses him, each man once per cloud; a leader only for a breath. Found, bought, in chests, and on every man who throws clay pots. `node` helper: `me.pack.items.smoke = 3`.
+- **Smoke is a real cloud** (`src/world/billows.ts`): heaps with a surface, lit by sun and fires, open around him and the man he fights. **Footprints** in snow and sand (`src/world/prints.ts`) stay for 75 seconds. The rope at the edge of the land moves in the wind (`edgeRope`).
 - **The view at a wall** climbs over his head, through low eaves too (`VIEW.wall.eaves`). With a mouse it never turns by itself. Lock-on also takes a man behind him.
 - **How to play** is three pages of pictures (`Tile` in `howto.ts`, `HELP` in `keys.ts`).
 - **Reasons to fight again**
@@ -139,8 +140,7 @@ With the towers, stands and shooters the same machine under other load measured,
 
 ## Next
 1. PLAY STOP 2 is still open: the user has to play and judge the fights, the new places and the sound.
-2. Playtest round one: camera, controls and movement have reported and their bugs are fixed; combat, visuals and story are playing, `play-performance` still has to go in alone. Then have bugs 11 to 22 on the board checked on a new frozen copy.
-3. Then the rest of M4: riders on horseback (charge, wheel round, charge again; fall off and go on fighting on foot).
+2. Then M4 of the spec, as far as the island does not cover it already.
 
 ## Known limits
 - Combat sound has not been judged by ear.

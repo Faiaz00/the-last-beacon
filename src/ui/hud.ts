@@ -529,7 +529,7 @@ export class Hud {
     sym.disc(x, y, r + 0.6);
     for (let i = 0; i < most; i++) sym.arc(x, y, r + (wanted ? 0.5 * Math.max(0, Math.sin(time * 6)) : 0), (i + 0.1) / most, (i + 0.9) / most, i < n ? '#' : '.', i < n ? (wanted ? 'gold' : 'paper') : 'dim');
     sym.emblem(x, y - 0.4, 2.5, 'smoke', 'paper', { shade: 0.86 });
-    if (this.hints) text.write(x - 1, y - r - 5, this.input.device === 'pad' ? 'v' : 'B', wanted ? 'gold' : 'dim', 2, 0.86);
+    if (this.hints) text.write(x - 1, Math.round(y - r) - 5, this.input.device === 'pad' ? 'v' : 'B', wanted ? 'gold' : 'dim', 2, 0.86);
   }
 
   /** It has gone by. */

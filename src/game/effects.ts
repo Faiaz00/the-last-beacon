@@ -6,9 +6,11 @@ import type { Blow, Fight } from '../combat/fight';
 import type { Fighter } from '../combat/fighter';
 import type { Missile } from '../combat/arrows';
 import { SHOTS } from '../content/bow';
+import { SMOKE } from '../content/items';
 import type { Tell } from '../content/moves';
 import type { CameraRig } from '../camera/rig';
 import { Rng } from '../core/rng';
+import { Billows } from '../world/billows';
 import { Bursts } from '../world/bursts';
 import { codes } from '../world/letters';
 import type { World } from '../world/scene';
@@ -23,11 +25,9 @@ const GOLD: Rgb = [3.0, 1.7, 0.4];
 const MARK: Rgb = [3.0, 2.6, 0.12];
 const ALARM: Rgb = [2.1, 0.015, 0.01];
 const JADE: Rgb = [0.7, 2.0, 1.0];
-const SMOG: Rgb = [0.2, 0.205, 0.225];
 const FOAM: Rgb = [0.75, 0.85, 0.95];
 
 const HOT = codes("*+'\\/x");
-const CLOUD = codes('%&8#@oc~');
 const FLAME = codes("^*'(){");
 const DRIP = codes(",;'*:\"%");
 const DUST = codes('.,:;~');
@@ -42,6 +42,7 @@ const FIRE: readonly Rgb[] = [[3.2, 1.9, 0.5], [3.0, 1.0, 0.2], [2.2, 0.4, 0.08]
 /** Everything a blow throws into the air, and the push it gives the view. Never feeds back into the fight. */
 export class Effects {
   readonly bursts: Bursts;
+  private readonly billows: Billows;
   private readonly rng = new Rng(4242);
   private readonly p = new THREE.Vector3();
   private readonly ground: Rgb;
@@ -49,6 +50,7 @@ export class Effects {
 
   constructor(private readonly world: World, private readonly fight: Fight, private readonly rig: CameraRig, big: THREE.Texture) {
     this.bursts = new Bursts(big, world.list);
+    this.billows = new Billows(world.list);
     const c = new THREE.Color(world.def.terrain.colors.path);
     this.ground = [c.r * 1.5 + 0.05, c.g * 1.5 + 0.05, c.b * 1.5 + 0.05];
     const { events } = fight;
@@ -123,17 +125,7 @@ export class Effects {
       events.on('smoke', ({ at, reach }) => {
         // First it bursts outward, then it hangs and turns over until it is thin.
         this.throw(new THREE.Vector3(at.x, at.y + 0.2, at.z), 24, SPARK, HOT, 5, 0.35, 0.08, { up: 1.5 });
-        const puff = (r: number, y: number, o: { v: number; life: number; size: number; delay: number }): void => {
-          const a = this.rng.range(0, 6.283);
-          const [s, c] = [Math.sin(a), Math.cos(a)];
-          const k = this.rng.range(0.45, 1.1) * (0.75 + 0.25 * y);
-          this.bursts.add({ x: at.x + s * r, y: at.y + y, z: at.z + c * r, vx: s * o.v, vy: this.rng.range(0.05, 0.4), vz: c * o.v, life: o.life, code: this.rng.pick(CLOUD), color: [SMOG[0] * k, SMOG[1] * k, SMOG[2] * k], size: o.size, drag: o.v > 1 ? 2.4 : 0.45, delay: o.delay, how: 'spin', spin: this.rng.range(-0.5, 0.5) }, this.world.time);
-        };
-        for (let i = 0; i < 300; i++) puff(0.2, this.rng.range(0.1, 1.6), { v: this.rng.range(1.5, reach * 2.5), life: this.rng.range(1.1, 1.8), size: this.rng.range(0.13, 0.24), delay: this.rng.range(0, 0.06) });
-        for (let i = 0; i < 800; i++) {
-          const k = i / 800;
-          puff(Math.sqrt(this.rng.next()) * reach, this.rng.range(0.05, 2.1) * (1 - k * 0.3), { v: this.rng.range(0.1, 0.5), life: this.rng.range(1.2, 1.9), size: this.rng.range(0.13, 0.25), delay: 0.5 + k ** 1.2 * 4.2 });
-        }
+        this.billows.add(at, reach, SMOKE.frames / 60, this.rng, this.world.time);
         this.rig.kick(0, 0.7, 0, 30);
       }),
       events.on('burn', ({ who }) => this.throw(this.chest(who), 10, FIRE[1]!, FLAME, 1.4, 0.5, 0.08, { gravity: -2, up: 1 })),
@@ -164,6 +156,7 @@ export class Effects {
   /** Everything that flies or sticks somewhere, drawn anew for every picture. */
   flying(): void {
     const { bursts, fight, world } = this;
+    this.billows.step(world.time);
     const { all } = fight.arrows;
     const eye = this.rig.camera.position;
     const near = all.length > 34 ? [...all].sort((a, b) => Number(b.state === 'fly') - Number(a.state === 'fly') || a.at.distanceToSquared(eye) - b.at.distanceToSquared(eye)).slice(0, 34) : all;

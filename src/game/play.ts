@@ -532,7 +532,7 @@ export class Play {
     const seen = !!foe && this.world.solids.clear(eye.x, eye.y, eye.z, foe.x, foe.mover.y + 1.2, foe.z, 0.02) > 0.97;
     if (foe && seen) this.foeAt.set(foe.x, foe.mover.y + 1.2, foe.z);
     // A wall closes the gap at once, otherwise it opens and closes softly.
-    this.gap = foe && !seen ? 0 : damp(this.gap, seen ? clamp(d * 0.2, 0.3, 0.7) : 0, 8, dt);
+    this.gap = foe && !seen ? 0 : damp(this.gap, seen ? clamp(d * 0.12, 0.25, 0.42) : 0, 8, dt);
     if (this.gap > 0.05) setVeilToo(this.foeAt.x, this.foeAt.y, this.foeAt.z, this.gap);
     else setVeilToo(0, 0, 0, 0);
     // The picture itself reacts: a hit drains it, falling darkens it.
