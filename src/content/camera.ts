@@ -32,6 +32,8 @@ export const VIEWS: Record<ViewMode, ViewSetting> = {
 };
 
 export const VIEW = {
+  /** The fastest the locked view turns, in radians per second. */
+  whirl: 3.4,
   minPitch: -0.85, maxPitch: 1.2, radius: 0.2,
   /** Seconds without steering before the view drifts behind him, and how fast it does. */
   driftAfter: 1.1, drift: 1.15,

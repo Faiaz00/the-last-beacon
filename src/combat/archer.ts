@@ -36,7 +36,7 @@ export class Archer {
   get steady(): boolean {
     const { me } = this;
     const { mode } = me.mover;
-    return this.aiming || (!me.dead && me.arms === 'bow' && me.mover.drawn && me.act?.kind !== 'attack' && mode !== 'hang' && mode !== 'climb' && (this.again || (!!me.act && me.input.block)));
+    return this.aiming || (!me.dead && me.arms === 'bow' && me.mover.drawn && me.act?.kind !== 'attack' && mode !== 'hang' && mode !== 'climb' && (this.again || me.input.block));
   }
   get face(): { x: number; z: number } | null {
     return this.busy ? { x: this.point.x, z: this.point.z } : null;

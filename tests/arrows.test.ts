@@ -91,15 +91,20 @@ describe('the bow', () => {
     expect([r.me.pack!.arrows, r.me.archer!.pull]).toEqual([12, 1]);
   });
   it('leaves his eyes as steady as they were when somebody hits him', () => {
-    const r = range('swordsman', 12);
-    r.a.hands.press('light');
-    r.a.hands.down.add('light');
-    r.a.run(70);
-    expect(r.me.archer!.steady).toBe(true);
-    r.me.suffer('flinch', 24, 0, 1, 0);
-    for (let i = 0; i < 40; i++) {
-      r.a.run(1);
-      expect(r.me.archer!.steady, `frame ${i}`).toBe(true);
+    for (const by of ['left', 'right'] as const) {
+      const r = range('swordsman', 12);
+      if (by === 'right') r.a.hands.block = true;
+      else {
+        r.a.hands.press('light');
+        r.a.hands.down.add('light');
+      }
+      r.a.run(70);
+      expect(r.me.archer!.steady).toBe(true);
+      r.me.suffer('flinch', 24, 0, 1, 0);
+      for (let i = 0; i < 40; i++) {
+        r.a.run(1);
+        expect(r.me.archer!.steady, `${by}, frame ${i}`).toBe(true);
+      }
     }
   });
   it('hurts a head far more than a chest', () => {

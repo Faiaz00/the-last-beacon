@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from '../src/camera/rig';
+import { VIEWS } from '../src/content/camera';
 import { Solids } from '../src/world/solids';
 
 /** A house whose long wall stands right behind him, and a man in front of him. */
@@ -39,6 +40,85 @@ describe('the hand on the view', () => {
   it('never turns by itself with a mouse, however long he walks sideways', () => {
     expect(walk(false)).toBe(0);
     expect(walk(true)).toBeGreaterThan(0.5);
+  });
+});
+
+describe('the aiming view', () => {
+  it.each([[0, true], [0.3, true], [0.6, true], [1.2, true], [0.3, false]] as const)('goes where the hand points it and nowhere else, wall at %s m, men about: %s', (gap, fighting) => {
+    const solids = new Solids({ height: () => 0 });
+    if (gap) solids.add({ kind: 'box', x: 0, z: -2 - gap, turn: 0, hx: 4, hz: 2, y0: 0, y1: 3.2 });
+    for (const follow of [false, true]) {
+      const rig = new CameraRig(solids);
+      const at = new THREE.Vector3();
+      rig.follow = follow;
+      rig.fighting = fighting;
+      rig.crowd = fighting ? 1 : 0;
+      rig.threat = 1;
+      rig.mode = 'aim';
+      rig.reset({ at, heading: 0, speed: 0 });
+      const d = new THREE.Vector3();
+      const tilt = (): [number, number] => (rig.camera.getWorldDirection(d), [Math.atan2(d.x, d.z), Math.asin(-d.y)]);
+      const wait = (n: number): void => {
+        for (let i = 0; i < n; i++) rig.update(1 / 60, { at, heading: 0.4, speed: 1 }, null);
+      };
+      wait(120);
+      const [yaw, down] = tilt();
+      expect([yaw, down - rig.pitch].map((v) => Math.abs(v) < 0.002)).toEqual([true, true]);
+      rig.turn(0.2, -0.3);
+      wait(120);
+      const [yaw2, down2] = tilt();
+      expect(yaw2 - yaw).toBeCloseTo(-0.2, 2);
+      expect(down2 - down).toBeCloseTo(-0.3, 2);
+    }
+  });
+});
+
+describe('small jumps of the view', () => {
+  it('there are none when he fixes his eyes on a man far off, or lets go of him', () => {
+    const rig = new CameraRig(new Solids({ height: () => 0 }));
+    const at = new THREE.Vector3();
+    const foe = new THREE.Vector3(0, 0, 11);
+    rig.follow = false;
+    rig.reset({ at, heading: 0, speed: 0 });
+    let most = 0;
+    const last = new THREE.Vector3();
+    for (let i = 0; i < 400; i++) {
+      rig.mode = i > 100 && i < 250 ? 'duel' : 'explore';
+      rig.update(1 / 60, { at, heading: 0, speed: 0 }, i > 100 && i < 250 ? foe : null);
+      if (i > 1) most = Math.max(most, last.distanceTo(rig.camera.position));
+      last.copy(rig.camera.position);
+    }
+    expect(most).toBeLessThan(0.28);
+  });
+  it('nor when the man he watches leaps past him', () => {
+    const rig = new CameraRig(new Solids({ height: () => 0 }));
+    const at = new THREE.Vector3();
+    const foe = new THREE.Vector3(0.2, 0, 3);
+    rig.mode = 'duel';
+    rig.reset({ at, heading: 0, speed: 0 });
+    let [fastest, change] = [0, 0];
+    let [was, pace] = [0, 0];
+    for (let i = 0; i < 400; i++) {
+      if (i > 200 && i < 220) foe.z -= 0.3;
+      rig.update(1 / 60, { at, heading: 0, speed: 0 }, foe);
+      const now = Math.atan2(Math.sin(rig.yaw - was), Math.cos(rig.yaw - was)) * 60;
+      if (i > 1) [fastest, change] = [Math.max(fastest, Math.abs(now)), Math.max(change, Math.abs(now - pace))];
+      [was, pace] = [rig.yaw, now];
+    }
+    expect(fastest).toBeLessThan(3.5);
+    expect(change).toBeLessThan(1.6);
+    const off = rig.yaw - Math.atan2(foe.x, foe.z) - VIEWS.duel.swing!;
+    expect(Math.abs(Math.atan2(Math.sin(off), Math.cos(off)))).toBeLessThan(0.05);
+  });
+  it('and it stays where the mouse put it while he hangs on a wall', () => {
+    const rig = new CameraRig(new Solids({ height: () => 0 }));
+    rig.follow = false;
+    rig.wall = true;
+    rig.mode = 'climb';
+    rig.reset({ at: new THREE.Vector3(), heading: 0, speed: 0 });
+    rig.turn(0.4, 0);
+    for (let i = 0; i < 200; i++) rig.update(1 / 60, { at: new THREE.Vector3(), heading: 0, speed: 0 }, null);
+    expect(rig.yaw).toBeCloseTo(-0.4, 5);
   });
 });
 

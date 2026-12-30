@@ -36,6 +36,12 @@ export class CameraRig {
   private rising = 0;
   private last = 0;
   private pair = 0;
+  /** Metres it stands farther back to hold a second man. */
+  private extra = 0;
+  /** How fast the locked view turns now, in radians per second. */
+  private whirl = 0;
+  /** 1 while he aims: then the view starts from his shoulder, and only the hand moves it. */
+  private aim = 0;
   private readonly foe = new THREE.Vector3();
   private readonly nudge = { x: 0, y: 0 };
   private readonly dir = new THREE.Vector3();
@@ -145,7 +151,7 @@ export class CameraRig {
     else {
       this.round = 0;
       // Without a man in his eye the view itself turns, slowly, and only while the hand on it rests.
-      if (this.follow && this.idle > 0.25 && Math.abs(best) > 0.05) this.yaw = wrap(this.yaw + clamp(best * 2.4, -1.7, 1.7) * dt);
+      if (this.follow && this.mode !== 'aim' && this.idle > 0.25 && Math.abs(best) > 0.05) this.yaw = wrap(this.yaw + clamp(best * 2.4, -1.7, 1.7) * dt);
     }
   }
 
@@ -165,7 +171,7 @@ export class CameraRig {
     this.pitch = VIEWS[this.mode].pitch;
     this.spot.copy(s.at);
     this.open = 1;
-    this.pair = this.many = this.round = 0;
+    this.pair = this.many = this.round = this.extra = this.aim = 0;
     Object.assign(this.now, { swing: 0, lean: 0.3 }, VIEWS[this.mode]);
   }
 
@@ -203,7 +209,7 @@ export class CameraRig {
 
     // Out quickly enough to help, back slowly, so it does not breathe with every man who falls.
     const packed = this.mode === 'explore' || this.mode === 'run' || this.mode === 'duel' || this.mode === 'group' ? this.crowd : 0;
-    this.many = damp(this.many, packed, packed > this.many ? 2.6 : 1, dt);
+    this.many = damp(this.many, packed, packed > this.many ? 2.6 : this.mode === 'aim' ? 9 : 1, dt);
     const tilt = Math.max(this.pitch, Math.min(VIEW.maxPitch, this.pitch + VIEW.crowd.tilt * this.many));
 
     // Sideways the view keeps up closely. Up and down it is softer, so jumps and stairs do not shake it.
@@ -213,7 +219,10 @@ export class CameraRig {
 
     this.pair = damp(this.pair, target ? 1 : 0, 5, dt);
     this.idle += dt;
-    let extra = 0;
+    let apart = 0;
+    if (!target) this.whirl = 0;
+    const aiming = this.mode === 'aim';
+    this.aim = damp(this.aim, aiming ? 1 : 0, 9, dt);
     if (target) {
       if (this.pair < 0.05) this.foe.copy(target);
       this.foe.lerp(target, 1 - Math.exp(-10 * dt));
@@ -225,10 +234,14 @@ export class CameraRig {
       if (this.mode !== 'talk') this.side = 0;
       else if (!this.side) this.side = this.better(Math.atan2(dx, dz), want);
       const aim = Math.atan2(dx, dz) + now.swing * (this.side || 1) + this.nudge.x + this.round;
-      this.yaw = wrap(this.yaw + wrap(aim - this.yaw) * (1 - Math.exp(-6.5 * dt)));
+      // Whoever leaps past him is followed with the head, not thrown round after.
+      this.whirl = damp(this.whirl, clamp(wrap(aim - this.yaw) * 6.5, -VIEW.whirl, VIEW.whirl), 14, dt);
+      this.yaw = wrap(this.yaw + this.whirl * dt);
       this.pitch = damp(this.pitch, want.pitch + this.nudge.y, 5, dt);
-      extra = clamp((gap - 2.6) * 0.32, 0, 2.6);
-    } else if (this.wall && this.idle > 0.5) {
+      apart = clamp((gap - 2.6) * 0.32, 0, 2.6);
+    } else if (aiming) {
+      // Nothing helps and nothing pulls.
+    } else if (this.wall && this.idle > 0.5 && (this.follow || this.open < 0.35)) {
       const off = wrap(s.heading - this.yaw);
       this.yaw = wrap(this.yaw + off * (1 - Math.exp(-2.2 * dt)));
     } else if (this.follow && this.idle > VIEW.driftAfter && s.speed > 0.8 && !(this.fighting && this.open < 0.7)) {
@@ -240,11 +253,14 @@ export class CameraRig {
       this.pitch = damp(this.pitch, want.pitch, 0.7 * ease, dt);
     }
 
+    this.extra = damp(this.extra, apart, 5, dt);
     const { dir, right, look, head } = this;
     dir.set(Math.sin(this.yaw) * Math.cos(tilt), -Math.sin(tilt), Math.cos(this.yaw) * Math.cos(tilt));
     right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     head.copy(this.spot).setY(this.spot.y + now.up + VIEW.crowd.up * this.many);
     look.copy(head).addScaledVector(right, now.side);
+    // With a wall at his back the lens comes up beside his ear, never into his neck.
+    if (this.aim > 0.01) head.lerp(look, this.aim * Math.max(0, this.solids.clear(head.x, head.y, head.z, look.x, look.y, look.z, VIEW.radius) - 0.02));
     if (this.pair > 0.01) {
       // Leans toward the middle of the pair so both stay in the frame.
       const k = this.pair * now.lean;
@@ -253,11 +269,11 @@ export class CameraRig {
       look.z += (this.foe.z - this.spot.z) * k * gap;
       look.y += clamp(this.foe.y - this.spot.y, -2, 2) * k;
     }
-    this.want.copy(look).addScaledVector(dir, -(now.distance + extra + VIEW.crowd.distance * this.many) * this.reach);
+    this.want.copy(look).addScaledVector(dir, -(now.distance + this.extra + VIEW.crowd.distance * this.many) * this.reach);
     const free = this.patient(dt, this.sees(this.want.x, this.want.y, this.want.z));
     const near = this.nearing(free);
     this.corner(dt, tilt, free, !!target);
-    if (free < 0.45 && !target && !this.fighting && !this.wall && this.follow && this.idle > 0.35 && s.speed < 0.5) {
+    if (free < 0.45 && !target && !this.fighting && !this.wall && !aiming && this.follow && this.idle > 0.35 && s.speed < 0.5) {
       // With his back to a wall the view slides round to where there is room. Never while he walks: that would turn him about.
       const room = (by: number): number => {
         const [sx, sz] = [Math.sin(this.yaw + by) * Math.cos(this.pitch), Math.cos(this.yaw + by) * Math.cos(this.pitch)];
@@ -277,7 +293,7 @@ export class CameraRig {
     camera.position.lerpVectors(head, this.want, Math.max(0.06, k));
     // Hardly any room behind him: up over his head, looking down past him.
     const room = k * head.distanceTo(this.want);
-    const lift = this.wall || this.side ? 0 : this.fighting ? 1 - smooth(1.1, 2.5, room) : 1 - smooth(0.7, 1.7, room);
+    const lift = this.wall || this.side || aiming ? 0 : this.fighting ? 1 - smooth(1.1, 2.5, room) : 1 - smooth(0.7, 1.7, room);
     this.over = damp(this.over, lift, 9, dt);
     // He must stay in the picture, so it climbs until it looks down on him.
     let rise = 0.42;
