@@ -4,7 +4,7 @@ import { REST_COMMAND, wrap } from '../actors/mover';
 import { COMBAT } from '../content/moves';
 import type { Fight } from '../combat/fight';
 import type { Fighter } from '../combat/fighter';
-import type { Bout } from '../combat/bout';
+import { extra, type Bout } from '../combat/bout';
 import { QUIVER } from '../content/bow';
 import { loot, RARITIES, type Prize } from '../content/chests';
 import { CHARMS, ITEMS, KEYS, type CharmName, type ItemName, type KeyName } from '../content/items';
@@ -263,7 +263,9 @@ export class Roam {
     if (to && to !== place.id) return place.exits.find((e) => e.to === this.journey.way(place.id, to, this.open)[0]) ?? null;
     if ('beat' in t) {
       const m = this.me.mover;
-      const those = this.fight.fighters.filter((f) => f.team === 1 && !f.dead && !f.away && (t.camp === undefined || place.camps[t.camp]!.who.some((w) => this.fight.fighters[w.enemy + 1] === f)));
+      // Whoever need not be beaten is never pointed at, so between two waves there is no arrow.
+      const spare = new Set(place.camps.flatMap((c) => (extra(c) ? c.who.map((w) => this.fight.fighters[w.enemy + 1]!) : [])));
+      const those = this.fight.fighters.filter((f) => f.team === 1 && !f.dead && !f.away && (t.camp === undefined ? !spare.has(f) : place.camps[t.camp]!.who.some((w) => this.fight.fighters[w.enemy + 1] === f)));
       return those.sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0] ?? null;
     }
     if ('meet' in t) return this.people.find((p) => p.person.who === t.meet && !p.actor.hidden)?.actor.mover ?? null;

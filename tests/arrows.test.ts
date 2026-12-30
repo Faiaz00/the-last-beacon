@@ -238,6 +238,16 @@ describe('a man behind a screen', () => {
   });
 });
 
+describe('a stone at somebody high up', () => {
+  it('flies longer the higher he stands', () => {
+    const r = range('swordsman', 8);
+    const flat = Arrows.air(r.foe, r.me, 1);
+    r.me.mover.y = 12;
+    expect(flat).toBe(1);
+    expect(Arrows.air(r.foe, r.me, 1)).toBeGreaterThan(1.5);
+  });
+});
+
 describe('several at once', () => {
   it.each([[['toma', 'archer', 'thrower', 'swordsman', 'spearman']], [['toma', 'marksman', 'archer', 'swordsman']]] as [KindName[]][])('no arrow lands together with another blow: %s', (kinds) => {
     let together = 0;

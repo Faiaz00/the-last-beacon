@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Bout } from '../combat/bout';
 import type { Fight } from '../combat/fight';
-import type { Missile } from '../combat/arrows';
+import { Arrows, type Missile } from '../combat/arrows';
 import type { Fighter } from '../combat/fighter';
 import { QUIVER, SHOTS } from '../content/bow';
 import { Bone } from '../actors/skeleton';
@@ -540,7 +540,7 @@ export class Hud {
     const a = t.act!;
     const shot = SHOTS[a.move!.shoot!];
     if (t.flies) return 60 * (t.flies.land ? t.flies.flight - t.flies.age : this.p.set(this.fight.player.x, this.fight.player.mover.y + 1.2, this.fight.player.z).distanceTo(t.flies.at) / shot.speed[1]);
-    return Math.max(0, a.move!.windup - a.frame) + 60 * (shot.lob ?? Math.max(0, this.fight.player.reach(f) - 0.6) / shot.speed[1]);
+    return Math.max(0, a.move!.windup - a.frame) + 60 * (shot.lob ? Arrows.air(f, this.fight.player, shot.lob) : Math.max(0, this.fight.player.reach(f) - 0.6) / shot.speed[1]);
   }
 
   /** What stands over the heads of enemies: how much is left in them, and what they know. */

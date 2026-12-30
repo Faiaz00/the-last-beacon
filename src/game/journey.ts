@@ -193,9 +193,12 @@ export class Journey implements Facts {
     return { down: all.filter(Boolean).length, all: all.length };
   }
   /** Groups that still stand there. Archers only come for a man with a bow. */
-  left(p: PlaceId): number {
+  standing(p: PlaceId): (typeof PLACES)[PlaceId]['camps'] {
     const bow = !!this.bag?.found?.includes('bow');
-    return PLACES[p].camps.filter((c, i) => !this.cleared.get(p)?.has(i) && (!c.needs || bow)).length;
+    return PLACES[p].camps.filter((c, i) => !this.cleared.get(p)?.has(i) && (!c.needs || bow));
+  }
+  left(p: PlaceId): number {
+    return this.standing(p).length;
   }
   /** Boats with somebody to row them: more for every path that is safe and everyone he spoke to. */
   get boats(): number {

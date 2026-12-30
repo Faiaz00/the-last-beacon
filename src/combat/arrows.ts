@@ -75,6 +75,11 @@ export class Arrows {
     return out.setFromMatrixPosition(s[Bone.chest]!);
   }
 
+  /** Seconds in the air: higher up it needs a steeper throw, or it would only meet the eaves. */
+  static air(by: Fighter, to: Fighter, lob: number): number {
+    return lob + Math.max(0, to.mover.y - by.mover.y - 4) * 0.085;
+  }
+
   /** An enemy lets go of what he aimed. */
   fire(by: Fighter, move: Move, to: Fighter): void {
     const { rng } = this.fight;
@@ -84,7 +89,7 @@ export class Arrows {
     const target = Arrows.chest(to);
     const { vx, vz } = to.mover;
     if (shot.lob) {
-      const t = shot.lob;
+      const t = Arrows.air(by, to, shot.lob);
       const [x, z] = [to.x + vx * t * 0.5 + rng.range(-0.3, 0.3), to.z + vz * t * 0.5 + rng.range(-0.3, 0.3)];
       const land = new THREE.Vector3(x, to.mover.y, z);
       const v = new THREE.Vector3((x - from.x) / t, (land.y - from.y) / t + 0.5 * shot.drop * t, (z - from.z) / t);

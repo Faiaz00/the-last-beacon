@@ -45,6 +45,8 @@ export class Brain implements Command {
   private lookIn = 0;
   /** Frames until the next stone. */
   private siegeIn = 0;
+  /** How near he has come to the next corner of his way, for how long he has come no nearer, and frames in which he does without it. */
+  private headway = { x: 0, z: 0, best: Infinity, since: 0, off: 0 };
 
   constructor(readonly me: Fighter, private readonly fight: Fight) {
     me.input = this;
@@ -343,7 +345,8 @@ export class Brain implements Command {
       return false;
     }
     this.retreat = this.cover = 0;
-    if (way === 'no' && me.kind.phases) {
+    if (this.headway.off > 0) this.headway.off--;
+    if ((way === 'no' || this.headway.off > 0) && me.kind.phases) {
       this.besiege(foe);
       return true;
     }
@@ -361,6 +364,10 @@ export class Brain implements Command {
     const dx = way.x - me.x;
     const dz = way.z - me.z;
     const d = Math.hypot(dx, dz) || 1e-3;
+    // A door too narrow for a captain is no way for him.
+    const h = this.headway;
+    if (h.x !== way.x || h.z !== way.z || d < h.best - 0.3) [h.x, h.z, h.best, h.since] = [way.x, way.z, d, 0];
+    else if (++h.since > 150) [h.since, h.best, h.off] = [0, Infinity, 700];
     const slow = Math.hypot(me.x - this.lastX, me.z - this.lastZ) < 0.008;
     this.lastX = me.x;
     this.lastZ = me.z;
@@ -385,7 +392,8 @@ export class Brain implements Command {
   private besiege(foe: Fighter): void {
     const { me, fight } = this;
     const { from, to } = SIEGE;
-    const d = me.reach(foe) || 1e-3;
+    // On the plan: how high he stands does not matter to a stone.
+    const d = Math.hypot(foe.x - me.x, foe.mover.z - me.mover.z) || 1e-3;
     this.block = true;
     this.unstick();
     if (--this.turnLeft <= 0) {

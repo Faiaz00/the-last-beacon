@@ -351,7 +351,7 @@ export class Bout {
         const hurt = this.left.some((f) => f.health < f.kind.health || f.posture < f.kind.posture);
         // He waits to be answered, but not for ever.
         if (near < 2.9 || hurt || (near < 8 && player.attacking) || this.frame > (this.camps[this.round]!.boss ? 260 : 420)) this.charge();
-        else this.alone(near);
+        else this.alone();
         break;
       }
       case 'fight':
@@ -361,7 +361,7 @@ export class Bout {
           if (this.camps.some((_, i) => !this.cleared.has(i) && !this.dormant.has(i) && !this.members(i).length)) this.win();
           else this.go('calm');
         }
-        else this.alone(Math.min(...this.left.map((f) => player.reach(f))));
+        else this.alone();
         break;
       case 'firstCut': this.duel(); break;
       default: break;
@@ -369,8 +369,11 @@ export class Bout {
   }
 
   /** He ran so far that they gave up. */
-  private alone(near: number): void {
+  private alone(): void {
     if (this.inTurn) return;
+    // As the bird flies: somebody on a tower right above them has not run away.
+    const { player } = this;
+    const near = Math.min(...this.left.map((f) => Math.hypot(f.x - player.x, f.mover.y - player.mover.y, f.z - player.z)));
     this.lonely = near > 30 ? this.lonely + 1 : 0;
     if (this.lonely < 200) return;
     this.lonely = 0;

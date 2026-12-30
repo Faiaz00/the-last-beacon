@@ -102,8 +102,7 @@ export class Scroll {
     const p = PLACES[id];
     const out: { ch: string; color: Color }[] = [];
     if (id === 'beacon' && j.lit) out.push({ ch: 'A', color: 'gold' });
-    const done = j.cleared.get(id);
-    const left = p.camps.filter((_, i) => !done?.has(i));
+    const left = j.standing(id);
     if (left.some((c) => c.boss)) out.push({ ch: 'X', color: 'red' });
     const groups = left.filter((c) => !c.boss).length;
     // Many groups are a number.

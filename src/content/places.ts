@@ -483,7 +483,7 @@ export const PLACES: Record<PlaceId, Place> = {
         talk: [
           { when: (f) => f.lit, lines: [['Sada', 'I have seen that fire twice now. The first time I was as tall as Mio.']] },
           { passing: true, when: (f) => !f.worked('falls', 2), lines: [['Sada', 'You took your time.'], ['Toma', 'I am sorry, grandmother.'], ['Sada', 'Do not be sorry, be quick. Jiro is over the water, and the girl is up by the falls.']] },
-          { lines: [['Sada', 'All three of us. Good. Now listen. I saw the man who shows them our paths.'], ['Toma', 'Who is he?'], ['Sada', 'He wears your armour. They call him captain. He keeps the bamboo grove, below your beacon.'], ['Sada', 'But the road goes through the old fort, and there is a man in that gate as wide as the gate.'], ['Toma', 'Kuga Masanari. He gave me the order to stay at the fire.']] },
+          { lines: [['Sada', 'All three of us. Good. Now listen. I saw the man who shows them our paths.'], ['Toma', 'Who is he?'], ['Sada', 'He wears your armour. They call him captain.'], ['Toma', 'Kuga Masanari. He gave me the order to stay at the fire.'], ['Sada', 'He keeps the bamboo grove, below your beacon. But the road goes through the old fort, and there is another in that gate, as wide as the gate.']] },
         ],
       },
       {

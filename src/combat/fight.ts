@@ -164,7 +164,7 @@ export class Fight {
   /** Frames until this move, begun now or some frames ago, gets to the player. */
   private lands(f: Fighter, move: Move, frame = 0): number {
     const shot = move.shoot ? SHOTS[move.shoot] : null;
-    return move.windup - frame + (shot ? 60 * (shot.lob ?? f.reach(this.player) / shot.speed[1]) : 0);
+    return move.windup - frame + (shot ? 60 * (shot.lob ? Arrows.air(f, this.player, shot.lob) : f.reach(this.player) / shot.speed[1]) : 0);
   }
   /** Two blows must not arrive together, because nobody can answer both. An arrow needs more room than a blade, and nobody breaks off a string of blows for another blade. */
   clash(me: Fighter, name: string, string = false): boolean {
