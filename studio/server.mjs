@@ -55,4 +55,9 @@ createServer((req, res) => {
   const file = m && join(m[1] === 'shots' ? join(HERE, 'shots') : LIVE, basename(m[2]));
   if (file && existsSync(file)) return res.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': statSync(file).size, 'cache-control': 'no-store' }).end(readFileSync(file));
   res.writeHead(404).end('nothing here');
+}).on('error', (e) => {
+  if (e.code !== 'EADDRINUSE') throw e;
+  // Started twice: the first one still serves the page.
+  console.log(`the workshop is already open: http://localhost:${port}`);
+  process.exit(0);
 }).listen(port, '127.0.0.1', () => console.log(`the workshop is open: http://localhost:${port}`));
