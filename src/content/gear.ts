@@ -15,7 +15,7 @@ export interface Ward {
   most: number;
   back: number;
 }
-export const WARDS: readonly Ward[] = [{ most: 62, back: 5 }, { most: 95, back: 4.6 }, { most: 135, back: 4.1 }, { most: 185, back: 3.6 }, { most: 245, back: 3 }];
+export const WARDS: readonly Ward[] = [{ most: 80, back: 5 }, { most: 106, back: 4.6 }, { most: 140, back: 4.1 }, { most: 185, back: 3.6 }, { most: 245, back: 3 }];
 
 /** What holding a block costs: light attacks with a mark take more of it, and it comes back after a pause. A parry gives this share back at once, and takes the same share off the wait. */
 export const GUARD = { marked: 1.4, after: 80, refill: 0.3, holding: 0.35, stagger: 30, parry: 0.5, perfect: 1 } as const;

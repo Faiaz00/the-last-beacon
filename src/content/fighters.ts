@@ -192,7 +192,7 @@ export const KINDS: Record<KindName, Kind> = {
     ],
   },
   arslan: {
-    name: 'Arslan Noyan', title: 'Commander of the Vanguard', health: 620, posture: 300, weak: 'high', edges: [main(0.14, 0.96)], ring: [2.6, 3.8], learns: true,
+    name: 'Arslan Noyan', title: 'Commander of the Vanguard', health: 760, posture: 340, weak: 'high', edges: [main(0.14, 0.96)], ring: [2.6, 3.8], learns: true,
     plans: [
       { moves: ['sabreSlash', 'sabreReturn', 'sabreChop'], from: 0, to: 2.6, weight: 4, delay: [0, 26] },
       { moves: ['sabreSpin', 'sabreReturn'], from: 0, to: 2.6, weight: 3, delay: [0, 14] },
