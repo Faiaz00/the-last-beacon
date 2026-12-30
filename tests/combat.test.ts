@@ -184,6 +184,31 @@ describe('a weapon asked for', () => {
       expect(p.mover.drawn).toBe(true);
     }
   });
+  it('stays in his hand when the wheel comes back to it in the middle of a blow', () => {
+    for (const [first, second] of [['nextWeapon', 'lastWeapon'], ['nextWeapon', 'nextWeapon']] as const) {
+      const { a, p } = start('daggers');
+      a.hands.press('light');
+      a.run(4);
+      a.hands.press(first);
+      a.run(3);
+      a.hands.press(second);
+      a.run(110);
+      expect([p.arms, p.mover.drawn]).toEqual(['sword', true]);
+    }
+  });
+  it('does not strike long after, when he dashed away instead', () => {
+    const { a, p } = start('spear');
+    let swung = 0;
+    a.fight.events.on('swing', (e) => void (e.who === p && swung++));
+    a.hands.press('weapon4');
+    a.run(9);
+    a.hands.press('light');
+    a.run(2);
+    a.hands.z = -1;
+    a.hands.press('dodge');
+    a.run(90);
+    expect(swung).toBe(0);
+  });
   it('strikes as soon as it is out, whenever the button was pressed', () => {
     for (const after of [1, 5, 8, 11, 14, 18]) {
       const { a, p } = start('spear');

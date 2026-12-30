@@ -120,6 +120,8 @@ export class Fighter {
   wants: Arms | null = null;
   /** A blow asked for while the weapon was still on its way out. With a bow that was put away only if the finger stays down. */
   private eager: 'no' | 'yes' | 'held' = 'no';
+  /** Frames his hand has been ready without that blow finding its moment. */
+  private stale = 0;
   /** Not taking part: waiting out of sight. */
   away = false;
   /** It is not his turn yet: he only stands there. */
@@ -697,6 +699,9 @@ export class Fighter {
     if (a && a.kind !== 'attack') this.eager = 'no';
     // The weapon is still on its way out: the blow follows as soon as he has it.
     if (m.drawn && m.hand === 'draw' && (this.arms === 'bow' || m.handFrame > 6) && input.take('light')) this.eager = 'yes';
+    this.stale = m.hand === 'draw' ? 0 : this.stale + 1;
+    // Kept back by a dash or a wall it is forgotten, or he would strike long after.
+    if (this.eager === 'yes' && this.stale > 6) this.eager = 'no';
     if (this.arms === 'bow' && m.drawn && m.hand === 'none' && chain && (grounded || m.mode === 'air') && this.strikes()) {
       // Somebody helpless within arm's reach gets the blade, everybody else an arrow.
       const by = (o: Fighter): boolean => this.reach(o) < COMBAT.unseen.reach && Math.abs(wrap(this.bearing(o) - m.heading)) < 1.5;
@@ -716,7 +721,10 @@ export class Fighter {
     // The mouse wheel goes round through all he carries.
     const by = input.take('nextWeapon') ? 1 : input.take('lastWeapon') ? -1 : 0;
     if (!by) return;
-    if (mine.length > 1) this.wants = mine[(mine.indexOf(this.wants ?? this.arms) + by + mine.length) % mine.length]!;
+    if (mine.length > 1) {
+      const next = mine[(mine.indexOf(this.wants ?? this.arms) + by + mine.length) % mine.length]!;
+      this.wants = next === this.arms ? null : next;
+    }
     // With nothing to change to it only draws.
     else if (!this.mover.drawn) this.wants = this.arms;
   }

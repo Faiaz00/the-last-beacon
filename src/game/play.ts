@@ -211,6 +211,8 @@ export class Play {
     if (this.roam && !bout.mayCall && input.presses.waiting('interact') && this.roam.use()) input.presses.take('interact');
     for (const tab of ['map', 'bag', 'upgrades'] as const) if (input.presses.take(tab) && !wheel.open) this.unroll(tab);
     if (input.presses.take('menu')) this.pause();
+    // From here on a page is open, and nothing moves any more.
+    if (this.still) return;
     if (bout.phase === 'firstCut' && bout.rival) pilot.target = bout.rival.figure as Actor;
     if (wheel.open !== (input.held('wheel') && !me.dead)) {
       if (!wheel.open) wheel.begin(me.pack!);
