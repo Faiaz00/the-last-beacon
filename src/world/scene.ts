@@ -229,6 +229,9 @@ export class World {
     if (this.def.actors[0]?.who !== 'toma' || (worn === this.worn && arms.join() === this.carried)) return;
     [this.worn, this.carried] = [worn, arms.join()];
     this.actors[0]!.wear(CAST.toma.build(worn, arms).geometry);
+    // The long weapon he found last hangs on his back, until he takes up another.
+    const { skeleton } = this.actors[0]!;
+    skeleton.back = [...arms].reverse().find((a) => a === 'spear' || a === 'club' || a === 'great') ?? null;
   }
 
   private enlist(play: PlayOptions): [Fight, Bout] {

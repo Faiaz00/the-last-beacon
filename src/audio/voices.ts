@@ -7,9 +7,9 @@ export type Voice = (k: Kit, out: AudioNode, t: number) => void;
 const vary = (k: Kit, r = 0.06): number => k.rng.range(1 - r, 1 + r);
 
 /** A blade or stick through the air. */
-export const whoosh = (arms: Arms | 'spear' | 'club', heavy: boolean): Voice => (k, out, t) => {
+export const whoosh = (arms: Arms, heavy: boolean): Voice => (k, out, t) => {
   const v = vary(k, 0.12);
-  const [low, high, len, level] = arms === 'daggers' ? [1100, 5200, 0.11, 0.34] : arms === 'nunchucks' ? [420, 1900, 0.17, 0.5] : arms === 'spear' ? [360, 2100, 0.2, 0.46] : arms === 'club' ? [130, 620, 0.32, 0.95] : [620, 3400, 0.16, 0.42];
+  const [low, high, len, level] = arms === 'daggers' ? [1100, 5200, 0.11, 0.34] : arms === 'nunchucks' ? [420, 1900, 0.17, 0.5] : arms === 'spear' ? [360, 2100, 0.2, 0.46] : arms === 'club' ? [130, 620, 0.32, 0.95] : arms === 'great' ? [260, 1500, 0.27, 0.72] : [620, 3400, 0.16, 0.42];
   const s = (len as number) * (heavy ? 1.45 : 1);
   const g = k.ctx.createGain();
   g.gain.setValueAtTime(0, t);
@@ -74,7 +74,7 @@ export const cough = (deep: number): Voice => (k, out, t) => {
 };
 
 /** Steel or wood reaching a body. */
-export const strike = (arms: Arms | 'spear' | 'club', heavy: boolean): Voice => (k, out, t) => {
+export const strike = (arms: Arms, heavy: boolean): Voice => (k, out, t) => {
   const v = vary(k);
   const blunt = arms === 'nunchucks' || arms === 'club' || arms === 'bow';
   k.tone('sine', t, (heavy ? 170 : 210) * v, 0.3, k.env(t, 0.002, heavy ? 1.1 : 0.75, heavy ? 0.26 : 0.15, out), heavy ? 38 : 58, 0.14);
@@ -200,9 +200,17 @@ export const draw = (arms: Arms): Voice => (k, out, t) => {
     k.tone('triangle', t + 0.19, 520, 0.09, k.env(t + 0.19, 0.001, 0.4, 0.05, out), 380, 0.05);
     return;
   }
-  const len = arms === 'daggers' ? 0.13 : 0.27;
+  if (arms === 'club' || arms === 'spear') {
+    // Wood or iron off his back, and the weight of it into his hands.
+    const low = arms === 'club' ? 96 : 210;
+    k.hiss('bandpass', t, 1100, 1, 0.26, k.env(t, 0.08, 0.26, 0.16, out), [[0.24, 1900]]);
+    k.tone('triangle', t + 0.22, low * 1.7, 0.14, k.env(t + 0.22, 0.001, 0.55, 0.09, out), low, 0.08);
+    if (arms === 'club') k.metal(t + 0.23, 380, 0.3, 0.3, out, 0.6, 4);
+    return;
+  }
+  const len = arms === 'daggers' ? 0.13 : arms === 'great' ? 0.38 : 0.27;
   for (const [f, q, l] of [[2700, 9, 0.42], [4300, 12, 0.3]] as const) k.hiss('bandpass', t, f, q, len + 0.08, k.env(t, len * 0.6, l, 0.1, out), [[len, f * 1.75]]);
-  k.metal(t + len, arms === 'daggers' ? 2100 : 1420, 0.16, 0.7, out, 0.85, 5);
+  k.metal(t + len, arms === 'daggers' ? 2100 : arms === 'great' ? 880 : 1420, 0.16, 0.7, out, 0.85, 5);
 };
 export const sheathe: Voice = (k, out, t) => {
   k.hiss('bandpass', t, 4200, 8, 0.3, k.env(t, 0.1, 0.26, 0.2, out), [[0.28, 1700]]);

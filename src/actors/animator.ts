@@ -5,7 +5,7 @@ import { clamp, damp, lerp, smooth } from '../core/math';
 import { Footwork, type Step, type Walker } from './footwork';
 import { wrap, type Grip, type Mover } from './mover';
 import { carry, GUARD_POSE, mixDir, mixKey, sheathed, stance, toPose, V, type Archery, type Key, type Life, type PoseName } from './poses';
-import { REST, SHIN, THIGH, type Pose } from './skeleton';
+import { BACK, REST, SHIN, THIGH, type Pose } from './skeleton';
 
 /** How one kind of person stands and walks. */
 export interface Manner {
@@ -299,6 +299,12 @@ export class Animator {
         // The left hand takes it off the back and swings it round to the front.
         const grip = home.grip.clone().lerp(V(0.42, 1.34, 0.12), pull);
         return { ...empty, handL: { p: grip.clone().add(V(0.03, 0, 0.05)), grip: home.along.clone(), pole: V(1, 0.2, -0.3) }, blade: { grip, along: mixDir(home.along, V(-0.1, 1, 0), pull), edge: mixDir(home.edge, V(0.9, 0, 0.3), pull) } };
+      }
+      if (BACK[this.arms]) {
+        // The right hand reaches over the shoulder and swings it out in front of him.
+        const grip = home.grip.clone().lerp(V(-0.32, 1.42, 0.2), pull);
+        const along = mixDir(home.along, V(-0.25, 0.9, 0.2), pull);
+        return { ...empty, handR: { p: grip.clone().add(V(-0.05, 0.02, 0.03)), grip: along.clone(), pole: V(-1, 0.35, -0.2) }, blade: { grip, along, edge: mixDir(home.edge, V(0, -0.2, 1), pull) } };
       }
       if (this.arms !== 'sword') {
         // Short weapons come off the belt with one quick pull forward.

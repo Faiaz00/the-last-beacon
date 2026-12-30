@@ -602,6 +602,48 @@ function sticks(b: MeshBuilder): void {
   }
 }
 
+/** Naidan's spear, cut down to a length one man can carry through a wood: long leaf, teal hair, a ring for every tide. */
+function tideSpear(b: MeshBuilder): void {
+  b.bind(Extra.spear);
+  const steel: Paint = { color: 0xe4e9f2, mat: Mat.steel, gloss: 1, variant: 1 };
+  const brass: Paint = { color: 0xc49a3c, mat: Mat.steel, gloss: 0.8 };
+  b.tube([{ c: V(0, -0.78, 0), rx: 0.013, rz: 0.013 }, { c: V(0, 0, 0), rx: 0.016, rz: 0.016 }, { c: V(0, 1.12, 0), rx: 0.014, rz: 0.014 }], { color: 0x3c2a22, mat: Mat.wood, gloss: 0.5 }, { sides: 8, capStart: true });
+  b.tube([{ c: V(0, -0.86, 0), rx: 0.003, rz: 0.003 }, { c: V(0, -0.78, 0), rx: 0.019, rz: 0.019 }, { c: V(0, -0.72, 0), rx: 0.016, rz: 0.016 }], brass, { sides: 8 });
+  b.tube([{ c: V(0, 1.08, 0), rx: 0.021, rz: 0.021 }, { c: V(0, 1.16, 0), rx: 0.014, rz: 0.02 }, { c: V(0, 1.2, 0), rx: 0.011, rz: 0.028 }, { c: V(0, 1.28, 0), rx: 0.009, rz: 0.044 }, { c: V(0, 1.42, 0), rx: 0.007, rz: 0.03 }, { c: V(0, 1.56, 0), rx: 0.002, rz: 0.003 }], steel, { sides: 8, capEnd: true });
+  // Two wings below the leaf stop whatever runs up the shaft.
+  for (const s of [1, -1]) b.tube([{ c: V(0, 1.17, 0.012 * s), rx: 0.008, rz: 0.012 }, { c: V(0, 1.2, 0.06 * s), rx: 0.006, rz: 0.009 }, { c: V(0, 1.25, 0.085 * s), rx: 0.002, rz: 0.003 }], steel, { sides: 6, side: V(1, 0, 0), capEnd: true });
+  for (const y of [-0.42, 0.3, 0.52, 0.98]) b.tube([{ c: V(0, y, 0), rx: 0.0195, rz: 0.0195 }, { c: V(0, y + 0.028, 0), rx: 0.0195, rz: 0.0195 }], brass, { sides: 8 });
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU;
+    b.tube([{ c: V(Math.cos(a) * 0.014, 1.08, Math.sin(a) * 0.014), rx: 0.012, rz: 0.012 }, { c: V(Math.cos(a) * 0.05, 0.99, Math.sin(a) * 0.05), rx: 0.013, rz: 0.013 }, { c: V(Math.cos(a) * 0.036, 0.85, Math.sin(a) * 0.036), rx: 0.002, rz: 0.002 }], { color: i % 2 ? 0x1f8a86 : 0x2fb0a4, mat: Mat.hair }, { sides: 5 });
+  }
+}
+
+/** The headsman's blade: as long as Toma's chest is high, broad toward the point. */
+export function greatBlade(b: MeshBuilder, bone: number = Extra.great): void {
+  blade(b, { length: 1.32, width: 0.078, curve: 0.13, grip: 0.42, guard: 0.062, wrap: 0x7a1f1a, metal: 0xe9eef7, flare: 0.3, bone });
+  b.bind(bone);
+  const red: Paint = { color: 0xb0281e, mat: Mat.cloth };
+  // Cord bound around the root of the blade, where the second hand can go.
+  for (let i = 0; i < 5; i++) b.tube([{ c: V(0, 0.13 + i * 0.03, -0.001), rx: 0.013, rz: 0.045 }, { c: V(0, 0.148 + i * 0.03, -0.001), rx: 0.013, rz: 0.045 }], i % 2 ? red : { color: 0x2a1a18, mat: Mat.cloth }, { sides: 8 });
+}
+
+/** Iron, eight-sided, studded, and too heavy for a sensible man. */
+function ironClub(b: MeshBuilder): void {
+  b.bind(Extra.club);
+  const dark: Paint = { color: 0x5b6068, mat: Mat.steel, gloss: 0.55 };
+  const stud: Paint = { color: 0xaab2bb, mat: Mat.steel, gloss: 0.8 };
+  b.tube([{ c: V(0, -0.2, 0), rx: 0.015, rz: 0.018 }, { c: V(0, 0.12, 0), rx: 0.016, rz: 0.02 }, { c: V(0, 0.28, 0), rx: 0.024, rz: 0.03 }, { c: V(0, 0.9, 0), rx: 0.047, rz: 0.058 }, { c: V(0, 0.97, 0), rx: 0.038, rz: 0.048 }], dark, { sides: 8, capStart: true, capEnd: true });
+  b.tube([{ c: V(0, -0.21, 0), rx: 0.024, rz: 0.026 }, { c: V(0, -0.18, 0), rx: 0.024, rz: 0.026 }], { color: 0xb98a38, mat: Mat.steel, gloss: 0.7 }, { sides: 8, capStart: true });
+  for (let i = 0; i < 6; i++) b.tube([{ c: V(0, -0.15 + i * 0.045, 0), rx: 0.0195, rz: 0.0235 }, { c: V(0, -0.125 + i * 0.045, 0), rx: 0.0195, rz: 0.0235 }], { color: 0x4a2a20, mat: Mat.cloth }, { sides: 7 });
+  for (let r = 0; r < 6; r++) for (let i = 0; i < 5; i++) {
+    const a = ((i + (r % 2) * 0.5) / 5) * TAU;
+    const y = 0.38 + r * 0.094;
+    const k = 0.029 + (y - 0.28) * 0.034;
+    b.blob(V(Math.cos(a) * k, y, Math.sin(a) * k * 1.25), V(0.011, 0.013, 0.014), stud, 4);
+  }
+}
+
 /** A bow around the bow slot: grip in the middle, string toward him, far ends at `up` and `down`. The string and the arrow have slots of their own. */
 export function bowAndArrow(b: MeshBuilder, o: { up: number; down: number; bend: number; wood: number; wrap: number; metal: number; feather: number }): void {
   const limb: Paint = { color: o.wood, mat: Mat.wood, gloss: 0.5 };
@@ -792,6 +834,9 @@ export function buildToma(worn = 0, arms: readonly Arms[] = ['sword']): Body {
   if (arms.includes('daggers')) twoDaggers(b);
   if (arms.includes('nunchucks')) sticks(b);
   if (arms.includes('bow')) longBow(b);
+  if (arms.includes('spear')) tideSpear(b);
+  if (arms.includes('great')) greatBlade(b);
+  if (arms.includes('club')) ironClub(b);
 
   const ribbons: RibbonDef[] = [
     { bone: Bone.head, at: V(0.012, 1.705, -0.13), out: V(0.25, -0.1, -1), length: 0.92, width: 0.042, segments: 13, color: 0xc92a20, light: 1.15 },

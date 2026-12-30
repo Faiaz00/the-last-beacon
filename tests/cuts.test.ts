@@ -14,7 +14,7 @@ interface Report { hands: number; handsAt: string; slide: number; pop: number; p
 function measure(move: string): Report {
   const kind = move.startsWith('sabre') ? 'swordsman' : move.startsWith('spear') ? 'spearman' : move.startsWith('club') ? 'brute' : move.startsWith('captain') ? 'masanari' : move.startsWith('steppe') ? 'archer' : move.startsWith('clay') ? 'thrower' : 'toma';
   const own = MOVES[move]!;
-  const arms = /^(dag|twin|crab|vanish)/.test(move) ? 'daggers' : /^(chuck|hail|thunder|mill)/.test(move) ? 'nunchucks' : /^(bow|three|gate|fallingStars|steppe)/.test(move) ? 'bow' : 'sword';
+  const arms = /^(dag|twin|crab|vanish)/.test(move) ? 'daggers' : /^(chuck|hail|thunder|mill)/.test(move) ? 'nunchucks' : /^(bow|three|gate|fallingStars|steppe)/.test(move) ? 'bow' : /^(lance|ripTide|whirlpool|fallingMast)/.test(move) ? 'spear' : /^(iron|shutGate|walkingHill|millstone)/.test(move) ? 'club' : /^(great|longHarvest|splitCedar|lastWord)/.test(move) ? 'great' : 'sword';
   const a = arena(kind === 'toma' ? ['toma', 'swordsman'] : ['toma', kind]);
   const who = a.fight.fighters[kind === 'toma' ? 0 : 1]!;
   const foe = a.fight.fighters[kind === 'toma' ? 1 : 0]!;
@@ -43,7 +43,7 @@ function measure(move: string): Report {
     const act = who.act;
     if (act?.move && act.frame > 6 && act.frame < act.frames - 9) {
       // Distance from each fist to the shaft.
-      const w = sk[arms === 'daggers' ? Extra.daggerR : arms === 'nunchucks' ? Extra.stickA : arms === 'bow' ? Extra.bow : Bone.weapon]!;
+      const w = sk[arms === 'daggers' ? Extra.daggerR : arms === 'nunchucks' ? Extra.stickA : arms === 'sword' ? Bone.weapon : Extra[arms]]!;
       const inv = w.clone().invert();
       for (const [b, name] of [[Bone.handR, 'right'], [Bone.handL, 'left']] as const) {
         if (name === 'left' && (hold === 'one' || hold === 'pair')) continue;
@@ -55,7 +55,7 @@ function measure(move: string): Report {
       }
       // The blade must not go through his own head.
       const head = at(sk[Bone.head]!).add(new THREE.Vector3(0, 0.1, 0));
-      const tip = new THREE.Vector3(0, hold === 'shaft' ? 1.6 : arms === 'daggers' ? 0.46 : arms === 'nunchucks' ? 0.3 : 0.95, 0).applyMatrix4(w);
+      const tip = new THREE.Vector3(0, hold === 'shaft' ? 1.6 : arms === 'daggers' ? 0.46 : arms === 'nunchucks' ? 0.3 : arms === 'great' ? 1.4 : 0.95, 0).applyMatrix4(w);
       const near = new THREE.Line3(at(w), tip).closestPointToPoint(head, true, new THREE.Vector3()).distanceTo(head);
       if (near < out.self) { out.self = near; out.selfAt = act.frame; }
     }

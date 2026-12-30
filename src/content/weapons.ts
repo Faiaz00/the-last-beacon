@@ -3,7 +3,7 @@ import type { PoseName } from '../actors/poses';
 import type { Guard } from './movement';
 import { sword, type Skill } from './moves';
 
-export type Arms = 'sword' | 'daggers' | 'bow' | 'nunchucks';
+export type Arms = 'sword' | 'daggers' | 'bow' | 'spear' | 'club' | 'nunchucks' | 'great';
 /** A stretch of a weapon that hurts, in metres along the bone that carries it. */
 export interface Edge {
   bone: number;
@@ -38,7 +38,7 @@ export interface Weapon {
   skills: readonly Skill[];
   edges: readonly Edge[];
   /** The colour that stands for it on screen. */
-  ink: 'blue' | 'violet' | 'gold' | 'green';
+  ink: 'blue' | 'violet' | 'gold' | 'green' | 'teal' | 'orange' | 'steel';
 }
 
 export const WEAPONS: Record<Arms, Weapon> = {
@@ -75,6 +75,29 @@ export const WEAPONS: Record<Arms, Weapon> = {
     ],
     edges: [{ bone: Extra.bow, from: -0.5, to: 0.75 }],
   },
+  spear: {
+    ink: 'teal', name: 'Spear of the shore', hidden: true, note: 'the longest reach there is', combo: 3,
+    light: (_, n) => `lance${n}`, heavy: () => 'lanceHeavy', charged: () => 'lanceCharged',
+    running: 'lanceRunning', jumping: 'lanceJumping', counter: 'lanceCounter', side: 'lanceSide', draw: 'lanceDraw', enter: 'lanceIn', smoke: 'lanceSmoke', silent: 'lanceSilent', finisher: 'lanceFinisher', ready: 'spearReady', cover: 'spearCover',
+    skills: [
+      { name: 'Rip Tide', move: 'ripTide', resolve: 1 },
+      { name: 'Whirlpool', move: 'whirlpool', resolve: 1 },
+      { name: 'Falling Mast', move: 'fallingMast', resolve: 2 },
+    ],
+    // The shaft hurts as well, or nobody could be hit who has come too close.
+    edges: [{ bone: Extra.spear, from: 0.25, to: 1.55 }],
+  },
+  club: {
+    ink: 'orange', name: 'Iron club', hidden: true, note: 'slow, and no armour helps against it', combo: 3,
+    light: (_, n) => `iron${n}`, heavy: () => 'ironHeavy', charged: () => 'ironCharged',
+    running: 'ironRunning', jumping: 'ironJumping', counter: 'ironCounter', side: 'ironSide', draw: 'ironDraw', enter: 'ironIn', smoke: 'ironSmoke', silent: 'ironSilent', finisher: 'finisher', ready: 'clubReady', cover: 'block',
+    skills: [
+      { name: 'Shut Gate', move: 'shutGate', resolve: 1 },
+      { name: 'Walking Hill', move: 'walkingHill', resolve: 1 },
+      { name: 'Millstone', move: 'millstone', resolve: 2 },
+    ],
+    edges: [{ bone: Extra.club, from: 0.2, to: 0.97 }],
+  },
   nunchucks: {
     ink: 'gold', name: 'Nunchucks', hidden: true, note: 'break balance, sweep a crowd', combo: 4,
     light: (_, n) => `chuck${n}`, heavy: () => 'chuckHeavy', charged: () => 'chuckCharged',
@@ -86,6 +109,17 @@ export const WEAPONS: Record<Arms, Weapon> = {
     ],
     // From the chain to the end of the flying stick.
     edges: [{ bone: Extra.stickB, from: 0.08, to: 0.5 }],
+  },
+  great: {
+    ink: 'steel', name: 'The headsman\'s blade', hidden: true, note: 'one cut for two men', combo: 3,
+    light: (_, n) => `great${n}`, heavy: () => 'greatHeavy', charged: () => 'greatCharged',
+    running: 'greatRunning', jumping: 'greatJumping', counter: 'greatCounter', side: 'greatSide', draw: 'greatDraw', enter: 'greatIn', smoke: 'greatSmoke', silent: 'greatSilent', finisher: 'finisher', ready: 'guardHigh', cover: 'block',
+    skills: [
+      { name: 'Long Harvest', move: 'longHarvest', resolve: 1 },
+      { name: 'Split Cedar', move: 'splitCedar', resolve: 1 },
+      { name: 'Last Word', move: 'lastWord', resolve: 2 },
+    ],
+    edges: [{ bone: Extra.great, from: 0.16, to: 1.42 }],
   },
 };
 /** In the order the story gives them to him. His place in this row is the number of its key. */

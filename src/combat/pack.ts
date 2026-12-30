@@ -36,7 +36,7 @@ export class Pack {
   arrows = 0;
   readonly keys: Record<KeyName, number> = { bronzeKey: 0, goldKey: 0 };
   /** How far each thing has been made better, 0 to 4. */
-  readonly gear: Record<GearName, number> = { sword: 0, daggers: 0, nunchucks: 0, bow: 0, armour: 0, guard: 0 };
+  readonly gear: Record<GearName, number> = Object.fromEntries(GEAR_NAMES.map((g) => [g, 0])) as Record<GearName, number>;
 
   constructor(data?: Partial<PackData>) {
     const start = data?.items ?? START_BAG;

@@ -1,3 +1,4 @@
+import { ARMS } from '../src/content/weapons';
 import { describe, expect, it } from 'vitest';
 import { Figure } from '../src/actors/actor';
 import { CAST, type Who } from '../src/actors/cast';
@@ -30,6 +31,10 @@ describe('the cast', () => {
       expect(n).toBeLessThan(23000);
       last = n;
     }
+    // With all seven weapons on him.
+    const full = CAST.toma.build(TOP, ARMS).geometry.index!.count / 3;
+    if (import.meta.env.VITE_DIAG) console.log('toma, everything', full);
+    expect(full).toBeLessThan(28000);
   });
 
   it('nobody can be mistaken for anybody else as a flat shape 20 rows tall', () => {

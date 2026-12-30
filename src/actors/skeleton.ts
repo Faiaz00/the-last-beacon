@@ -10,11 +10,11 @@ export const Bone = {
   weapon: 19, sheath: 20,
 } as const;
 /** Weapons carried besides the first one. They hang on the body until they are in the hand. */
-export const Extra = { daggerR: 21, daggerL: 22, stickA: 23, stickB: 24, bow: 25, string: 26, arrow: 27 } as const;
+export const Extra = { daggerR: 21, daggerL: 22, stickA: 23, stickB: 24, bow: 25, string: 26, arrow: 27, spear: 28, great: 29, club: 30 } as const;
 export type BoneName = keyof typeof Bone;
 export const BONE_COUNT = 21;
 /** Everything the shader can bind to, extra weapons included. */
-export const SLOT_COUNT = 28;
+export const SLOT_COUNT = 31;
 
 const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 const mirror = (v: THREE.Vector3, s: number): THREE.Vector3 => V(v.x * s, v.y, v.z);
@@ -48,12 +48,21 @@ const STOWED: Record<number, THREE.Matrix4> = {
 };
 
 /** The bow hangs across his back, in the space of the chest: string to the body, long end over the left shoulder. */
-export const BOW_BACK = { grip: V(0.03, -0.02, -0.215), along: V(0.5, 0.86, -0.04), edge: V(0, -0.05, -1) };
-const ON_BACK = ((): THREE.Matrix4 => {
-  const y = BOW_BACK.along.clone().normalize();
-  const z = BOW_BACK.edge.clone().addScaledVector(y, -BOW_BACK.edge.dot(y)).normalize();
-  return new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z).setPosition(BOW_BACK.grip);
-})();
+const BOW_BACK = { grip: V(0.03, -0.02, -0.215), along: V(0.5, 0.86, -0.04), edge: V(0, -0.05, -1) };
+/** What is too long for the belt. The spear stands over his right shoulder; blade and club hang from it, grip up. */
+export const BACK: Partial<Record<Arms, typeof BOW_BACK>> = {
+  bow: BOW_BACK,
+  spear: { grip: V(0.0, -0.05, -0.245), along: V(-0.42, 0.9, -0.05), edge: V(0, -0.05, -1) },
+  great: { grip: V(-0.27, 0.3, -0.235), along: V(0.52, -0.86, -0.02), edge: V(-0.86, -0.52, 0) },
+  club: { grip: V(-0.27, 0.27, -0.25), along: V(0.5, -0.87, 0.02), edge: V(0, 0.05, -1) },
+};
+const onBack = ({ grip, along, edge }: typeof BOW_BACK): THREE.Matrix4 => {
+  const y = along.clone().normalize();
+  const z = edge.clone().addScaledVector(y, -edge.dot(y)).normalize();
+  return new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z).setPosition(grip);
+};
+const ON_BACK = onBack(BOW_BACK);
+const LONG = (['spear', 'great', 'club'] as const).map((arms) => ({ arms, slot: Extra[arms], at: onBack(BACK[arms]!) }));
 /** How far the string is from the grip when nobody pulls it. */
 export const BRACE = 0.17;
 
@@ -118,6 +127,8 @@ export class Skeleton {
   readonly matrices = Array.from({ length: 32 }, () => new THREE.Matrix4());
   /** World frame of each bone, for attaching ropes and effects. */
   readonly frames = Array.from({ length: SLOT_COUNT }, () => new THREE.Matrix4());
+  /** The long weapon that hangs on his back. */
+  back: Arms | null = null;
   private readonly restInverse: THREE.Matrix4[] = [];
   private readonly rest: THREE.Matrix4[];
 
@@ -210,6 +221,12 @@ export class Skeleton {
     this.carry(Extra.stickA, held('nunchucks'), belt(Extra.stickA));
     f[Extra.stickB]!.copy(belt(Extra.stickB));
     this.carry(Extra.bow, held('bow'), chest.clone().multiply(ON_BACK));
+    for (const { arms, slot, at } of LONG) {
+      this.carry(slot, held(arms), chest.clone().multiply(at));
+      // One long weapon on his back is enough: the others wait out of sight.
+      if (held(arms)) this.back = arms;
+      else if (this.back !== arms) f[slot]!.scale(V(1e-3, 1e-3, 1e-3));
+    }
     this.stringUp(pose);
     for (let i = 0; i < SLOT_COUNT; i++) {
       f[i]!.premultiply(world);

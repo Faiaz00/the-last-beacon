@@ -126,7 +126,7 @@ describe('a smoke ball', () => {
 });
 
 describe('changing the weapon in a combo', () => {
-  const turn = (away: number, key: 'weapon2' | 'weapon4', twice = false): { did: string[]; health: number } => {
+  const turn = (away: number, key: 'weapon2' | 'weapon4' | 'weapon5' | 'weapon6' | 'weapon7', twice = false): { did: string[]; health: number } => {
     const a = arena(['toma', 'swordsman']);
     const [p, foe] = [a.fight.player, a.fight.fighters[1]!];
     p.mover.place(0, 0, 0);
@@ -147,7 +147,7 @@ describe('changing the weapon in a combo', () => {
   };
   it('comes in with a blow of its own after a hit', () => {
     expect(turn(1.3, 'weapon2').did).toEqual(['middle1', 'dagIn']);
-    expect(turn(1.3, 'weapon4').did).toEqual(['middle1', 'chuckIn']);
+    expect((['weapon4', 'weapon5', 'weapon6', 'weapon7'] as const).map((k) => turn(1.3, k).did.at(-1))).toEqual(['lanceIn', 'ironIn', 'chuckIn', 'greatIn']);
   });
   it('is only a change after a miss, and never two such blows in a row', () => {
     expect(turn(12, 'weapon2').did).toEqual(['middle1']);
@@ -371,7 +371,7 @@ describe('on real bodies', () => {
       a.run(30);
       return a.fight.player.arms;
     });
-    expect(seen).toEqual(['daggers', 'bow', 'nunchucks', 'bow']);
+    expect(seen).toEqual(['daggers', 'bow', 'spear', 'bow']);
   });
   it('everyone who fights has all three kinds of attack', () => {
     for (const [name, kind] of Object.entries(KINDS)) {

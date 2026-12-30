@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Guard } from '../content/movement';
 import { clamp, lerp, smooth } from '../core/math';
 import type { Arms } from '../content/weapons';
-import { BOW_BACK, BRACE, DAGGER_BELT, REST, STICK_BELT, type Pose } from './skeleton';
+import { BACK, BRACE, DAGGER_BELT, REST, STICK_BELT, type Pose } from './skeleton';
 
 export const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
@@ -71,7 +71,7 @@ export interface Archery { up: number; pull: number; load: number; pitch: number
 export type PoseName =
   | 'stand' | 'lowered' | 'guardMiddle' | 'guardHigh' | 'guardLow' | 'sabreReady' | 'travel' | 'travelArmed' | 'crouch' | 'crouchArmed' | 'balance' | 'block'
   | 'spear' | 'shield' | 'archer' | 'brute' | 'thrower' | 'twin' | 'proud' | 'heavy' | 'plain' | 'small' | 'folded' | 'staff' | 'sweep' | 'pray' | 'bound'
-  | 'sabreCover' | 'spearReady' | 'spearCover' | 'daggerReady' | 'daggerCover' | 'chuckReady' | 'chuckCover' | 'bruteCover' | 'bowReady' | 'bowAim';
+  | 'sabreCover' | 'spearReady' | 'spearCover' | 'daggerReady' | 'daggerCover' | 'chuckReady' | 'chuckCover' | 'clubReady' | 'bruteCover' | 'bowReady' | 'bowAim';
 
 const hand = (p: THREE.Vector3, grip: THREE.Vector3, pole: THREE.Vector3): HandKey => ({ p, grip, pole });
 const foot = (x: number, z: number, yaw: number): FootKey => ({ p: V(x, 0.085, z), yaw, pitch: 0 });
@@ -368,6 +368,22 @@ export function stance(name: PoseName, o: Life): Key {
       k.blade = { grip, along, edge: V(0, 0.3, 1) };
       return k;
     }
+    case 'clubReady': {
+      // The iron rests on his shoulder and both fists are at the grip, feet wide under the weight.
+      const k = stand();
+      const heave = 0.012 * breath;
+      const grip = V(-0.2, 1.2 + heave, 0.2);
+      const along = V(-0.3, 0.72, -0.62).normalize();
+      k.hips.set(0.012 * shift, 0.81 + 0.006 * breath, 0);
+      k.turn.set(0.08, -0.34, 0);
+      k.spine.set(0.1, 0.02, 0);
+      k.chest.set(0.05 - 0.015 * breath, 0.02, 0);
+      k.head.set(-0.16, 0.28, 0);
+      Object.assign(k, twoHands(grip, along, V(0, 0.6, 0.8)));
+      k.footL = foot(0.23, 0.28, 0.2);
+      k.footR = foot(-0.24, -0.26, -0.7);
+      return k;
+    }
     case 'bruteCover': {
       const k = stance('brute', o);
       k.hips.y -= 0.05;
@@ -610,11 +626,12 @@ export function mixDir(a: THREE.Vector3, b: THREE.Vector3, t: number): THREE.Vec
 /** Where the blade is while it hangs in its sheath. */
 export function sheathed(k: Pick<Key, 'hips' | 'turn' | 'arms'> & Partial<Pick<Key, 'spine' | 'chest'>>): Blade {
   const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(k.turn.x, k.turn.y, k.turn.z)).setPosition(k.hips);
-  if (k.arms === 'bow') {
+  const back = BACK[k.arms ?? 'sword'];
+  if (back) {
     // Over the bent trunk to the back.
     const at = (v: THREE.Vector3 | undefined, up: THREE.Vector3): THREE.Matrix4 => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(v?.x, v?.y, v?.z)).setPosition(up);
     m.multiply(at(k.spine, REST.spine.clone().sub(REST.hips))).multiply(at(k.chest, REST.chest.clone().sub(REST.spine)));
-    return { grip: BOW_BACK.grip.clone().applyMatrix4(m), along: BOW_BACK.along.clone().transformDirection(m), edge: BOW_BACK.edge.clone().transformDirection(m) };
+    return { grip: back.grip.clone().applyMatrix4(m), along: back.along.clone().transformDirection(m), edge: back.edge.clone().transformDirection(m) };
   }
   const b = k.arms === 'daggers' ? DAGGERS : k.arms === 'nunchucks' ? STICKS : SHEATH;
   return { grip: b.grip.clone().applyMatrix4(m), along: b.along.clone().transformDirection(m), edge: b.edge.clone().transformDirection(m) };

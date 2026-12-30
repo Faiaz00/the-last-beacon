@@ -3,7 +3,7 @@ import type { Figure } from '../actors/actor';
 import { wrap } from '../actors/mover';
 import { Bone } from '../actors/skeleton';
 import { SMOKE, type ItemName } from '../content/items';
-import type { Arms } from '../content/weapons';
+import { ARMS, type Arms } from '../content/weapons';
 import { GUARD } from '../content/gear';
 import { DIFFICULTY, KINDS, TRIALS, type KindName, type Trial } from '../content/fighters';
 import { SHOTS } from '../content/bow';
@@ -149,7 +149,7 @@ export class Fight {
     return this.fighters.filter((f) => f.team === 1 && !f.dead && !f.away && f.aware);
   }
   /** Blows of the player that reached a body, by weapon, so clever enemies can learn. */
-  readonly tally: Record<Arms, number> = { sword: 0, daggers: 0, bow: 0, nunchucks: 0 };
+  readonly tally: Record<Arms, number> = Object.fromEntries(ARMS.map((a) => [a, 0])) as Record<Arms, number>;
   /** The weapon he leans on, once it is clear. */
   get habit(): Arms | null {
     const t = this.tally;

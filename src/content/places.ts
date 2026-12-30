@@ -199,7 +199,7 @@ export const PLACES: Record<PlaceId, Place> = {
     camps: [
       { title: 'Two on the crest', who: [{ enemy: 0, x: crest(-14), z: -14, heading: 0.4, walk: [[crest(-14), -14], [crest(-5) + 3, -5]] }, { enemy: 1, x: crest(-19) - 2.4, z: -19, heading: 2.2 }], line: 'The grass moved. That was not the wind.', farewell: 'It was not the wind.' },
       { title: 'The lookout', who: [{ enemy: 2, x: crest(-33) + 1.2, z: -33, heading: Math.PI, walk: [[crest(-33) + 1.2, -33], [crest(-40), -40]] }, { enemy: 3, x: crest(-37) - 2.2, z: -37, heading: 0.2 }], line: 'Below you, everything burns. Look at it.', farewell: 'I looked.' },
-      { title: 'The iron face', key: 'bronzeKey', who: [{ enemy: 4, x: crest(-50.5), z: -50.5, heading: 0 }], line: 'Mm.', farewell: 'He never said his name.' },
+      { title: 'The iron face', gives: 'club', key: 'bronzeKey', who: [{ enemy: 4, x: crest(-50.5), z: -50.5, heading: 0 }], line: 'Mm.', farewell: 'He never said his name.' },
       { title: 'Eyes on the ridge', needs: 'bow', who: [{ enemy: 5, x: crest(-40) - 6.6, z: -39.6, up: 5.6, heading: 0, hold: true }, { enemy: 6, x: crest(-29) + 3.4, z: -29, heading: 0.3 }, { enemy: 7, x: crest(-45) + 1.4, z: -45, heading: 0.1 }], line: 'Let him come up. The wind is with us.', farewell: 'The wind is with nobody.' },
     ],
     exits: [{ to: 'river', x: crest(24) + 0.4, z: 24, heading: Math.PI }, { to: 'shallows', x: crest(-26) - 25, z: -26, heading: E }, { to: 'temple', x: crest(-50) - 21, z: -50, heading: E }, { to: 'cape', x: crest(-66), z: -66, heading: 0 }],
@@ -257,7 +257,7 @@ export const PLACES: Record<PlaceId, Place> = {
   shallows: {
     id: 'shallows', danger: 3, name: 'Moonlit shallows', note: 'the only road north, and Naidan stands on it', map: [66, 46], scene: moonwater, boss: 'naidan', tide: 0.2,
     enemies: ['naidan', 'swordsman', 'spearman', 'archer', 'archer', 'thrower'],
-    camps: [{ title: 'Naidan, the Spear on the Shore', key: 'goldKey', boss: true, who: [{ enemy: 0, x: 0, z: -3.5, heading: Math.PI }], line: 'You burned my ships. This is the only road north, and I am standing on it.', last: 'The road is yours. The sea is not.', farewell: 'The road north is open.' },
+    camps: [{ title: 'Naidan, the Spear on the Shore', gives: 'spear', key: 'goldKey', boss: true, who: [{ enemy: 0, x: 0, z: -3.5, heading: Math.PI }], line: 'You burned my ships. This is the only road north, and I am standing on it.', last: 'The road is yours. The sea is not.', farewell: 'The road north is open.' },
       { title: 'The drying house', tower: true, who: [{ enemy: 1, ...on(TOWERS.shallows, 0, 0.6, 0.4, 0.2) }], line: 'This is where the fish go. You can go with them.', farewell: 'It smells the same as before.' },
       { title: 'The net menders', tower: true, who: [{ enemy: 2, ...on(TOWERS.shallows, 1, -0.5, -1.9, 0) }], line: 'I was told to mend these. I do not know how.', farewell: 'I would have shown him.' },
       { title: 'Bows over the beach', needs: 'bow', who: [{ enemy: 3, ...on(TOWERS.shallows, 2, 0, 3.4), hold: true }, { enemy: 4, ...up('shallows', 0) }, { enemy: 5, x: 2.4, z: -25.4, heading: 0 }], line: 'Wait until he is in the water. He is slow in the water.', farewell: 'I was slow. They were slower.' }],
@@ -464,7 +464,7 @@ export const PLACES: Record<PlaceId, Place> = {
     camps: [
       { title: 'The first cage', who: [{ enemy: 0, x: -7.4, z: 8.8, heading: 0.4 }, { enemy: 1, x: -9.4, z: 3.6, heading: 1, walk: [[-9.4, 3.6], [-6.4, 0.4]] }], line: 'You there! Prisoners go on the left!', farewell: 'Stay where you are, grandmother. I have the pin.' },
       { title: 'The cook fire', who: [{ enemy: 2, x: 9.2, z: -3.4, heading: -1.2 }, { enemy: 3, x: 10.4, z: -9.6, heading: -0.7 }], line: 'Did you hear something? I never hear anything here.', farewell: 'The soup is still warm.' },
-      { title: 'The white water', key: 'bronzeKey', who: [{ enemy: 4, x: -9.4, z: -15.4, heading: 0.5 }, { enemy: 5, x: -7.6, z: -18.6, heading: 0.2 }, { enemy: 6, x: -11.4, z: -13, heading: 0.9, walk: [[-11.4, -13], [-8.8, -9.4]] }], line: 'The small one bites. We kept her for last.', farewell: 'So do I.', fakes: 1 },
+      { title: 'The white water', gives: 'great', key: 'bronzeKey', who: [{ enemy: 4, x: -9.4, z: -15.4, heading: 0.5 }, { enemy: 5, x: -7.6, z: -18.6, heading: 0.2 }, { enemy: 6, x: -11.4, z: -13, heading: 0.9, walk: [[-11.4, -13], [-8.8, -9.4]] }], line: 'The small one bites. We kept her for last.', farewell: 'So do I.', fakes: 1 },
       { title: 'The mill guard', tower: true, who: [{ enemy: 7, ...on(TOWERS.falls, 0, -1.1, 0.9, 0.2) }], line: 'Speak up! The water!', farewell: 'He never heard the door.' },
       { title: 'The grain floor', tower: true, who: [{ enemy: 8, ...on(TOWERS.falls, 1, -0.5, -1.9, 0) }, { enemy: 9, ...on(TOWERS.falls, 1, 1.5, 1.7, 0.5) }], line: 'The window! Who left the window?', farewell: 'Somebody always does.' },
       { title: 'The big one upstairs', tower: true, who: [{ enemy: 10, ...on(TOWERS.falls, 2, 0.2, -0.6, 0) }], line: 'Stairs. They made me climb stairs.', farewell: 'He could have stayed down.' },

@@ -2,7 +2,7 @@ import type { Emblem } from './emblems';
 import type { KindName } from './fighters';
 
 /** Everything that can be made better, in the order the menu shows it. */
-export const GEAR_NAMES = ['sword', 'daggers', 'bow', 'nunchucks', 'armour', 'guard'] as const;
+export const GEAR_NAMES = ['sword', 'daggers', 'bow', 'spear', 'club', 'nunchucks', 'great', 'armour', 'guard'] as const;
 export type GearName = (typeof GEAR_NAMES)[number];
 /** Better than this is not made on Tsushima. */
 export const TOP = 4;
@@ -35,6 +35,9 @@ export const GEAR: Record<GearName, Gear> = {
   daggers: { names: ['Twin daggers', 'Honed daggers', 'Tide-steel daggers', 'Night daggers', 'The two that wait'], costs: [35, 75, 130, 200], stats: harm },
   nunchucks: { names: ['Nunchucks', 'Oak nunchucks', 'Iron-capped nunchucks', 'Bronze nunchucks', 'Thunder and its brother'], costs: [35, 75, 130, 200], stats: harm },
   bow: { names: ['Bow of the last watch', 'Rattan-bound bow', 'Horn-backed bow', 'Lacquered war bow', 'Bow that calls the boats'], costs: [40, 85, 150, 230], stats: harm },
+  spear: { names: ['Spear of the shore', 'Whetted spear', 'Oak-hearted spear', 'Winged war spear', 'Spear the tide obeys'], costs: [45, 95, 165, 250], stats: harm },
+  club: { names: ['Iron club', 'Bound iron club', 'Studded iron club', 'Bronze-shod club', 'Hammer of the ridge'], costs: [45, 95, 165, 250], stats: harm },
+  great: { names: ['The headsman\'s blade', 'Whetted great blade', 'Oil-quenched great blade', 'Folded great blade', 'Blade without a master'], costs: [60, 120, 200, 300], stats: harm },
   armour: { names: ['Beach-worn armour', 'Mended armour', 'Laced armour', 'Lacquered armour', 'Armour of thirty-one men'], costs: [50, 100, 170, 260], stats: (l) => [
     { sign: 'armour', word: 'harm taken', share: l / TOP, text: `-${Math.round(100 * GAIN.armour * l)}%` },
     { sign: 'life', word: 'health', share: (100 + GAIN.health * l) / (100 + GAIN.health * TOP), text: `+${GAIN.health * l}` },
