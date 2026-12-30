@@ -33,6 +33,8 @@ export class CameraRig {
   private readonly now: ViewSetting & { swing: number; lean: number } = { ...VIEWS.explore, swing: 0, lean: 0.3 };
   /** Share of the full distance that is free of walls. */
   private open = 1;
+  private rising = 0;
+  private last = 0;
   private pair = 0;
   private readonly foe = new THREE.Vector3();
   private readonly nudge = { x: 0, y: 0 };
@@ -266,8 +268,11 @@ export class CameraRig {
       if (Math.max(l, r) > free + 0.08) this.yaw = wrap(this.yaw + (l > r ? 1 : -1) * 1.5 * dt);
     }
     this.waits = this.through ? 0.3 : Math.max(0, this.waits - dt);
-    // In at once, out slowly.
-    if (free >= this.open || this.waits === 0) this.open = free < this.open ? damp(this.open, free, 32, dt) : near < this.open ? damp(this.open, near, 5, dt) : damp(this.open, near, 3.2, dt);
+    // In at once, out slowly. On stairs inside the next floor comes between them soon, so there it hardly backs out at all.
+    this.rising = damp(this.rising, (this.spot.y - this.last) / Math.max(dt, 1e-3), 6, dt);
+    this.last = this.spot.y;
+    const stairs = this.room && Math.abs(this.rising) > 0.5 && Math.abs(this.rising) < 4;
+    if (free >= this.open || this.waits === 0) this.open = free < this.open ? damp(this.open, free, 32, dt) : near < this.open ? damp(this.open, near, 5, dt) : damp(this.open, near, stairs ? 0.7 : 3.2, dt);
     const k = this.waits > 0 ? this.open : Math.min(this.open, lerp(free, 1, 0.04));
     camera.position.lerpVectors(head, this.want, Math.max(0.06, k));
     // Hardly any room behind him: up over his head, looking down past him.

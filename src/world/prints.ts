@@ -26,10 +26,13 @@ void main() {
   float age = uTime - aSpot.w;
   if (age < 0.0 || age > uLasts) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vec2 to = aWay.xy, side = vec2(to.y, -to.x);
-  vec2 q = side * position.x * ${WIDE} + to * position.z * ${LONG};
+  /* Farther away the land is drawn more coarsely, and small things need more room to be seen. */
+  float far = distance(aSpot.xyz, uCamPos), big = 1.0 + 0.9 * smoothstep(3.0, 12.0, far);
+  vec2 q = (side * position.x * ${WIDE} + to * position.z * ${LONG}) * big;
   /* It lies along the slope. */
   vec3 p = aSpot.xyz + vec3(q.x, dot(q, aWay.zw) + 0.012, q.y);
   vWorld = p;
+  p += (uCamPos - p) * 0.022;
   vAt = vec2(position.x * ${WIDE}, position.z * ${LONG});
   vWay = aWay;
   vFull = smoothstep(0.35, 1.0, age / uLasts);

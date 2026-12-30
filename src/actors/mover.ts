@@ -52,7 +52,7 @@ export interface Grip extends Spot {
 export const wrap = (a: number): number => a - TAU * Math.round(a / TAU);
 
 /** How far he turns aside, a little more each time, when the water ahead is too deep. */
-const ASIDE = [0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1, -1, 1.2, -1.2];
+const ASIDE = [0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1, -1, 1.2, -1.2, 1.4, -1.4];
 
 /** Position, speed and state of one body. Knows nothing about drawing. */
 export class Mover {
@@ -390,11 +390,12 @@ export class Mover {
       const [mx, mz] = [this.x - x, this.z - z];
       const found = ASIDE.some((a) => {
         const [c, k] = [Math.cos(a), Math.sin(a)];
-        const pace = Math.min(1, c * 1.5);
+        const pace = Math.max(0.3, Math.min(1, c * 1.5));
         this.x = x + (mx * c - mz * k) * pace;
         this.z = z + (mx * k + mz * c) * pace;
         this.solids.push(this, MOVE.radius, MOVE.height, MOVE.stepUp);
-        return deep(this.x, this.z) <= most;
+        // A post that pushes him straight back is no way along.
+        return deep(this.x, this.z) <= most && Math.hypot(this.x - x, this.z - z) > 0.12 * Math.hypot(mx, mz);
       });
       if (!found) {
         this.x = x;

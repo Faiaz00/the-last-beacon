@@ -146,3 +146,23 @@
 {"at":"2026-12-30T00:33:56.369Z","kind":"move","id":23,"to":"checked","by":"camera","note":"real billowing cloud for about four seconds, thin at the end; Toma stays visible in it"}
 {"at":"2026-12-30T00:33:56.400Z","kind":"move","id":24,"to":"checked","by":"camera","note":"a B stands above the smoke ball sign"}
 {"at":"2026-12-30T00:35:05.330Z","kind":"move","id":25,"to":"fixing","by":"director"}
+{"at":"2026-12-30T00:35:36.626Z","kind":"move","id":25,"to":"solved","by":"director","note":"Lanterns never open any more; looked at with the same steps, all whole"}
+{"at":"2026-12-30T00:37:10.752Z","kind":"move","id":12,"to":"checked","by":"camera","note":"10 dashes, 0 to 250 ms after the red star, all directions: the club never hit"}
+{"at":"2026-12-30T00:37:10.781Z","kind":"move","id":13,"to":"checked","by":"camera","note":"running goes on after bag, map, upgrades and pause; the block comes back too"}
+{"at":"2026-12-30T00:37:10.812Z","kind":"move","id":14,"to":"checked","by":"camera","note":"10 of 10 dashes came, 40 to 300 ms after F, J and the left button"}
+{"at":"2026-12-30T00:37:59.700Z","kind":"move","id":17,"to":"checked","by":"camera","note":"same corner, then turned round: he stays in the picture all the way"}
+{"at":"2026-12-30T00:37:59.732Z","kind":"move","id":22,"to":"checked","by":"camera","note":"L and middle click both take Naidan behind the shoulder, the view turns to him"}
+{"at":"2026-12-30T00:39:16.975Z","kind":"move","id":19,"to":"checked","by":"camera","note":"three seconds into the corner of the first floor, twice: the wall stays whole"}
+{"at":"2026-12-30T00:39:39.888Z","kind":"move","id":18,"to":"found","by":"camera","note":"half gone: Toma no longer vanishes, but passing the floor above the view still leaps in within 0.1 s to the back of his head, and the rail stands as a thick black arc beside him. 3 of 3"}
+{"at":"2026-12-30T00:40:44.119Z","kind":"move","id":15,"to":"checked","by":"camera","note":"a rope with paper strips and a red flag say stop, his legs rest"}
+{"at":"2026-12-30T00:40:44.149Z","kind":"move","id":21,"to":"checked","by":"camera","note":"nine pictures, two directions: feet and skirt turn with the chest"}
+{"at":"2026-12-30T00:45:24.868Z","kind":"move","id":16,"to":"checked","by":"camera","note":"harbour top floor, four runs of 1.5 to 1.8 s at three rails: he stops at the rail, health 100"}
+{"at":"2026-12-30T00:45:24.897Z","kind":"move","id":31,"to":"checked","by":"camera","note":"Ise from -4.9 -8.8 and Goro at his cage: whole head with room above"}
+{"at":"2026-12-30T00:45:24.926Z","kind":"move","id":11,"to":"found","by":"camera","note":"half gone: in the water at 0, -27.7 and beside the jetty he slides along. On the jetty at -0.1, -16.5 he still stands dead still with w+a, w+a+Shift and w+d+Shift, though d alone moves him 1.7 m"}
+{"at":"2026-12-30T00:45:24.955Z","kind":"move","id":30,"to":"found","by":"camera","note":"a few dark prints close to his feet after walking back, but after a run (old steps, and straight up the path) no trail shows behind him"}
+{"at":"2026-12-30T00:45:53.634Z","kind":"move","id":18,"to":"fixing","by":"director"}
+{"at":"2026-12-30T00:45:53.660Z","kind":"move","id":11,"to":"fixing","by":"director"}
+{"at":"2026-12-30T00:45:53.683Z","kind":"move","id":30,"to":"fixing","by":"director"}
+{"at":"2026-12-30T03:17:32.556Z","kind":"move","id":18,"to":"solved","by":"director","note":"On stairs the view hardly backs out, so the next floor no longer makes it leap"}
+{"at":"2026-12-30T03:17:32.580Z","kind":"move","id":11,"to":"solved","by":"director","note":"The jars stand at the very edge now, so W+D carries him along the jetty"}
+{"at":"2026-12-30T03:17:32.604Z","kind":"move","id":30,"to":"solved","by":"director","note":"Older prints are drawn larger, so the trail shows farther away"}
