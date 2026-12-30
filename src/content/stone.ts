@@ -13,9 +13,12 @@ const IRON: Paint = { color: 0x7c848e, mat: Mat.steel, gloss: 0.5 };
 const ROPE: Paint = { color: 0xb59a5e, mat: Mat.straw };
 
 /** A bridge of living rock from wall to wall, with stone teeth hanging from it. */
-export function arch(b: MeshBuilder, from: readonly [number, number, number], to: readonly [number, number, number], rise: number, r: number, rng: Rng, color: number): void {
+export function arch(b: MeshBuilder, h: H, from: readonly [number, number, number], to: readonly [number, number, number], rise: number, r: number, rng: Rng, color: number): void {
   const [p, q] = [V(...from), V(...to)];
   const across = V(q.z - p.z, 0, p.x - q.x).normalize();
+  // Both ends go on until the cliff has swallowed them.
+  const out = V(p.x - q.x, 0, p.z - q.z).normalize().multiplyScalar(0.5);
+  for (const [end, s] of [[p, 1], [q, -1]] as const) for (let i = 0; i < 24 && h(end.x, end.z) < end.y + r * 2.2; i++) end.addScaledVector(out, s);
   const paint: Paint = { color, mat: Mat.rock, variant: 0.5, gloss: 0.15 };
   const s = rng.range(0, 9);
   const on = (t: number): THREE.Vector3 => p.clone().lerp(q, t).add(V(0, rise * (1 - (2 * t - 1) ** 2), 0)).addScaledVector(across, Math.sin(t * 5 + s) * 0.9);
@@ -90,6 +93,12 @@ export function thrower(b: MeshBuilder, solids: Solids, x: number, y: number, z:
   b.blob(V(0, 0.32, 2.5), V(0.3, 0.28, 0.3), { color: 0x7d796f, mat: Mat.rock }, 8);
   b.place(null);
   solids.add({ kind: 'box', x, z, turn, hx: 1.1, hz: 2, y0: y - 0.5, y1: y + 2.9 });
+}
+
+/** A plain post for a line to hang from. */
+export function post(b: MeshBuilder, solids: Solids, x: number, y: number, z: number, up: number): void {
+  b.tube([{ c: V(x, y - 0.2, z), rx: 0.065, rz: 0.065 }, { c: V(x, y + up, z), rx: 0.05, rz: 0.05 }], TIMBER, { sides: 8, capEnd: true });
+  solids.add({ kind: 'round', x, z, r: 0.08, y0: y - 0.2, y1: y + up, thin: true });
 }
 
 /** Saddles over a rail, one behind the other, on a bed of hay. */

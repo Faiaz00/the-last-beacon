@@ -43,10 +43,12 @@ async function walk(from, last) {
   const state = () => page.evaluate(async () => {
     const { opened, goal, LINE, turn } = await import('/src/game/goals.ts');
     const { play } = window.beacon; const j = play.journey; const m = play.world.player.mover;
+    // This walks the story, it does not fight it: nobody can hurt him here.
+    if (!play.fight.player.dead) play.fight.player.health = 1e6;
     return { place: play.roam.place.id, x: m.x, z: m.z, goal: LINE[turn(j)]?.step.text ?? null, open: [...opened(j)], prompt: play.hud.prompt?.text ?? null, lit: j.lit, phase: play.bout.phase, camps: play.bout.camps.map((c, n) => `${n}${play.bout.cleared.has(n) ? 'x' : ''}:${c.who.filter((w) => !play.fight.fighters[w.enemy + 1].away).length}`).join(' '), talking: !!play.hud.speech };
   });
   const put = (x, z, h) => page.evaluate(([x, z, h]) => { const { play } = window.beacon; play.world.player.mover.place(x, z, h); play.rig.yaw = h; play.pilot.target = null; }, [x, z, h]);
-  const fell = (camps) => page.evaluate((list) => { const { play } = window.beacon; play.fight.player.health = play.fight.player.kind.health; play.bout.camps.forEach((c, n) => { if (list ? list.includes(n) : !c.tower && !c.needs) for (const w of c.who) { const f = play.fight.fighters[w.enemy + 1]; if (!f.away && !f.kept) { f.health = 0; f.away = true; } } }); }, camps);
+  const fell = (camps) => page.evaluate((list) => { const { play } = window.beacon; play.fight.player.health = 1e6; play.bout.camps.forEach((c, n) => { if (list ? list.includes(n) : !c.tower && !c.needs) for (const w of c.who) { const f = play.fight.fighters[w.enemy + 1]; if (!f.away && !f.kept) { f.health = 0; f.away = true; } } }); }, camps);
   const fail = (what, note) => { console.log('FAIL', what, JSON.stringify(note)); problems.push(what); };
   const until = async (what, ok, ms = 7000) => { const end = Date.now() + ms; let s; do { s = await state(); if (ok(s)) return s; await wait(150); } while (Date.now() < end); fail(what, s); return s; };
   /** Goes near something from a side where he can stand and is offered it. */

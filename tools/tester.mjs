@@ -23,7 +23,7 @@
 //   film name 6 900      six small pictures over so many ms on one sheet, to judge a movement; keys set with `down` go on
 //   state                everything about where he stands        near       people, finds, chests, towers, exits, enemies, works close by
 //   put x z [degrees]    sets him down somewhere (not a move a player has)     quiet   nobody hunts him any more
-//   bow                  gives him the bow and 24 arrows, as the gold chest in the harbour tower does; archers then stand in their places (4 draws it)
+//   bow                  gives him the bow and 24 arrows, as the gold chest in the harbour tower does; archers then stand in their places (3 draws it)
 //   give bronzeKey       gives him a key (or goldKey)
 //   open ?query          loads another page of the game, for example  open new&at=cape
 import { chromium } from '@playwright/test';
@@ -193,7 +193,7 @@ function hands() {
         enemies: p.fight.fighters.slice(1).filter((f) => !f.dead && !f.away).map((f) => ({ who: name(f), health: Math.round(f.health), aware: f.aware, ...how(f) })), falls: (p.world.def.falls ?? []).map(how),
       };
     },
-    bow() { const p = play(); const k = me().pack; k.found.add('bow'); k.arrows = 24; p.world.dress(k.gear.armour, true); p.bout.arm(true); },
+    bow() { const p = play(); const k = me().pack; k.found.add('bow'); k.arrows = 24; p.world.dress(k.gear.armour, k.arms); p.bout.arm(true); },
     give(k) { me().pack.keys[k]++; },
     put(x, z, deg) { const p = play(); const h = deg === undefined ? me().mover.heading : (deg * Math.PI) / 180; me().mover.place(x, z, h); p.rig.yaw = h; p.pilot.target = null; p.look(); last = null; },
     quiet() { const p = play(); p.roam?.place.camps.forEach((_, n) => (p.journey.clear(p.roam.place.id, n), p.bout.cleared.add(n))); for (const f of p.fight.fighters.slice(1)) f.away = true; p.bout.phase = 'over'; },

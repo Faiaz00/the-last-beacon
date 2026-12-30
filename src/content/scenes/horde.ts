@@ -4,7 +4,7 @@ import type { TreeSpot } from '../../world/trees';
 import { barrel, barricade, basket, bucket, campFire, cart, clothLine, felt, hearth, log, rag, sheaf, spearRack, table, target, warDrum } from '../details';
 import type { Dressing } from '../dressing';
 import { bannerCloth, bannerPole, crate, fence, FIELD_GRASS, landNoise, PAMPAS, PINE, rock } from '../kit';
-import { saddles } from '../stone';
+import { post, saddles } from '../stone';
 
 /** The three heaps of saddles and hay, and how they lie. */
 export const TACK = [[-13.2, 7.8, 0.5], [13.4, 3.4, -0.4], [6.6, -16.4, 0.2]] as const;
@@ -83,6 +83,8 @@ export const HORDE: Dressing = {
     for (const [x, z, t] of [[-6, 3.2, 0.9], [-9, 0.4, -0.4], [6, -1.2, 0.8], [8.8, -3.8, -0.6], [2.6, 16.6, 1.3], [-10.8, -7.2, 0.4]] as const) log(b, solids, x, h(x, z), z, t, 1.8, 0.2, rng, false);
     for (const [x, z, t, s] of [[-7.6, 10.6, 0.5, 1], [10.6, 8.6, -0.6, 1], [-8, -16.4, 0.2, 0]] as const) spearRack(b, solids, x, h(x, z), z, t, 2.2, !!s);
     for (const [x, z, s] of [[-6.2, -10.8, 1.3], [6.2, -10.8, 1.3]] as const) warDrum(b, solids, x, h(x, z), z, x < 0 ? 0.5 : -0.5, s);
+    post(b, solids, -10.4, h(-10.4, 12.6), 12.6, 2.6);
+    post(b, solids, -15.4, h(-15.4, 3.2), 3.2, 2.5);
     table(b, solids, 11, h(11, 0), 0, 0.3);
     table(b, solids, -12.6, h(-12.6, 2.4), 2.4, -0.3);
     cart(b, solids, 16.6, h(16.6, 11.8), 11.8, 0.9, { load: 'straw' });

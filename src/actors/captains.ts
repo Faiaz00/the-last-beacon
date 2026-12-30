@@ -101,7 +101,7 @@ function buildDorben(): Body {
   const steel = iron(0x98a2ad, 0.75);
   bareTorso(b, [[0.88, 0.196, 0.19], [1.0, 0.2, 0.205], [1.12, 0.202, 0.206], [1.27, 0.222, 0.19], [1.39, 0.208, 0.154], [1.46, 0.14, 0.112], [1.5, 0.092, 0.084]], skin, 0.5);
   // An open coat: two fronts and a back, heavy with salt.
-  torso(b, [[0.9, 0.214, 0.21], [1.05, 0.216, 0.217], [1.2, 0.224, 0.21], [1.33, 0.23, 0.186], [1.43, 0.19, 0.142]], tar, 30, 2.5, (t) => (Math.abs(t < 0.5 ? t : t - 1) < 0.055 ? 0.9 : 1));
+  torso(b, [[0.9, 0.214, 0.21], [1.05, 0.216, 0.217], [1.2, 0.232, 0.224], [1.33, 0.238, 0.204], [1.43, 0.202, 0.158]], tar, 30, 2.5, (t) => (Math.abs(t < 0.5 ? t : t - 1) < 0.055 ? 0.9 : 1));
   b.bind(Bone.chest);
   b.tube([ring(1.4, 0.226, 0.18), ring(1.45, 0.226, 0.178), ring(1.505, 0.148, 0.128)], fur(0x8a8378), { sides: 28, shape: (t, a) => 1 + 0.07 * Math.sin(t * TAU * 13 + a * 5) });
   arms(b, skin, 1.46);
@@ -435,7 +435,7 @@ function buildBayan(): Body {
   buckle(b, 1.0, 0.176, 0.046, gold, blue);
   pouch(b, 0.62, 0.05, leather(0x4a3020), blue, gold, 0.92);
   throat(b, scales, gold);
-  face(b, skin, { head: [0.99, 1.02, 1], eye: 1, slant: 0.12, brows: 1.3, neck: 1.1, nose: 1.15, moustache: 0x14100e, beard: 0x14100e, broad: 1.06, age: 0.35, stern: 0.9, paint: { color: 0x2f4fa0, how: 'chin' } });
+  face(b, skin, { head: [0.99, 1.02, 1], eye: 1, slant: 0.12, brows: 1.3, neck: 1.1, nose: 1.15, moustache: 0x14100e, beard: 0x14100e, broad: 1.06, age: 0.35, stern: 0.9 });
   // The wolf: its face over his brow, its forelegs knotted on his chest.
   b.bind(Bone.head);
   b.tube([ring(1.6, 0.112, 0.116, -0.03), ring(1.68, 0.116, 0.126, -0.018), ring(1.76, 0.11, 0.122, -0.006), ring(1.82, 0.078, 0.092, 0.002), ring(1.85, 0.02, 0.026, 0)], wolf, { sides: 26, arc: [0.38, 1.12], shape: (t, a) => 1 + 0.05 * Math.sin(t * TAU * 11 + a * 6) });

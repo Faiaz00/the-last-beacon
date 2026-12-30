@@ -79,7 +79,9 @@ describe('work', () => {
       const called = j.called(id, new Set());
       if (w.camp !== undefined) {
         expect(p.camps[w.camp]!.waits, `${id} ${w.text}`).toBe(true);
-        expect(called).toContain(w.camp);
+        // Ships burn in any order, the alarms come in theirs.
+        expect(called).toEqual([w.kind === 'burn' ? p.works!.find((o) => o.kind === 'burn')!.camp : w.camp]);
+        expect(j.summons(id, i)).toBe(called[0]);
       } else expect(called).toEqual([]);
     });
   });

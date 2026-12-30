@@ -53,7 +53,7 @@ const BOW_BACK = { grip: V(0.03, -0.02, -0.215), along: V(0.5, 0.86, -0.04), edg
 export const BACK: Partial<Record<Arms, typeof BOW_BACK>> = {
   bow: BOW_BACK,
   spear: { grip: V(0.0, -0.05, -0.245), along: V(-0.42, 0.9, -0.05), edge: V(0, -0.05, -1) },
-  great: { grip: V(-0.27, 0.3, -0.235), along: V(0.52, -0.86, -0.02), edge: V(-0.86, -0.52, 0) },
+  great: { grip: V(-0.27, 0.3, -0.3), along: V(0.52, -0.86, -0.02), edge: V(-0.86, -0.52, 0) },
   club: { grip: V(-0.27, 0.27, -0.25), along: V(0.5, -0.87, 0.02), edge: V(0, 0.05, -1) },
 };
 const onBack = ({ grip, along, edge }: typeof BOW_BACK): THREE.Matrix4 => {

@@ -8,7 +8,7 @@ import { rampart, thrower } from '../stone';
 
 /** The two machines, and which way they throw. */
 export const THROWERS = [[-6.4, -9.8, 2.2], [7.2, 9.4, 1.9]] as const;
-const BANNERS = [[-15, 6.6], [-15, -0.2], [14.8, -7.4], [14.8, -0.6]] as const;
+const BANNERS = [[-14.2, 10.4], [-14.2, 1.8], [14.2, -5.8], [14.2, 4.4]] as const;
 const FIRES = [[-4.6, 4.6], [5.4, -9.4], [-21.6, 4.6]] as const;
 const road = (x: number): number => 3.4 - x * 0.24 + Math.sin(x * 0.2) * 1.1;
 

@@ -155,13 +155,21 @@ export class Journey implements Facts {
   work(p: PlaceId, i: number): void {
     this.taken.add(`work:${p}:${i}`);
   }
+  /** Who comes for the work he has just done. Ships burn in any order, the alarms still come in theirs. */
+  summons(p: PlaceId, i: number): number | undefined {
+    const works = PLACES[p].works!;
+    if (works[i]!.kind !== 'burn') return works[i]!.camp;
+    const fires = works.flatMap((w, n) => (w.kind === 'burn' ? [n] : []));
+    return works[fires[fires.filter((n) => this.worked(p, n)).length - 1]!]?.camp;
+  }
   /** Who came because of that and is still there. */
   called(p: PlaceId, cleared: ReadonlySet<number>): number[] {
     const { works, camps } = PLACES[p];
     // Once the wood has caught, whoever is next is on the hill.
     const next = this.taken.has('did:spark') && !this.lit ? camps.findIndex((c, i) => c.stand && !cleared.has(i)) : -1;
+    let fires = (works ?? []).filter((w, i) => w.kind === 'burn' && this.worked(p, i)).length;
     return [...(next < 0 ? [] : [next]), ...(works ?? []).flatMap((w, i) => {
-      if (!this.worked(p, i)) return [];
+      if (w.kind === 'burn' ? fires-- <= 0 : !this.worked(p, i)) return [];
       let c = w.camp;
       while (c !== undefined && cleared.has(c)) c = camps[c]!.then;
       return c === undefined ? [] : [c];
@@ -178,6 +186,16 @@ export class Journey implements Facts {
   }
   get bosses(): number {
     return BOSSES.filter((p) => this.bossDown(p)).length;
+  }
+  /** Every leader he has beaten, the three captains among them. */
+  get leaders(): { down: number; all: number } {
+    const all = PLACE_IDS.flatMap((p) => PLACES[p].camps.flatMap((c, i) => (c.boss ? [!!this.cleared.get(p)?.has(i)] : [])));
+    return { down: all.filter(Boolean).length, all: all.length };
+  }
+  /** Groups that still stand there. Archers only come for a man with a bow. */
+  left(p: PlaceId): number {
+    const bow = !!this.bag?.found?.includes('bow');
+    return PLACES[p].camps.filter((c, i) => !this.cleared.get(p)?.has(i) && (!c.needs || bow)).length;
   }
   /** Boats with somebody to row them: more for every path that is safe and everyone he spoke to. */
   get boats(): number {

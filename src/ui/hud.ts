@@ -121,7 +121,7 @@ export class Hud {
     bout.events.on('cleared', ({ camp }) => void (camp.farewell && this.say('Toma', camp.farewell, 3.5)));
     // The last words of a captain, before Toma answers them.
     events.on('dead', ({ who }) => {
-      const last = who.team ? bout.camps.find((c) => c.last && c.who.some((w) => fight.fighters[w.enemy + 1] === who))?.last : undefined;
+      const last = who.team ? bout.camps.find((c) => c.last && fight.fighters[c.who[0]!.enemy + 1] === who)?.last : undefined;
       if (last) this.say(who.kind.name, last, 5);
     });
   }
@@ -218,9 +218,12 @@ export class Hud {
     const ink: Ink = !me.pack!.arrows ? 'red' : full ? 'gold' : 'paper';
     const r = Math.round(3 + 4 * (1 - a.pull));
     const side = Math.round(r * WIDE);
+    // Darkness round every stroke, so that it can be seen on snow, straw and leaves.
+    for (const from of [x - side - 5, x + side - 1]) for (const row of [y - 2, y, y - 1]) text.write(from, row, '      ', ink, 1, 0.8);
+    for (const from of [y - r - 4, y + r - 2]) for (let i = 0; i < 5; i++) text.write(x - 2, from + i, '    ', ink, 1, 0.8);
     for (const from of [x - side - 4, x + side]) text.write(from, y - 1, '====', ink, 1, 0.9);
     for (const from of [y - r - 3, y + r - 1]) for (let i = 0; i < 3; i++) text.write(x - 1, from + i, 'HH', ink, 1, 0.9);
-    text.write(x - 1, y - 1, head ? '*' : a.mark ? 'o' : '.', a.covered ? 'dim' : head ? 'yellow' : a.mark ? 'gold' : ink, 2, 0.5);
+    text.write(x - 1, y - 1, head ? '*' : a.mark ? 'o' : '+', a.covered ? 'dim' : head ? 'yellow' : a.mark ? 'gold' : ink, 2, 0.95);
     // Four strokes say that it struck, gold ones that it struck a head.
     const t = fresh.struck;
     if (t < 0.4) for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) for (let i = 0; i < (this.gold ? 4 : 2); i++) text.write(x + Math.round(sx * (3 + i + t * 6) * WIDE), y + Math.round(sy * (3 + i + t * 6)), sx * sy > 0 ? '\\' : '/', this.gold ? 'yellow' : 'paper', 1, 0.3);

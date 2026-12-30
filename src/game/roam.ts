@@ -45,7 +45,7 @@ export class Roam {
   readonly finds: Finds;
   readonly chests: Chests;
   /** What is still on its way out of a chest. */
-  private spill: { at: number; act: () => void }[] = [];
+  private spill: { at: number; act: () => void; own?: () => void }[] = [];
   private clock = 0;
   /** The last man struck out of the dark, and where the last one fell. */
   private struck: Fighter | null = null;
@@ -190,10 +190,19 @@ export class Roam {
     return this.people.find((p) => p.person === this.said?.person)?.actor ?? null;
   }
 
+  /** Puts it into his bag, once. The sight of it may come later. */
+  private settle(s: { own?: () => void }): void {
+    const { own } = s;
+    delete s.own;
+    own?.();
+  }
+
   /** Writes down where he is and what he has. */
   keep(): void {
     const { journey } = this;
     const p = this.fight.player;
+    // What still flies towards him is his already.
+    for (const s of this.spill) this.settle(s);
     journey.health = p.dead ? p.kind.health : p.health;
     journey.bag = p.pack!.data(p.arms);
     journey.save();
@@ -303,7 +312,7 @@ export class Roam {
 
   private refusal(): string[] {
     const { journey } = this;
-    if (!journey.bossDown('cape')) return ['Dry, and stacked well. He left this one standing for me.', 'A hundred riders would put it out before Iki sees it. The riders first. Then Arslan.'];
+    if (!journey.bossDown('cape')) return ['Dry, and stacked well. He left this one standing for me.', journey.bossDown('horde') ? 'Arslan would see it from his cape before Iki does. Him first.' : 'A hundred riders would put it out before Iki sees it. The riders first. Then Arslan.'];
     return journey.bosses < 3 ? ['Not yet. Their captains still hold the paths.'] : ['Not yet. The thirty-one are still in their cages.'];
   }
 
@@ -366,17 +375,19 @@ export class Roam {
       const out = rng.range(0.2, 1.1 + rank * 0.3);
       bursts.add({ x: c.x, y: from, z: c.z, vx: Math.cos(a) * out, vy: rng.range(1.5, 3.6 + rank), vz: Math.sin(a) * out, life: rng.range(0.7, 1.5 + rank * 0.25), code: code(rng.pick(['*', '+', 'o', "'", '$'])), color: rng.next() < 0.6 ? r.glow : GOLD, size: rng.range(0.07, 0.12), drag: 1.1, gravity: 4, glow: true, delay: SPILL + rng.range(0, 0.25) }, this.world.time);
     }
-    const next = (after: number, act: () => void): void => void this.spill.push({ at: this.clock + SPILL + after, act });
-    next(0.1, () => this.earn(got.coins, c.x, from, c.z));
+    const next = (after: number, act: () => void, own?: () => void): void => void this.spill.push({ at: this.clock + SPILL + after, act, own });
+    next(0.1, () => this.shower(this.worth(got.coins), c.x, from, c.z), () => void (pack!.coins += this.worth(got.coins)));
+    const fits: boolean[] = [];
     got.items.forEach((what, i) => next(0.5 + i * 0.55, () => {
       // What does not fit in his bag stays beside the chest.
-      if (pack!.add(what)) hud.pop(what, { to: 'food' });
+      if (fits[i]) hud.pop(what, { to: 'food' });
       else this.finds.drop(what, c.x + Math.sin(c.def.turn) * 0.9, c.y, c.z + Math.cos(c.def.turn) * 0.9);
       this.events.emit('take', { what });
-      this.keep();
-    }));
-    next(0.35, () => this.arrows(3 + rank, c.x, from, c.z));
-    if (got.prize) next(0.6 + got.items.length * 0.55, () => this.award(got.prize!));
+    }, () => void (fits[i] = pack!.add(what))));
+    let shafts = 0;
+    next(0.35, () => shafts && this.fight.events.emit('gather', { at: new THREE.Vector3(c.x, from, c.z), n: shafts }), () => void (shafts = pack!.found.has('bow') ? pack!.gather(3 + rank) : 0));
+    const { prize } = got;
+    if (prize) next(0.6 + got.items.length * 0.55, () => this.award(prize), () => this.own(prize));
     this.keep();
   }
 
@@ -387,17 +398,24 @@ export class Roam {
     this.fight.events.emit('gather', { at: new THREE.Vector3(x, y, z), n });
   }
 
+  /** Something there is only one of goes into his bag. A bow comes with arrows. */
+  private own(p: Prize): void {
+    const pack = this.fight.player.pack!;
+    if ('charm' in p) return void pack.charms.add(p.charm);
+    if (p.arms === 'bow' && !pack.found.has('bow')) pack.found.add('bow'), pack.gather(QUIVER.start);
+    pack.found.add(p.arms);
+  }
+
   /** A weapon is his from now on, and hangs on him. */
   private give(arms: Arms): void {
     const pack = this.fight.player.pack!;
-    pack.found.add(arms);
-    if (arms === 'bow') pack.gather(QUIVER.start);
+    this.own({ arms });
     // Word gets round. From now on they have bows as well.
     if (arms === 'bow') this.bout.arm(true);
     this.world.dress(pack.gear.armour, pack.arms);
   }
 
-  /** Something there is only one of. */
+  /** He sees what he has won. */
   private award(p: Prize): void {
     const me = this.fight.player;
     if ('arms' in p) {
@@ -407,7 +425,7 @@ export class Roam {
       this.hud.say(WEAPONS[p.arms].name, WEAPONS[p.arms].note, 4.5);
     } else {
       const c = CHARMS[p.charm];
-      me.pack!.charms.add(p.charm);
+      this.own(p);
       me.fit();
       this.hud.pop(p.charm);
       this.hud.say(c.name, c.note, 4.5);
@@ -418,8 +436,14 @@ export class Roam {
 
   /** Coins for him. They fly to him from where they lay. */
   private earn(sum: number, x?: number, y?: number, z?: number): void {
-    const n = Math.round(sum * (this.fight.player.pack!.charms.has('holedCoin') ? CHARMS.holedCoin.coins : 1));
+    const n = this.worth(sum);
     this.fight.player.pack!.coins += n;
+    this.shower(n, x, y, z);
+  }
+  private worth(sum: number): number {
+    return Math.round(sum * (this.fight.player.pack!.charms.has('holedCoin') ? CHARMS.holedCoin.coins : 1));
+  }
+  private shower(n: number, x?: number, y?: number, z?: number): void {
     this.hud.earned(n);
     this.events.emit('coins', { n });
     if (x === undefined) return;
@@ -495,7 +519,8 @@ export class Roam {
     world.works.finish(i);
     this.events.emit('work', { work: w, at: world.terrain.height(w.x, w.z) });
     if (w.line) this.hud.say('Toma', w.line, 4);
-    if (w.camp !== undefined) this.bout.summon(w.camp, w.kind === 'ring' ? 200 : 110);
+    const called = this.journey.summons(this.place.id, i);
+    if (called !== undefined) this.bout.summon(called, w.kind === 'ring' ? 200 : 110);
     const y = world.terrain.height(w.x, w.z);
     if (w.kind === 'ring') {
       // The sound can be seen: rings of letters run out from it.
@@ -563,7 +588,7 @@ export class Roam {
     if (this.spill.length) {
       const now = this.spill.filter((s) => s.at <= this.clock);
       this.spill = this.spill.filter((s) => s.at > this.clock);
-      for (const s of now) s.act();
+      for (const s of now) this.settle(s), s.act();
     }
     // A few quiet seconds afterwards as well, so that a farewell is no trap.
     this.quiet = this.said ? AFTER_TALK : Math.max(0, this.quiet - 1);
