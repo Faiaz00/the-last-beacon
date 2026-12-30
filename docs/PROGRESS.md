@@ -112,6 +112,7 @@
 - **Armour on enemies** (`mail` in `fighters.ts`, more with each step of `danger`): the sword alone no longer wins, which `tests/balance.test.ts` checks.
 - **Eleven bosses**: the three captains of the story, and eight more in `src/content/captains.ts` (numbers, phases) and `src/actors/captains.ts` (bodies). Moves are in `moves.ts` under knife, oar, mallet, chain, axe, heron, wall and banner. A bot that only swings wins none of these fights.
 - **Three more places**: `scenes/cave.ts`, `scenes/fort.ts`, `scenes/horde.ts`, each with its own dressing in the same file. Rock arches, pillars, ramparts, stone throwers and saddle racks are in `src/content/stone.ts`. People: Nagi, Gonza, Dol. Charms: heron feather, nail from a gate, hair of nine horses.
+- **Rounds after the new places**: about 35 findings of the testers fixed (bugs 33 to 63 on the workshop's board). Worth knowing: a weapon or strike asked for in the middle of a blow is remembered (`heed`, `eager`, `strikes` in `fighter.ts`); `Archer.steady` keeps the aiming view through a hit, `relax` keeps the arrow when a page opens; a captain out of reach throws stones (`besiege` in `brain.ts`, `SIEGE`); a road ends along its whole width (`passed` in `places.ts`); a great chest's prize is his when the lid opens (`Roam.keep`).
 
 ## Measured on the M4 at 1920 x 1080
 | Shot | Cells moved in 1 s | Changed with time frozen | Shimmer while turning | Frame |
