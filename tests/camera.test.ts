@@ -146,3 +146,27 @@ describe('the view in a fight', () => {
     expect(run(60)).toBeLessThan(3.4);
   });
 });
+
+describe('the view in a talk', () => {
+  it.each([
+    ['in the open', 0, 0, 0],
+    ['with a wall behind him', 0, 1, 0],
+    ['with a house at his shoulder', 0, 0, 1],
+    ['when he comes from above', 0.5, 0, 0],
+  ])('shows the face of the other one %s', (_, pitch, wall, house) => {
+    const solids = new Solids({ height: () => 0 });
+    if (wall) solids.add({ kind: 'box', x: 0, z: -1.6, turn: 0, hx: 4, hz: 1, y0: 0, y1: 3.2 });
+    if (house) solids.add({ kind: 'box', x: -2, z: -1.4, turn: 0, hx: 1.2, hz: 2, y0: 0, y1: 3.2 });
+    const rig = new CameraRig(solids);
+    const at = new THREE.Vector3();
+    rig.reset({ at, heading: 0, speed: 0 });
+    rig.pitch = pitch;
+    rig.mode = 'talk';
+    for (let i = 0; i < 100; i++) rig.update(1 / 60, { at, heading: 0, speed: 0 }, new THREE.Vector3(0, 0, 1.5));
+    rig.camera.updateMatrixWorld();
+    const face = new THREE.Vector3(0, 1.5, 1.5).project(rig.camera);
+    expect(Math.abs(face.x)).toBeLessThan(0.7);
+    expect(Math.abs(face.y)).toBeLessThan(0.7);
+    expect(face.z).toBeLessThan(1);
+  });
+});

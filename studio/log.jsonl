@@ -126,3 +126,12 @@
 {"at":"2026-12-30T00:23:59.382Z","kind":"move","id":30,"to":"fixing","by":"director"}
 {"at":"2026-12-30T00:26:32.849Z","kind":"bug","who":"story","title":"Whoever talks to Toma often has no head in the picture, cut by the upper edge","place":"harbour","where":"-5.8, 6","bad":"annoys","how":"walk up to Goro, Ise or Tatsu; tap e; wait 2500. Goro -5.8 6, Ise -4.9 -8.6, Tatsu 4.9 6. From -5 -9.3 Ise is framed well","seen":"4 of 7, three people","shot":"1798590392735-story.jpg"}
 {"at":"2026-12-30T00:26:33.041Z","kind":"bug","who":"story","title":"Spoken to again, people greet Toma as a stranger and say it all once more","place":"village","where":"-4.9, -8.6","bad":"annoys","how":"talk to Tatsu, Kiku or Ise to the end; tap e again. Ise even sends him to Kiku when he has just been there","seen":"3 of 3 people","shot":"1798590392931-story.jpg"}
+{"at":"2026-12-30T00:27:56.998Z","kind":"move","id":23,"to":"solved","by":"director","note":"Real 3D billows for as long as the men cough"}
+{"at":"2026-12-30T00:27:57.028Z","kind":"move","id":24,"to":"solved","by":"director","note":"The sign shows B"}
+{"at":"2026-12-30T00:27:57.058Z","kind":"move","id":25,"to":"solved","by":"director","note":"The opening around the watched man is much narrower"}
+{"at":"2026-12-30T00:27:57.088Z","kind":"move","id":26,"to":"solved","by":"director","note":"The view knows higher eaves now"}
+{"at":"2026-12-30T00:27:57.119Z","kind":"move","id":27,"to":"solved","by":"director","note":"Digits landed in the wrong cells, fixed for all pages"}
+{"at":"2026-12-30T00:27:57.146Z","kind":"move","id":28,"to":"solved","by":"director","note":"Rope and papers move in the wind"}
+{"at":"2026-12-30T00:27:57.174Z","kind":"move","id":30,"to":"solved","by":"director","note":"Footprints in snow and sand"}
+{"at":"2026-12-30T00:28:01.306Z","kind":"move","id":31,"to":"fixing","by":"director"}
+{"at":"2026-12-30T00:28:01.337Z","kind":"move","id":32,"to":"fixing","by":"director"}

@@ -56,6 +56,9 @@ export class CameraRig {
   fighting = false;
   /** How far round it has gone for that, in radians. */
   private round = 0;
+  /** In a talk: which shoulder the view looks over, 1 or -1, and how far it has turned to the other face. */
+  private side = 0;
+  private face = 0;
   /** Share of the usual distance he wants to be seen from. */
   reach = 1;
 
@@ -177,6 +180,14 @@ export class CameraRig {
     this.pitch = clamp(this.pitch + dy, VIEW.minPitch, VIEW.maxPitch);
   }
 
+  /** The shoulder with more room behind it. */
+  private better(aim: number, want: ViewSetting): number {
+    const { x, y, z } = this.spot;
+    const room = (by: number): number => this.solids.clear(x, y + want.up, z, x - Math.sin(aim + by) * want.distance, y + want.up, z - Math.cos(aim + by) * want.distance, VIEW.radius);
+    const swing = want.swing ?? 0;
+    return room(-swing) > room(swing) + 0.12 ? -1 : 1;
+  }
+
   update(dt: number, s: Subject, target: THREE.Vector3 | null): void {
     const { now, camera } = this;
     const want = VIEWS[this.mode];
@@ -209,7 +220,9 @@ export class CameraRig {
       const gap = Math.hypot(dx, dz);
       this.nudge.x *= Math.exp(-1.6 * dt);
       this.nudge.y *= Math.exp(-1.6 * dt);
-      const aim = Math.atan2(dx, dz) + now.swing + this.nudge.x + this.round;
+      if (this.mode !== 'talk') this.side = 0;
+      else if (!this.side) this.side = this.better(Math.atan2(dx, dz), want);
+      const aim = Math.atan2(dx, dz) + now.swing * (this.side || 1) + this.nudge.x + this.round;
       this.yaw = wrap(this.yaw + wrap(aim - this.yaw) * (1 - Math.exp(-6.5 * dt)));
       this.pitch = damp(this.pitch, want.pitch + this.nudge.y, 5, dt);
       extra = clamp((gap - 2.6) * 0.32, 0, 2.6);
@@ -259,7 +272,7 @@ export class CameraRig {
     camera.position.lerpVectors(head, this.want, Math.max(0.06, k));
     // Hardly any room behind him: up over his head, looking down past him.
     const room = k * head.distanceTo(this.want);
-    const lift = this.wall ? 0 : this.fighting ? 1 - smooth(1.1, 2.5, room) : 1 - smooth(0.7, 1.7, room);
+    const lift = this.wall || this.side ? 0 : this.fighting ? 1 - smooth(1.1, 2.5, room) : 1 - smooth(0.7, 1.7, room);
     this.over = damp(this.over, lift, 9, dt);
     // He must stay in the picture, so it climbs until it looks down on him.
     let rise = 0.42;
@@ -290,6 +303,14 @@ export class CameraRig {
       const down = Math.atan2(camera.position.y - this.spot.y - 0.9, Math.max(0.2, (this.spot.x - camera.position.x) * sx + (this.spot.z - camera.position.z) * sz + 1));
       const t = lerp(Math.asin(clamp((camera.position.y - this.want.y) / camera.position.distanceTo(this.want), -1, 1)), Math.min(1.15, down), this.over);
       this.want.set(camera.position.x + sx * Math.cos(t), camera.position.y - Math.sin(t), camera.position.z + sz * Math.cos(t));
+    }
+    // Two people talk: whatever pushed the view about, it looks the other one in the face.
+    this.face = damp(this.face, this.side ? 1 : 0, 6, dt);
+    if (this.face > 0.01) {
+      this.want.sub(camera.position).normalize();
+      const [fx, fy, fz] = [lerp(this.foe.x, this.spot.x, 0.16) - camera.position.x, this.foe.y + VIEW.face - camera.position.y, lerp(this.foe.z, this.spot.z, 0.16) - camera.position.z];
+      const far = Math.max(0.1, Math.hypot(fx, fy, fz));
+      this.want.set(lerp(this.want.x, fx / far, this.face), lerp(this.want.y, fy / far, this.face), lerp(this.want.z, fz / far, this.face)).add(camera.position);
     }
     camera.lookAt(this.want);
     camera.fov = now.fov + (1 - k) * 6 + this.zoom;

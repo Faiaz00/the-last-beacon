@@ -65,7 +65,7 @@ export class Roam {
   private open: ReadonlySet<PlaceId>;
   private hindered = -999;
   /** The conversation he is in. */
-  private said: { person: Person; passing: boolean; lines: { who: string; text: string }[]; at: number } | null = null;
+  private said: { person: Person; passing: boolean; heard: string; lines: { who: string; text: string }[]; at: number } | null = null;
 
   constructor(readonly place: Place, private readonly world: World, private readonly fight: Fight, private readonly bout: Bout, private readonly journey: Journey, private readonly hud: Hud, private readonly bursts: Bursts) {
     this.me = world.player;
@@ -421,9 +421,14 @@ export class Roam {
   }
 
   private speak(person: Person): void {
-    const talk = person.talk.find((t) => !t.when || t.when(this.journey))!;
+    const i = person.talk.findIndex((t) => !t.when || t.when(this.journey));
+    const talk = person.talk[i]!;
     this.me.mover.putAway();
-    this.said = { person, passing: !!talk.passing, at: 0, lines: talk.lines.map(([who, text]) => ({ who, text: typeof text === 'string' ? text : text(this.journey) })) };
+    const lines = talk.lines.map(([who, text]) => ({ who, text: typeof text === 'string' ? text : text(this.journey) }));
+    // Nobody tells him the same thing twice. They only say once more what matters.
+    const heard = `said:${this.place.id}:${person.who}:${i}`;
+    const old = !talk.passing && this.journey.taken.has(heard);
+    this.said = { person, passing: !!talk.passing, heard, at: 0, lines: old ? [talk.again ? { who: person.name, text: talk.again } : lines.filter((l) => l.who !== 'Toma').at(-1)!] : lines };
     this.show();
     this.events.emit('talk', { person });
   }
@@ -439,7 +444,9 @@ export class Roam {
     this.said = null;
     const { person } = s;
     const key = `met:${person.who}`;
-    if (s.passing || this.journey.taken.has(key)) return;
+    if (s.passing) return;
+    this.journey.taken.add(s.heard);
+    if (this.journey.taken.has(key)) return this.keep();
     this.journey.taken.add(key);
     if (person.gift) {
       this.fight.player.pack!.add(person.gift);

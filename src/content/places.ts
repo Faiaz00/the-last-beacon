@@ -78,6 +78,8 @@ export interface Talk {
   passing?: true;
   when?: (f: Facts) => boolean;
   lines: readonly (readonly [who: string, text: string | ((f: Facts) => string)])[];
+  /** What is said when he has heard it all before. Without it, the last thing they told him. */
+  again?: string;
 }
 export interface Person {
   who: Who;
@@ -183,7 +185,7 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'hana', name: 'Hana', x: 3.8, z: 13.2, heading: -2.6, gift: 'riceBall', after: true,
         talk: [
           { when: (f) => f.lit, lines: [['Hana', 'They can see that from the far shore. Good. Let them wonder who is cooking.']] },
-          { lines: [['Hana', 'Three of them on one rope. An old woman, a fisherman and a small girl.'], ['Toma', 'Where to?'], ['Hana', 'Up the water, to the falls. Take this with you. It is not a gift, you look like a rake.']] },
+          { lines: [['Hana', 'Three of them on one rope. An old woman, a fisherman and a small girl.'], ['Toma', 'Where to?'], ['Hana', 'Up the water, to the falls. Take this with you. It is not a gift, you look like a rake.']], again: 'Up the water, to the falls. The girl is the smallest one.' },
         ],
       },
     ],
@@ -236,7 +238,7 @@ export const PLACES: Record<PlaceId, Place> = {
           { when: (f) => f.lit, lines: [['Ise', 'So that is what it looks like.'], ['Ise', 'I had imagined it smaller.']] },
           { when: (f) => f.bosses >= 3, lines: [['Ise', 'All three. And you still stand like a man waiting to be told off.'], ['Ise', 'Go and light it. Nobody is stopping you now but you.']] },
           { when: (f) => f.shadow > 45 && f.bosses > 0, lines: [['Ise', 'You move better. You look worse.'], ['Toma', 'You taught me the first part.'], ['Ise', 'I dive for shells. The second part was already in the basket.']] },
-          { lines: [['Ise', 'So you are the one from the signal fire. We waited for it all morning.'], ['Toma', 'I left it. I wanted to fight beside my lord.'], ['Ise', 'And now they sail on to Iki, and nobody there knows. There is one beacon left. Light that one.'], ['Ise', 'Speak to Kiku first. She has a plan for the people here.']] },
+          { lines: [['Ise', 'So you are the one from the signal fire. We waited for it all morning.'], ['Toma', 'I left it. I wanted to fight beside my lord.'], ['Ise', 'And now they sail on to Iki, and nobody there knows. There is one beacon left. Light that one.'], ['Ise', 'Speak to Kiku first. She has a plan for the people here.']], again: 'Kiku counts boats. I count days. Go.' },
         ],
       },
       {
