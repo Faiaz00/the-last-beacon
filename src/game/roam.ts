@@ -102,6 +102,8 @@ export class Roam {
         const boss = !!who.kind.phases;
         if (!boss && this.rng.next() > DROP_CHANCE) return;
         const roll = this.rng.next();
+        // Whoever throws clay pots has other things in his bag.
+        if (kind === 'thrower') return this.finds.drop('smoke', who.x, who.mover.y, who.z);
         this.finds.drop(boss || roll < 0.18 ? 'salve' : roll < 0.45 ? 'gourd' : 'riceBall', who.x + this.rng.range(-0.5, 0.5), who.mover.y, who.z + this.rng.range(-0.5, 0.5));
       }),
       bout.events.on('cleared', ({ index }) => {

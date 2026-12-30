@@ -24,6 +24,7 @@ const SKILL = 6;
 const BLADE = { health: 0.46, ward: 0.46 } as const;
 const FOOD = { r: 7, y: 109, right: 16 } as const;
 const PURSE = { y: 109, right: 38, half: 6 } as const;
+const POUCH = { y: 111, right: 59, r: 4.2 } as const;
 /** The next steps of the journey, at the top left. */
 const GOALS = { x: 6, y: 5, row: 3 } as const;
 /** So many good parries and dodges until he is trusted to know the buttons. */
@@ -183,6 +184,7 @@ export class Hud {
     this.heads(dt, camera, target);
     this.own(dt, target);
     this.carried(dt);
+    this.pouch();
     this.boss();
     if (!this.quiet) this.middle(dt);
     if (!this.quiet) this.stamped(dt);
@@ -305,7 +307,7 @@ export class Hud {
     this.pops = this.pops.filter((p) => (p.age += dt) < (p.to ? 1.15 : 1.4));
     for (const p of this.pops) {
       const go = p.to ? smooth(0.55, 1.1, p.age) : 0;
-      const end = text.cols - (p.to === 'purse' ? PURSE.right : FOOD.right);
+      const end = text.cols - (p.to === 'purse' ? PURSE.right : p.what === 'smoke' ? POUCH.right : FOOD.right);
       const x = text.cols / 2 + (end - text.cols / 2) * go + (p.no ? Math.round(Math.sin(p.age * 38) * 3 * (1 - smooth(0.2, 0.6, p.age))) : 0);
       const y = 47 - 5 * smooth(0, 0.18, p.age) + (FOOD.y - 42) * go * go;
       if (p.age > 1.2 && Math.sin(p.age * 40) > 0) continue;
@@ -511,6 +513,23 @@ export class Hud {
     const sum = String(p.pack.coins);
     text.write(Math.round(cx - sum.length), y + 1, sum, got ? 'gold' : 'paper', 2, 0.84);
     if (got) text.write(cx - 4, y - 10 - Math.round((1 - this.gain.left / 2.6) * 5), `+${this.gain.n}`, 'gold', 2, 0.5);
+  }
+
+  /** Smoke balls, as soon as he has any. */
+  private pouch(): void {
+    const { text, sym, time } = this;
+    const pack = this.fight.player.pack;
+    const n = pack?.items.smoke ?? 0;
+    if (!n) return;
+    const x = text.cols - POUCH.right;
+    const { y, r } = POUCH;
+    const most = ITEMS.smoke.most;
+    // It breathes when several men are at him.
+    const wanted = this.fight.hunters().filter((f) => f.reach(this.fight.player) < 5).length > 1;
+    sym.disc(x, y, r + 0.6);
+    for (let i = 0; i < most; i++) sym.arc(x, y, r + (wanted ? 0.5 * Math.max(0, Math.sin(time * 6)) : 0), (i + 0.1) / most, (i + 0.9) / most, i < n ? '#' : '.', i < n ? (wanted ? 'gold' : 'paper') : 'dim');
+    sym.emblem(x, y - 0.4, 2.5, 'smoke', 'paper', { shade: 0.86 });
+    if (this.hints) text.write(x - 1, y - r - 5, this.input.device === 'pad' ? 'v' : 'B', wanted ? 'gold' : 'dim', 2, 0.86);
   }
 
   /** It has gone by. */

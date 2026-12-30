@@ -26,6 +26,7 @@ export const HELP: readonly (readonly Help[])[] = [
   [
     { keys: ['Tab'], pad: 'RT', sign: 'eightWinds', what: 'wheel' },
     { keys: ['R'], pad: 'RB + A', sign: 'riceBall', what: 'eat, heal' },
+    { keys: ['B'], pad: 'pad down', sign: 'smoke', what: 'smoke' },
     { keys: ['M'], pad: 'View', sign: 'mark', what: 'map' },
     { keys: ['I'], pad: 'Start', sign: 'bag', what: 'bag' },
     { keys: ['U'], pad: 'Start', sign: 'armour', what: 'upgrades' },

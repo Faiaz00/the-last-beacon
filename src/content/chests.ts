@@ -33,8 +33,8 @@ export interface RarityDef {
 }
 export const RARITIES: Record<Rarity, RarityDef> = {
   common: { name: 'Straw-tied chest', glow: [1.5, 1.35, 0.95], band: 0xd8c8a0, wood: 0x6a4a2c, key: null, coins: [10, 22], items: [['riceBall'], ['gourd'], ['riceBall', 'riceBall'], ['riceBall', 'gourd']], beam: 1.6, scale: 0.9 },
-  fine: { name: 'Blue-corded chest', glow: [0.4, 1.3, 3], band: 0x4a9cff, wood: 0x3e3a40, key: null, coins: [34, 58], items: [['salve'], ['salve', 'riceBall'], ['salve', 'gourd'], ['gourd', 'gourd', 'riceBall']], beam: 2.8, scale: 1 },
-  rare: { name: 'Violet lacquer chest', glow: [1.7, 0.5, 3.1], band: 0xb060ff, wood: 0x2c1c34, key: 'bronzeKey', coins: [70, 100], items: [['salve', 'gourd']], beam: 4.6, scale: 1.1 },
+  fine: { name: 'Blue-corded chest', glow: [0.4, 1.3, 3], band: 0x4a9cff, wood: 0x3e3a40, key: null, coins: [34, 58], items: [['salve'], ['salve', 'riceBall'], ['salve', 'gourd'], ['gourd', 'gourd', 'riceBall'], ['smoke', 'smoke'], ['smoke', 'salve']], beam: 2.8, scale: 1 },
+  rare: { name: 'Violet lacquer chest', glow: [1.7, 0.5, 3.1], band: 0xb060ff, wood: 0x2c1c34, key: 'bronzeKey', coins: [70, 100], items: [['salve', 'gourd', 'smoke']], beam: 4.6, scale: 1.1 },
   relic: { name: 'Chest of the last watch', glow: [3.2, 1.7, 0.35], band: 0xffb030, wood: 0x5a1612, key: 'goldKey', coins: [140, 190], items: [['salve', 'salve']], beam: 7.5, scale: 1.25 },
 };
 

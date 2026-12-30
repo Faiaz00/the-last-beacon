@@ -37,10 +37,10 @@ export class Pack {
 
   constructor(data?: Partial<PackData>) {
     const start = data?.items ?? START_BAG;
-    this.items = { riceBall: 0, gourd: 0, salve: 0 };
+    this.items = { riceBall: 0, gourd: 0, salve: 0, smoke: 0 };
     for (const n of ITEM_NAMES) this.items[n] = Math.max(0, Math.min(ITEMS[n].most, Math.floor(Number(start[n]) || 0)));
     for (const c of data?.charms ?? []) if (Object.hasOwn(CHARMS, c)) this.charms.add(c);
-    if (data?.item && data.item in ITEMS) this.item = data.item;
+    if (data?.item && data.item in ITEMS && !ITEMS[data.item].thrown) this.item = data.item;
     const whole = (v: unknown, most: number): number => Math.max(0, Math.min(most, Math.floor(Number(v) || 0)));
     this.coins = whole(data?.coins, 99999);
     for (const a of data?.found ?? []) if (Object.hasOwn(WEAPONS, a)) this.found.add(a);
@@ -53,14 +53,14 @@ export class Pack {
   add(n: ItemName): boolean {
     if (this.items[n] >= ITEMS[n].most) return false;
     this.items[n]++;
-    if (!this.items[this.item]) this.item = n;
+    if (!this.items[this.item] && !ITEMS[n].thrown) this.item = n;
     return true;
   }
 
   /** The chosen item, or another one when that has run out. */
   get ready(): ItemName | null {
     if (this.items[this.item] > 0) return this.item;
-    return ITEM_NAMES.find((n) => this.items[n] > 0) ?? null;
+    return ITEM_NAMES.find((n) => this.items[n] > 0 && !ITEMS[n].thrown) ?? null;
   }
 
   use(n: ItemName): boolean {

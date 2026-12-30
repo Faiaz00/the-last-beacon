@@ -3,7 +3,7 @@ import type { Pack } from '../combat/pack';
 import { QUIVER } from '../content/bow';
 import type { Emblem } from '../content/emblems';
 import { GEAR, TOP, type GearName, type Stat } from '../content/gear';
-import { CHARMS, ITEM_NAMES, ITEMS, type CharmName, type ItemName } from '../content/items';
+import { CHARMS, ITEM_NAMES, ITEMS, SMOKE, type CharmName, type ItemName } from '../content/items';
 import { COMBAT } from '../content/moves';
 import { WEAPONS, type Arms } from '../content/weapons';
 import { clamp, smooth } from '../core/math';
@@ -33,8 +33,8 @@ export function shelf(on: Shelf, pack: Pack): Slot[] {
   if (on === 'bag') {
     return [
       ...pack.arms.map((gear, i) => round({ gear }, ALONG[i]!, 26, 10)),
-      ...ITEM_NAMES.map((item, i) => round({ item }, ALONG[i]!, 55, 8)),
-      ...(bow ? [round({ arrows: true }, ALONG[3], 55, 8)] : []),
+      ...ITEM_NAMES.map((item, i) => round({ item }, 30 + i * 37, 55, 7.4)),
+      ...(bow ? [round({ arrows: true }, 30 + 4 * 37, 55, 7.4)] : []),
       round({ gear: 'armour' }, ALONG[0], 81, 8), round({ gear: 'guard' }, ALONG[1], 81, 8),
       ...CHARM_NAMES.flatMap((charm, i) => (pack.charms.has(charm) ? [round({ charm }, ...charmAt(i), 4.6)] : [])),
     ];
@@ -43,7 +43,7 @@ export function shelf(on: Shelf, pack: Pack): Slot[] {
   const goods: Thing[] = [...ITEM_NAMES.map((item) => ({ item })), ...(bow ? [{ arrows: true } as const] : [])];
   return [
     ...chains(['sword', 'daggers', 'nunchucks'], 13), ...chains(bow ? ['bow', 'armour', 'guard'] : ['armour', 'guard'], 116),
-    ...goods.map((thing, i) => ({ ...round(thing, 26 + i * 49, 97, 6), w: 44 })),
+    ...goods.map((thing, i) => ({ ...round(thing, 22 + i * 41, 97, 6), w: 39 })),
   ];
 }
 
@@ -232,6 +232,13 @@ export class Goods {
       if (!shop && isArms(gear) && gear !== (me.wants ?? me.arms)) act = { sign: 'hand' };
     } else if ('item' in thing) {
       const it = ITEMS[thing.item];
+      if (it.thrown) {
+        this.wrap(it.note).forEach((s, i) => centre(51 + i * 3, s, 'dim'));
+        line({ sign: 'clock', word: 'hangs', share: SMOKE.frames / 600, text: `${(SMOKE.frames / 60).toFixed(0)} s` });
+        line({ sign: 'foes', word: 'around him', share: SMOKE.reach / 6, text: `${Math.round(SMOKE.reach)} m` });
+        if (!shop) sym.key(mid, 86, pad ? 'pad down' : 'B', 'gold');
+        act = shop && n < of ? { sign: 'bag', cost: it.cost } : null;
+      } else {
       const share = me.health / me.kind.health;
       const heal = it.health + (it.over?.health ?? 0);
       line({ sign: 'life', word: 'health', share, text: `+${heal}` });
@@ -240,6 +247,7 @@ export class Goods {
       if (it.stamina) line({ sign: 'breath', word: 'stamina', share: 1, text: `${it.stamina}%` });
       if (it.over) line({ sign: 'clock', word: 'lasts', share: it.over.seconds / 10, text: `${it.over.seconds} s` });
       act = shop ? (n < of ? { sign: 'bag', cost: it.cost } : null) : n && share < 1 ? { sign: thing.item } : null;
+      }
     } else if ('arrows' in thing) {
       line({ sign: 'arrow', word: 'arrows', share: n / of, text: `${n}` }, shop && n < of ? { sign: 'arrow', word: 'arrows', share: Math.min(1, (n + QUIVER.bundle) / of), text: `${Math.min(of, n + QUIVER.bundle)}` } : undefined);
       if (shop && n < of) act = { sign: 'arrow', cost: QUIVER.cost };

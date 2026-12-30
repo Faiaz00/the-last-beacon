@@ -218,7 +218,7 @@ export class Play {
         if (c && 'arms' in c) {
           if (c.arms !== me.arms || !me.mover.drawn) input.presses.press((['weapon1', 'weapon2', 'weapon3', 'weapon4'] as const)[ARMS.indexOf(c.arms)]!);
         } else if (c) {
-          me.pack!.item = c.item;
+          if (!ITEMS[c.item].thrown) me.pack!.item = c.item;
           if (me.pack!.items[c.item]) this.hud.pop(c.item, { to: 'food' });
         }
       }

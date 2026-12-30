@@ -2,7 +2,7 @@ import type { Fighter } from '../combat/fighter';
 import type { Pack } from '../combat/pack';
 import type { Emblem } from '../content/emblems';
 import type { GearName } from '../content/gear';
-import { KEY_NAMES, type ItemName } from '../content/items';
+import { ITEMS, KEY_NAMES, type ItemName } from '../content/items';
 import type { PlaceId } from '../content/places';
 import type { Arms } from '../content/weapons';
 import { Events } from '../core/events';
@@ -135,7 +135,7 @@ export class Book {
     };
     switch (code) {
       case 'Escape': return { do: 'close' };
-      case 'KeyI': case 'KeyB': return this.tab === 'bag' ? { do: 'close' } : (this.turn('bag'), null);
+      case 'KeyI': return this.tab === 'bag' ? { do: 'close' } : (this.turn('bag'), null);
       case 'KeyU': return this.tab === 'upgrades' ? { do: 'close' } : (this.turn('upgrades'), null);
       case 'KeyM': return this.tab === 'map' ? { do: 'close' } : (this.turn('map'), null);
       case 'Tab': case 'WheelDown': return go(1);
@@ -160,7 +160,7 @@ export class Book {
     if (this.tab === 'map') return { do: 'go', to: this.scroll.picked };
     const { thing: t } = this.slots[this.tab][this.at[this.tab]]!;
     if (this.tab === 'upgrades') return 'gear' in t ? { do: 'improve', gear: t.gear } : 'item' in t ? { do: 'buy', item: t.item } : { do: 'arrows' };
-    if ('item' in t) return { do: 'eat', item: t.item };
+    if ('item' in t) return ITEMS[t.item].thrown ? null : { do: 'eat', item: t.item };
     if ('gear' in t && isArms(t.gear)) return t.gear === (me.wants ?? me.arms) ? null : { do: 'hold', arms: t.gear };
     // What he wears stays on him.
     return null;

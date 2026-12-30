@@ -177,7 +177,7 @@ export const PLACES: Record<PlaceId, Place> = {
       { title: 'Bows over the bend', needs: 'bow', who: [{ enemy: 9, ...up('river', 0) }, { enemy: 10, ...up('river', 1) }], line: 'He has a bow. Good. So have we.', farewell: 'They shot well. The river moved more than I did.' },
     ],
     exits: [{ to: 'yard', x: -2, z: 21, heading: Math.PI }, { to: 'falls', x: -25.5, z: 6, heading: E }, { to: 'bamboo', x: -19.5, z: -19.5, heading: E * 0.7 }, { to: 'ridge', x: 24.5, z: -19, heading: -E * 0.75 }],
-    finds: [{ what: 'riceBall', x: 8.4, z: 11.2 }, { what: 'riceBall', x: -11.6, z: -12.6 }, { what: 'gourd', x: 17, z: -13.4 }],
+    finds: [{ what: 'riceBall', x: 8.4, z: 11.2 }, { what: 'smoke', x: 7.7, z: 11.8 }, { what: 'riceBall', x: -11.6, z: -12.6 }, { what: 'gourd', x: 17, z: -13.4 }],
     people: [
       {
         who: 'hana', name: 'Hana', x: 3.8, z: 13.2, heading: -2.6, gift: 'riceBall', after: true,
@@ -228,7 +228,7 @@ export const PLACES: Record<PlaceId, Place> = {
       { title: 'Bows on the beach', needs: 'bow', who: [{ enemy: 10, ...up('village', 0) }, { enemy: 11, ...up('village', 1) }, { enemy: 12, x: -13.4, z: 3.6, heading: 1.5 }], line: 'There he is! Shoot the one with the mask!', farewell: 'Somebody will want the wood of those stands.' },
     ],
     exits: [{ to: 'yard', x: 33.4, z: 1.6, heading: -E }, { to: 'shallows', x: -32, z: 1, heading: E }, { to: 'harbour', x: -24, z: 25, heading: Math.PI }],
-    finds: [{ what: 'salve', x: 15.5, z: -6.2, up: 5.5 }, { what: 'riceBall', x: 6.7, z: 6.6, up: 1.3 }, { what: 'gourd', x: -17.5, z: -5.4 }, { what: 'riceBall', x: -20.4, z: 3.9 }],
+    finds: [{ what: 'salve', x: 15.5, z: -6.2, up: 5.5 }, { what: 'smoke', x: -18.2, z: -5.9 }, { what: 'riceBall', x: 6.7, z: 6.6, up: 1.3 }, { what: 'gourd', x: -17.5, z: -5.4 }, { what: 'riceBall', x: -20.4, z: 3.9 }],
     people: [
       {
         who: 'ise', name: 'Ise', x: -5.6, z: -10.6, heading: 0.5, gift: 'salve', after: true,

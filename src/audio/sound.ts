@@ -115,6 +115,10 @@ export class Sound {
       }),
       events.on('stuck', ({ missile: m, body }) => void (!body && this.at(m.at.x, m.at.y, m.at.z, V.thud(m.kind === 'rain' ? 0.6 : 1), 1.4))),
       events.on('burst', ({ at }) => this.at(at.x, at.y, at.z, V.burst, 1.7)),
+      events.on('smoke', ({ at }) => this.at(at.x, at.y, at.z, V.smoke, 1.5)),
+      events.on('cough', ({ who }) => {
+        for (const at of [0.25, 1.15]) this.from(who, V.cough(deep(who)), 0.9, at);
+      }),
       events.on('burn', ({ who }) => this.from(who, V.effort(deep(who), false), 0.8)),
       events.on('gather', () => this.ui(V.take, 0, 0.5)),
       events.on('full', ({ who }) => this.from(who, V.creak, 0.9)),

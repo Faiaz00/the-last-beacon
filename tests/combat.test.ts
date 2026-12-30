@@ -71,6 +71,60 @@ describe('rules', () => {
   });
 });
 
+describe('a smoke ball', () => {
+  const yard = (kinds: ('swordsman' | 'spearman' | 'masanari')[], balls = 1) => {
+    const a = arena(['toma', ...kinds]);
+    const [p, ...men] = a.fight.fighters as [typeof a.fight.player, ...(typeof a.fight.player)[]];
+    p.pack = new Pack({ items: { smoke: balls } });
+    p.mover.place(0, 0, 0);
+    p.mover.drawn = true;
+    men.forEach((f, i) => f.mover.place(i * 1.2 - 1, 2, Math.PI));
+    a.run(10);
+    return { a, p, men };
+  };
+  it('blinds everyone near him, and a blade finds them unready', () => {
+    const { a, p, men } = yard(['swordsman', 'swordsman', 'spearman']);
+    a.hands.press('smoke');
+    a.run(24);
+    expect(p.pack!.items.smoke).toBe(0);
+    expect(men.map((f) => [f.act?.kind, f.aware])).toEqual(men.map(() => ['cough', false]));
+    const blows: boolean[] = [];
+    a.fight.events.on('blow', (b) => void (b.from === p && blows.push(b.unseen)));
+    a.run(12);
+    a.hands.press('light');
+    a.run(30);
+    expect(blows[0]).toBe(true);
+    // The others still cough, and nobody has touched him.
+    expect(men.filter((f) => f.act?.kind === 'cough' && !f.aware).length).toBe(2);
+    expect(p.health).toBe(100);
+  });
+  it('only stops a leader for a breath', () => {
+    const { a, men } = yard(['masanari']);
+    a.hands.press('smoke');
+    a.run(24);
+    expect([men[0]!.act?.kind, men[0]!.aware]).toEqual(['cough', true]);
+    a.run(60);
+    expect(men[0]!.act?.kind).not.toBe('cough');
+  });
+  it('hides him while it hangs, catches each man once, and is gone in the end', () => {
+    const { a, p, men } = yard(['swordsman']);
+    a.hands.press('smoke');
+    let coughs = 0;
+    a.fight.events.on('cough', () => coughs++);
+    a.run(20);
+    expect(a.fight.smoked(men[0]!.mover, p.mover)).toBe(true);
+    a.run(340);
+    expect(coughs).toBe(1);
+    expect(a.fight.clouds.length).toBe(0);
+  });
+  it('does nothing without a ball', () => {
+    const { a, p } = yard(['swordsman'], 0);
+    a.hands.press('smoke');
+    a.run(20);
+    expect(a.fight.clouds.length + (p.act?.name === 'smoke' ? 1 : 0)).toBe(0);
+  });
+});
+
 describe('changing the weapon in a combo', () => {
   const turn = (away: number, key: 'weapon2' | 'weapon3', twice = false): { did: string[]; health: number } => {
     const a = arena(['toma', 'swordsman']);

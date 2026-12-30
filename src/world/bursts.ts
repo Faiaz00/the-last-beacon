@@ -3,7 +3,7 @@ import type { DrawList } from '../render/drawlist';
 import { G } from '../render/globals';
 import { freeLetterMaterials, stripGeometry } from './letters';
 
-const COUNT = 900;
+const COUNT = 1700;
 /** Slots at the end for letters that are placed anew for every picture. */
 const HELD = 300;
 
@@ -23,6 +23,8 @@ void letter() {
   vec3 p = aBorn.xyz + aGo.xyz * move + vec3(0.0, -0.5 * aHow.z * age * age, 0.0);
   p.xz += uWind.xy * age * age * 0.35 * step(0.5, drag);
   p.y = max(p.y, aBorn.y - 3.0);
+  /* A letter right at the lens would be a wall. */
+  if (aHow.x > 0.12 && distance(p, uCamPos) < 1.7) { hide(); return; }
   bool along = aHow.w > 5.0;
   vec3 way = along ? (aHow.w > 15.0 ? aGo.xyz : v) : vec3(0.0);
   if (aHow.w > 15.0) p = aBorn.xyz;

@@ -145,7 +145,7 @@ export class Fighter {
       get stick() { return me.input.stick; },
       take: (a) => {
         if (me.pass.delete(a)) return true;
-        if (me.act || me.bound || a === 'light' || a === 'heavy' || a === 'block' || a === 'heal' || a.startsWith('skill') || a.startsWith('weapon') || a === 'nextWeapon' || a === 'lastWeapon') return false;
+        if (me.act || me.bound || a === 'light' || a === 'heavy' || a === 'block' || a === 'heal' || a === 'smoke' || a.startsWith('skill') || a.startsWith('weapon') || a === 'nextWeapon' || a === 'lastWeapon') return false;
         return me.input.take(a);
       },
     };
@@ -647,6 +647,11 @@ export class Fighter {
         this.comboLeft = COMBAT.comboGap;
       }
     }
+    if ((chain || !a) && (m.mode === 'ground' || m.mode === 'act') && this.pack && this.pack.items.smoke > 0 && input.take('smoke')) {
+      if (a) this.end();
+      m.drawn = true;
+      return this.attack(WEAPONS[this.arms].smoke);
+    }
     if (!a && m.mode === 'ground' && input.take('heal')) {
       if (this.take()) return;
       if (this.resolve >= COMBAT.heal.resolve && this.health < this.kind.health) return this.suffer('heal', COMBAT.heal.frames, 0, 0, 0);
@@ -796,6 +801,7 @@ export class Fighter {
     const f = a.frame;
     if (move.warn && f === w - move.warn && !a.wait) this.fight.events.emit('tell', { who: this, tell: move.tell });
     if (f === w && !a.wait) this.fight.events.emit('swing', { who: this, move: a.name });
+    if (move.smoke && f === w && this.pack?.use('smoke')) this.fight.smoke(this);
     if (move.shoot && f === w && !a.wait) {
       if (this.archer) this.archer.volley(move.shoot);
       else if (a.target) this.fight.arrows.fire(this, move, a.target);

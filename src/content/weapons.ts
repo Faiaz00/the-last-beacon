@@ -25,6 +25,8 @@ export interface Weapon {
   counter: string;
   side: string;
   draw: string;
+  /** How he throws a smoke ball with it in his hand. */
+  smoke: string;
   /** The blow it comes in with when he changes to it after a hit. */
   enter?: string;
   silent: string;
@@ -43,7 +45,7 @@ export const WEAPONS: Record<Arms, Weapon> = {
   sword: {
     ink: 'blue', name: 'Long sword', note: 'three guards, reach and weight', combo: 3,
     light: (g, n) => sword(g, n as 1 | 2 | 3), heavy: (g) => sword(g, 'Heavy'), charged: (g) => sword(g, 'Charged'),
-    running: 'running', jumping: 'jumping', counter: 'counter', side: 'sideCut', draw: 'drawCut', enter: 'swordIn', silent: 'silent', finisher: 'finisher',
+    running: 'running', jumping: 'jumping', counter: 'counter', side: 'sideCut', draw: 'drawCut', enter: 'swordIn', smoke: 'smoke', silent: 'silent', finisher: 'finisher',
     skills: [
       { name: 'Crossing Cut', move: 'crossingCut', resolve: 1 },
       { name: 'Falling Leaf', move: 'fallingLeaf', resolve: 1 },
@@ -54,7 +56,7 @@ export const WEAPONS: Record<Arms, Weapon> = {
   daggers: {
     ink: 'violet', name: 'Twin daggers', note: 'fast and close, deadly from behind', combo: 4,
     light: (_, n) => `dag${n}`, heavy: () => 'dagHeavy', charged: () => 'dagCharged',
-    running: 'dagRunning', jumping: 'dagJumping', counter: 'dagCounter', side: 'dagSide', draw: 'dagDraw', enter: 'dagIn', silent: 'dagSilent', finisher: 'dagFinisher', ready: 'daggerReady', cover: 'daggerCover',
+    running: 'dagRunning', jumping: 'dagJumping', counter: 'dagCounter', side: 'dagSide', draw: 'dagDraw', enter: 'dagIn', smoke: 'dagSmoke', silent: 'dagSilent', finisher: 'dagFinisher', ready: 'daggerReady', cover: 'daggerCover',
     skills: [
       { name: 'Twin Current', move: 'twinCurrent', resolve: 1 },
       { name: 'Crab Claw', move: 'crabClaw', resolve: 1 },
@@ -65,7 +67,7 @@ export const WEAPONS: Record<Arms, Weapon> = {
   nunchucks: {
     ink: 'gold', name: 'Nunchucks', note: 'break balance, sweep a crowd', combo: 4,
     light: (_, n) => `chuck${n}`, heavy: () => 'chuckHeavy', charged: () => 'chuckCharged',
-    running: 'chuckRunning', jumping: 'chuckJumping', counter: 'chuckCounter', side: 'chuckSide', draw: 'chuckDraw', enter: 'chuckIn', silent: 'chuckSilent', finisher: 'chuckFinisher', ready: 'chuckReady', cover: 'chuckCover',
+    running: 'chuckRunning', jumping: 'chuckJumping', counter: 'chuckCounter', side: 'chuckSide', draw: 'chuckDraw', enter: 'chuckIn', smoke: 'chuckSmoke', silent: 'chuckSilent', finisher: 'chuckFinisher', ready: 'chuckReady', cover: 'chuckCover',
     skills: [
       { name: 'Hailstorm', move: 'hailstorm', resolve: 1 },
       { name: 'Thunder Snap', move: 'thunderSnap', resolve: 1 },
@@ -77,7 +79,7 @@ export const WEAPONS: Record<Arms, Weapon> = {
   bow: {
     ink: 'green', name: 'Bow of the last watch', note: 'right mouse aims, hold left to pull, let go', hidden: true, combo: 1,
     light: () => 'bowShove', heavy: () => 'bowShove', charged: () => 'bowShove',
-    running: 'bowShove', jumping: 'jumping', counter: 'counter', side: 'sideCut', draw: 'bowShove', silent: 'silent', finisher: 'finisher', ready: 'bowReady', cover: 'bowReady',
+    running: 'bowShove', jumping: 'jumping', counter: 'counter', side: 'sideCut', draw: 'bowShove', smoke: 'bowSmoke', silent: 'silent', finisher: 'finisher', ready: 'bowReady', cover: 'bowReady',
     skills: [
       { name: 'Three Geese', move: 'threeGeese', resolve: 1 },
       { name: 'Gate Breaker', move: 'gateBreaker', resolve: 1 },

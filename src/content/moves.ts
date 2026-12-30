@@ -46,6 +46,8 @@ export interface Move {
   out?: 'air' | 'run' | 'sheath';
   /** Lets something fly instead of striking. */
   shoot?: ShotName;
+  /** Lets a smoke ball fall instead of striking. */
+  smoke?: boolean;
   /** Passes through the target and ends behind it. */
   through?: number;
 }
@@ -76,6 +78,11 @@ export const MOVES: Record<string, Move> = {
   swordIn: cut(11, 6, 20, 26, 24, { step: 2.1, ideal: 1.2, push: 0.7 }),
   dagIn: cut(10, 6, 18, 20, 30, { step: 2.4, ideal: 0.9, push: 0.3, blades: [0, 1] }),
   chuckIn: cut(15, 5, 22, 20, 54, { step: 1.6, ideal: 0.95, push: 1, heavy: true }),
+  // The left hand smashes a smoke ball at his feet.
+  smoke: cut(15, 2, 13, 0, 0, { step: 0, push: 0, blades: [], smoke: true }),
+  dagSmoke: cut(15, 2, 13, 0, 0, { step: 0, push: 0, blades: [], smoke: true }),
+  chuckSmoke: cut(15, 2, 13, 0, 0, { step: 0, push: 0, blades: [], smoke: true, shape: 'smoke' }),
+  bowSmoke: cut(15, 2, 13, 0, 0, { step: 0, push: 0, blades: [], smoke: true }),
   // Skills.
   crossingCut: cut(13, 7, 38, 24, 20, { step: 5.2, ideal: 0, through: 1.35, push: 0.1, firm: true, again: [{ from: 33, to: 38, health: 20, posture: 24 }] }),
   fallingLeaf: cut(36, 7, 24, 38, 90, { leap: 3.3, step: 2.9, ideal: 1.2, heavy: true, push: 1.2, breaks: true }),

@@ -83,7 +83,7 @@ export class Brain implements Command {
     const level = Math.abs(m.y - me.mover.y) < 1.7;
     const S = SENSES;
     let gain = 0;
-    if (!foe.dead && far < 22 * eyes && !this.blind && !foe.pouncing) {
+    if (!foe.dead && far < 22 * eyes && !this.blind && !foe.pouncing && !fight.smoked(me.mover, m)) {
       const open = fight.place.open(me.mover, m);
       // From high above one looks down between the stalks. Only who crouches is still half hidden.
       const above = clamp((me.mover.y - m.y - 1.5) / 2, 0, 1);
@@ -279,7 +279,7 @@ export class Brain implements Command {
     const [near, far] = me.kind.range!;
     if (--this.lookIn <= 0) {
       this.lookIn = 9;
-      this.clear = fight.place.open(me.mover, foe.mover);
+      this.clear = fight.place.open(me.mover, foe.mover) && !fight.smoked(me.mover, foe.mover);
     }
     const level = Math.abs(foe.mover.y - me.mover.y) < 1.4;
     // Whoever has his place up here stays, also while the others bow.

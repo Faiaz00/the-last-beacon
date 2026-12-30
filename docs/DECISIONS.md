@@ -91,3 +91,5 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - The ending is a last stand: the wood is lit with E, and three groups have to be held off while the fire grows. Lighting it alone ended the story without a fight.
 - A red blow falls where he stood when he dashed. The ring turns white 12 frames before it lands: an earlier dash is safe, one on white also slows time.
 - Three levels of challenge (calm, even, fierce) and a second, harder journey after the ending. The spec had one level.
+- **Tools (SPEC 6.3).** One tool, the smoke ball, on one key (B), in place of four: it fits fights against several men and stealth, and keeps the screen quiet. Clay fire pots stay with the enemies who throw them.
+- **Switch strikes** come only after a combo blow that has landed, and one never opens the way for the next, so that changing weapons without end is not the best way to fight.

@@ -44,6 +44,17 @@ const SHAPES: Partial<Record<Thing, (b: MeshBuilder) => void>> = {
     b.tube([{ c: V(0, 0.185, 0), rx: 0.095, rz: 0.095 }, { c: V(0, 0.225, 0), rx: 0.085, rz: 0.085 }, { c: V(0, 0.25, 0), rx: 0.03, rz: 0.03 }], { color: 0xe6dcc4, mat: Mat.cloth }, { sides: 12, capEnd: true });
     b.tube([{ c: V(0, 0.18, 0), rx: 0.1, rz: 0.1 }, { c: V(0, 0.2, 0), rx: 0.1, rz: 0.1 }], { color: 0xa9281f, mat: Mat.cloth }, { sides: 12 });
   },
+  smoke: (b) => {
+    // Paper pasted round a ball of powder, tied crosswise, with a short fuse.
+    b.blob(V(0, 0.11, 0), V(0.105, 0.1, 0.105), { color: 0x4a4a52, mat: Mat.cloth }, 11, () => 1);
+    const cord: Paint = { color: 0xa9281f, mat: Mat.cloth };
+    for (const across of [0, 1]) b.tube(Array.from({ length: 13 }, (_, i) => {
+      const a = (i / 12) * TAU;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      return { c: V(across ? 0 : c * 0.108, 0.11 + s * 0.103, across ? c * 0.108 : 0), rx: 0.012, rz: 0.012, dir: V(across ? 0 : -s, c, across ? -s : 0) };
+    }), cord, { sides: 5, side: across ? V(1, 0, 0) : V(0, 0, 1) });
+    b.tube([{ c: V(0, 0.2, 0), rx: 0.014, rz: 0.014 }, { c: V(0.015, 0.27, 0), rx: 0.012, rz: 0.012 }, { c: V(0.05, 0.31, 0), rx: 0.009, rz: 0.009 }], { color: 0xd8c8a0, mat: Mat.cloth }, { sides: 6, capEnd: true });
+  },
   mending: (b) => {
     const cord: Paint = { color: 0xb8231d, mat: Mat.cloth };
     const jade: Paint = { color: 0x7fd0a0, mat: Mat.steel, gloss: 0.8 };

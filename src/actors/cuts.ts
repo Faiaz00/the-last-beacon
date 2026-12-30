@@ -174,7 +174,7 @@ export function strike(shape: string, m: Pick<Move, 'windup' | 'active' | 'recov
 
 const mixHand = (a: HandKey, b: HandKey, t: number): HandKey => ({ p: a.p.clone().lerp(b.p, t), grip: mixDir(a.grip, b.grip, t), pole: a.pole.clone().lerp(b.pole, t) });
 
-export type React = 'flinch' | 'knock' | 'recoil' | 'deflect' | 'stagger' | 'stunned' | 'die' | 'finished' | 'heal' | 'await';
+export type React = 'flinch' | 'knock' | 'recoil' | 'deflect' | 'stagger' | 'stunned' | 'die' | 'finished' | 'heal' | 'await' | 'cough';
 
 /** Hangs the weapon low, whoever holds it and however. */
 function droop(k: Key, w: number): Key {
@@ -252,6 +252,17 @@ export function react(kind: React, base: Key, f: number, frames: number, x: numb
     // The free hand goes up to his head.
     const up = smooth(26, 44, f) * (1 - smooth(frames - 40, frames - 24, f));
     if (up > 0 && key.blade && key.handL.p.distanceTo(key.blade.grip) > 0.2) key.handL = { p: key.handL.p.clone().lerp(V(0.13 + 0.09 * sx, 1.44 - 0.1 * w - 0.13 * dip, 0.24), up), grip: key.handL.grip, pole: key.handL.pole.clone().lerp(V(1, -0.5, 0.1), up) };
+    return { key, feet: 0 };
+  }
+  if (kind === 'cough') {
+    // Smoke in his eyes and his throat: bent over, fits of coughing that shake him, one hand before his mouth, blind steps.
+    const w = smooth(0, 9, f) * (1 - smooth(frames - 16, frames, f));
+    const fit = f % 54;
+    const hack = fit < 34 ? Math.max(0, Math.sin((fit / 34) * Math.PI * 3)) ** 2 : 0;
+    const sway = Math.sin(f * 0.06 + side);
+    const k = carry(base, V(0.05 * sway * w, (-0.1 - 0.05 * hack) * w, 0.03 * w), V((0.2 + 0.17 * hack) * w, 0.24 * sway * w, 0.05 * sway * w));
+    const key = droop(nod({ ...k, spine: k.spine.clone().add(V((0.2 + 0.14 * hack) * w, 0, 0)) }, (0.22 + 0.24 * hack) * w, 0.2 * Math.sin(f * 0.1) * w), w);
+    if (key.blade && key.handL.p.distanceTo(key.blade.grip) > 0.2) key.handL = { p: key.handL.p.clone().lerp(V(0.07, 1.4 - 0.07 * hack, 0.3), w), grip: key.handL.grip, pole: key.handL.pole.clone().lerp(V(1, -0.5, 0), w) };
     return { key, feet: 0 };
   }
   if (kind === 'heal') {

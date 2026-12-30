@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Figure } from '../actors/actor';
 import { wrap } from '../actors/mover';
 import { Bone } from '../actors/skeleton';
-import type { ItemName } from '../content/items';
+import { SMOKE, type ItemName } from '../content/items';
 import type { Arms } from '../content/weapons';
 import { GUARD } from '../content/gear';
 import { DIFFICULTY, KINDS, TRIALS, type KindName, type Trial } from '../content/fighters';
@@ -64,6 +64,9 @@ export type FightEvents = {
   flow: { who: Fighter };
   skill: { who: Fighter; name: string };
   heal: { who: Fighter; item: ItemName | null };
+  smoke: { who: Fighter; at: THREE.Vector3; reach: number };
+  /** The smoke has him. */
+  cough: { who: Fighter };
   swap: { who: Fighter; arms: Arms };
   phase: { who: Fighter; stage: number; line: string };
   /** He fell too far. */
@@ -93,6 +96,8 @@ export class Fight {
   /** Time runs slower for a moment: share of normal speed. */
   private slow = { rate: 1, left: 0 };
   time = 0;
+  /** Smoke that hangs somewhere, and whom it has caught already. */
+  readonly clouds: { x: number; y: number; z: number; left: number; had: Set<Fighter> }[] = [];
   /** Frames since anyone on the other side began an attack. */
   sinceAttack = 999;
   /** And since anyone let something fly. */
@@ -205,12 +210,58 @@ export class Fight {
     if (this.slow.left > 0) this.slow.left--;
     this.sinceAttack++;
     this.sinceShot++;
+    this.haze();
     for (const m of this.minds) m.think();
     for (const f of this.fighters) f.step(dt, time);
     this.finishers();
     this.apart();
     for (const f of this.fighters) if (f.live && f.pause === 0) this.sweep(f);
     this.arrows.step(dt);
+  }
+
+  /** A ball bursts at his feet. */
+  smoke(who: Fighter): void {
+    const { x, y, z } = who.mover;
+    this.clouds.push({ x, y, z, left: SMOKE.frames, had: new Set() });
+    this.events.emit('smoke', { who, at: new THREE.Vector3(x, y, z), reach: SMOKE.reach });
+  }
+
+  /** Whoever stands in the smoke or walks into it coughs and loses him from sight. Each man once, and a leader only for a breath. */
+  private haze(): void {
+    for (let i = this.clouds.length - 1; i >= 0; i--) {
+      const c = this.clouds[i]!;
+      if (--c.left <= 0) {
+        this.clouds.splice(i, 1);
+        continue;
+      }
+      // Near the end it is too thin.
+      if (c.left < 80) continue;
+      for (const f of this.fighters) {
+        if (f.team === 0 || f.dead || f.away || f.kept || c.had.has(f) || Math.hypot(f.x - c.x, f.mover.z - c.z) > SMOKE.reach || Math.abs(f.mover.y - c.y) > SMOKE.high) continue;
+        const { mode } = f.mover;
+        // What has begun with him already, or holds him elsewhere, goes on.
+        if (f.act?.fatal || f.act?.kind === 'finished' || (mode !== 'ground' && mode !== 'act' && mode !== 'land')) continue;
+        c.had.add(f);
+        f.order = null;
+        const leader = !!f.kind.phases;
+        f.suffer('cough', leader ? SMOKE.leader : Math.round(this.rng.range(...SMOKE.cough)), 0, 0, 0);
+        if (!leader) {
+          f.aware = false;
+          f.notice = 0.3;
+        }
+        this.events.emit('cough', { who: f });
+      }
+    }
+  }
+
+  /** Smoke hangs between two people, or around one of them. */
+  smoked(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }): boolean {
+    return this.clouds.some((c) => {
+      if (c.left < 40 || Math.min(Math.abs(a.y - c.y), Math.abs(b.y - c.y)) > SMOKE.high) return false;
+      const [dx, dz] = [b.x - a.x, b.z - a.z];
+      const t = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(a.x + dx * t - c.x, a.z + dz * t - c.z) < SMOKE.reach * 0.85;
+    });
   }
 
   /** The two cuts of a finisher land at fixed moments. */
@@ -508,7 +559,8 @@ export class Fight {
 
   /** He knows now, and so does everyone close enough to hear. */
   wake(o: Fighter): void {
-    if (o.aware || o.kept) return;
+    // A shout does not help a man who cannot see for coughing. A blade does: then he does not cough any more.
+    if (o.aware || o.kept || o.act?.kind === 'cough') return;
     o.aware = true;
     o.notice = 1;
     if (!o.mover.drawn) o.mover.pull(20);

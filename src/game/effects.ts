@@ -23,9 +23,11 @@ const GOLD: Rgb = [3.0, 1.7, 0.4];
 const MARK: Rgb = [3.0, 2.6, 0.12];
 const ALARM: Rgb = [2.1, 0.015, 0.01];
 const JADE: Rgb = [0.7, 2.0, 1.0];
+const SMOG: Rgb = [0.2, 0.205, 0.225];
 const FOAM: Rgb = [0.75, 0.85, 0.95];
 
 const HOT = codes("*+'\\/x");
+const CLOUD = codes('%&8#@oc~');
 const FLAME = codes("^*'(){");
 const DRIP = codes(",;'*:\"%");
 const DUST = codes('.,:;~');
@@ -117,6 +119,22 @@ export class Effects {
         this.ring(new THREE.Vector3(at.x, at.y + 0.1, at.z), EMBER, reach);
         const d = this.rig.camera.position.distanceTo(at);
         this.rig.kick(0, 2.2 / (1 + d * 0.25), 0, 60 / (1 + d * 0.3));
+      }),
+      events.on('smoke', ({ at, reach }) => {
+        // First it bursts outward, then it hangs and turns over until it is thin.
+        this.throw(new THREE.Vector3(at.x, at.y + 0.2, at.z), 24, SPARK, HOT, 5, 0.35, 0.08, { up: 1.5 });
+        const puff = (r: number, y: number, o: { v: number; life: number; size: number; delay: number }): void => {
+          const a = this.rng.range(0, 6.283);
+          const [s, c] = [Math.sin(a), Math.cos(a)];
+          const k = this.rng.range(0.45, 1.1) * (0.75 + 0.25 * y);
+          this.bursts.add({ x: at.x + s * r, y: at.y + y, z: at.z + c * r, vx: s * o.v, vy: this.rng.range(0.05, 0.4), vz: c * o.v, life: o.life, code: this.rng.pick(CLOUD), color: [SMOG[0] * k, SMOG[1] * k, SMOG[2] * k], size: o.size, drag: o.v > 1 ? 2.4 : 0.45, delay: o.delay, how: 'spin', spin: this.rng.range(-0.5, 0.5) }, this.world.time);
+        };
+        for (let i = 0; i < 300; i++) puff(0.2, this.rng.range(0.1, 1.6), { v: this.rng.range(1.5, reach * 2.5), life: this.rng.range(1.1, 1.8), size: this.rng.range(0.13, 0.24), delay: this.rng.range(0, 0.06) });
+        for (let i = 0; i < 800; i++) {
+          const k = i / 800;
+          puff(Math.sqrt(this.rng.next()) * reach, this.rng.range(0.05, 2.1) * (1 - k * 0.3), { v: this.rng.range(0.1, 0.5), life: this.rng.range(1.2, 1.9), size: this.rng.range(0.13, 0.25), delay: 0.5 + k ** 1.2 * 4.2 });
+        }
+        this.rig.kick(0, 0.7, 0, 30);
       }),
       events.on('burn', ({ who }) => this.throw(this.chest(who), 10, FIRE[1]!, FLAME, 1.4, 0.5, 0.08, { gravity: -2, up: 1 })),
       events.on('gather', ({ at, n }) => {

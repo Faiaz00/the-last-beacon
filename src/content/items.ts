@@ -1,4 +1,4 @@
-export type ItemName = 'riceBall' | 'gourd' | 'salve';
+export type ItemName = 'riceBall' | 'gourd' | 'salve' | 'smoke';
 export interface Item {
   name: string;
   note: string;
@@ -12,13 +12,18 @@ export interface Item {
   cost: number;
   frames: number;
   at: number;
+  /** Thrown with a key of its own, never eaten. */
+  thrown?: boolean;
 }
 /** What he can eat, drink or put on a wound. */
 export const ITEMS: Record<ItemName, Item> = {
   riceBall: { name: 'Rice ball', note: '+30 health', health: 30, most: 6, cost: 8, frames: 44, at: 28 },
   gourd: { name: 'Tea gourd', note: '+20 health, full breath', health: 20, stamina: 100, most: 4, cost: 12, frames: 36, at: 22 },
   salve: { name: 'Healing salve', note: '+60 health over 8 s', health: 0, over: { health: 60, seconds: 8 }, most: 3, cost: 25, frames: 52, at: 34 },
+  smoke: { name: 'Smoke ball', note: 'whoever stands in it loses him', health: 0, most: 3, cost: 18, frames: 0, at: 0, thrown: true },
 };
+/** The cloud of a smoke ball: metres, frames it hangs, frames a man coughs, and a leader. */
+export const SMOKE = { reach: 3.9, high: 2.4, frames: 340, cough: [120, 165], leader: 56 } as const;
 export const ITEM_NAMES = Object.keys(ITEMS) as ItemName[];
 
 /** Worn for good once found. */

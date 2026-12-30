@@ -58,6 +58,21 @@ export const burst: Voice = (k, out, t) => {
   k.hiss('lowpass', t + 0.02, 320, 0.8, 1.2, k.env(t + 0.02, 0.05, 0.95, 0.9, out), [[0.18, 1500], [1.1, 260]]);
 };
 
+/** A smoke ball: a dull knock, a flash, and a long breath of smoke. */
+export const smoke: Voice = (k, out, t) => {
+  k.tone('sine', t, 120, 0.3, k.env(t, 0.003, 0.9, 0.22, out), 46, 0.2);
+  k.hiss('highpass', t, 1800, 0.7, 0.1, k.env(t, 0.001, 0.4, 0.07, out));
+  k.hiss('lowpass', t + 0.03, 900, 0.7, 2.6, k.env(t + 0.03, 0.12, 0.6, 2.2, out), [[0.4, 1300], [2.4, 260]]);
+};
+/** Two or three rough barks from the chest. */
+export const cough = (deep: number): Voice => (k, out, t) => {
+  const v = vary(k, 0.12);
+  for (const [at, l] of [[0, 0.5], [0.19, 0.42], [0.36, 0.28]] as const) {
+    k.hiss('bandpass', t + at, 620 * deep * v, 1.1, 0.13, k.env(t + at, 0.008, l, 0.1, out), [[0.1, 380 * deep]]);
+    k.tone('sawtooth', t + at, 128 * deep * v, 0.09, k.env(t + at, 0.006, l * 0.25, 0.07, out), 84 * deep, 0.08);
+  }
+};
+
 /** Steel or wood reaching a body. */
 export const strike = (arms: Arms | 'spear' | 'club', heavy: boolean): Voice => (k, out, t) => {
   const v = vary(k);
