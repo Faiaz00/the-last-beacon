@@ -333,3 +333,7 @@
 {"at":"2026-12-30T16:29:19.721Z","kind":"move","id":71,"to":"checked","by":"camera","note":"two darts of Sorgan: starts softly, about 7 degrees a step, no whip"}
 {"at":"2026-12-30T16:29:19.747Z","kind":"move","id":73,"to":"checked","by":"camera","note":"tried three times, he stays in the aiming view"}
 {"at":"2026-12-30T16:32:18.211Z","kind":"move","id":84,"to":"solved","by":"director","note":"with a wall at his back the lens comes in to his shoulder; arms and bow stay in the picture"}
+{"at":"2026-12-31T05:46:36.129Z","kind":"bug","who":"story","title":"The cages at the falls only open in one order","place":"falls","bad":"annoys","how":"story at The headsman, go to any cage but the next","seen":"the user"}
+{"at":"2026-12-31T05:46:36.157Z","kind":"move","id":85,"to":"solved","by":"director","note":"one step for all three; 24 orders tried"}
+{"at":"2026-12-31T05:46:36.183Z","kind":"bug","who":"movement","title":"Toma falls off the rope bridges and stands sideways","place":"falls","bad":"annoys","how":"walk on the planks, not quite straight","seen":"the user"}
+{"at":"2026-12-31T05:46:36.211Z","kind":"move","id":86,"to":"solved","by":"director","note":"ropes that hold on both sides, planks 1.6 m wide, ropes round the stands"}

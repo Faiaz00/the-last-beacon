@@ -7,6 +7,8 @@ interface Common {
   y1: number;
   /** Thin things the camera looks past instead of moving in front of. */
   thin?: boolean;
+  /** A rope along an edge: it holds whoever walks into it, and nothing else. Arrows and eyes go through, and nobody stands on it. */
+  rail?: boolean;
 }
 export interface BoxSolid extends Common {
   kind: 'box';
@@ -198,14 +200,14 @@ export class Solids {
 
   /** Something stands on the ground here. */
   covers(x: number, z: number, y: number, grow: number): boolean {
-    return this.around(x, z).some((s) => s.y0 < y + 0.5 && s.y1 > y + 0.05 && this.top(s, x, z, grow) !== null);
+    return this.around(x, z).some((s) => !s.rail && s.y0 < y + 0.5 && s.y1 > y + 0.05 && this.top(s, x, z, grow) !== null);
   }
 
   /** The highest thing to stand on that is no higher than `reach` above y. */
   floor(x: number, z: number, y: number, reach: number, grow = 0): Floor {
     const best: Floor = { y: this.ground.height(x, z), solid: null };
     for (const s of this.around(x, z)) {
-      const t = this.top(s, x, z, grow);
+      const t = s.rail ? null : this.top(s, x, z, grow);
       if (t !== null && t > best.y && t <= y + reach) {
         best.y = t;
         best.solid = s;
@@ -329,7 +331,7 @@ export class Solids {
     const [x0, x1] = ax < bx ? [ax, bx] : [bx, ax];
     const [z0, z1] = az < bz ? [az, bz] : [bz, az];
     for (const s of this.list) {
-      if (s.thin && !all) continue;
+      if (s.rail || (s.thin && !all)) continue;
       if (slim && (s.kind === 'round' ? s.r : Math.max(s.hx, s.hz)) < slim) continue;
       // Most things are nowhere near the line.
       const wide = r + (s.kind === 'round' ? s.r : Math.hypot(s.hx, s.hz));

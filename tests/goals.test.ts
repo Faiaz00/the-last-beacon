@@ -124,6 +124,27 @@ describe('the story', () => {
       }
     });
   });
+  it('lets the cages at the falls and their headsman come in any order', () => {
+    const at = LINE.findIndex(({ step: { test: t } }) => 'work' in t && t.work === 'falls');
+    const cage = (nr: number): Test => ({ work: 'falls', nr });
+    const kharga: Test = { beat: 'falls', camp: 2 };
+    const orders = (left: Test[]): Test[][] => (left.length ? left.flatMap((t) => orders(left.filter((o) => o !== t)).map((r) => [t, ...r])) : [[]]);
+    const sada = PLACES.falls.people.find((p) => p.who === 'sada')!;
+    const all = orders([cage(0), cage(1), cage(2), kharga]);
+    expect(all.length).toBe(24);
+    for (const order of all) {
+      const j = new Journey(null);
+      for (const { step } of LINE.slice(0, at)) act(j, step.test);
+      for (const t of order) {
+        for (const nr of [0, 1, 2]) expect(early(j, (o) => 'work' in o && o.work === 'falls' && worksOf(o).includes(nr))).toBe(false);
+        // Until everything is done Sada only sends him on, so her story is never lost.
+        if (j.worked('falls', 0)) expect(sada.talk.find((s) => !s.when || s.when(j))!.passing).toBe(true);
+        act(j, t);
+      }
+      expect(LINE[turn(j)]!.step.test).toEqual({ meet: 'sada', at: 'falls' });
+      expect(sada.talk.find((s) => !s.when || s.when(j))!.passing).toBeFalsy();
+    }
+  });
   it('leads over open roads only, wherever he stands', () => {
     const j = new Journey(null);
     for (const { step } of LINE) {

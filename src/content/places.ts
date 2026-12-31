@@ -71,6 +71,7 @@ export interface Find {
 /** What the story knows when somebody opens their mouth. */
 export interface Facts {
   beaten(place: PlaceId): boolean;
+  bossDown(place: PlaceId): boolean;
   worked(place: PlaceId, work: number): boolean;
   bosses: number;
   boats: number;
@@ -113,6 +114,8 @@ export interface Work {
   text: string;
   /** What Toma says when it is done. */
   line?: string;
+  /** The line belongs to this one. Otherwise lines of the same kind come in the order he does the work in. */
+  own?: true;
   /** What he says when he tries it before its turn. */
   early?: string;
   /** Who comes because of it. */
@@ -482,7 +485,7 @@ export const PLACES: Record<PlaceId, Place> = {
         who: 'sada', name: 'Sada', x: CAGES[0][0], z: CAGES[0][1], heading: 1.4, gift: 'riceBall', held: { work: 0, pose: 'staff', to: [-8.4, 6.2] },
         talk: [
           { when: (f) => f.lit, lines: [['Sada', 'I have seen that fire twice now. The first time I was as tall as Mio.']] },
-          { passing: true, when: (f) => !f.worked('falls', 2), lines: [['Sada', 'You took your time.'], ['Toma', 'I am sorry, grandmother.'], ['Sada', 'Do not be sorry, be quick. Jiro is over the water, and the girl is up by the falls.']] },
+          { passing: true, when: (f) => !(f.worked('falls', 1) && f.worked('falls', 2) && f.bossDown('falls')), lines: [['Sada', 'You took your time.'], ['Toma', 'I am sorry, grandmother.'], ['Sada', (f) => `Do not be sorry, be quick. ${f.worked('falls', 1) ? (f.worked('falls', 2) ? 'We are all out, but the headsman still stands between us and the road.' : 'The girl is still up by the falls.') : f.worked('falls', 2) ? 'Jiro is still over the water.' : 'Jiro is over the water, and the girl is up by the falls.'}`]] },
           { lines: [['Sada', 'All three of us. Good. Now listen. I saw the man who shows them our paths.'], ['Toma', 'Who is he?'], ['Sada', 'He wears your armour. They call him captain.'], ['Toma', 'Kuga Masanari. He gave me the order to stay at the fire.'], ['Sada', 'He keeps the bamboo grove, below your beacon. But the road goes through the old fort, and there is another in that gate, as wide as the gate.']] },
         ],
       },
@@ -501,7 +504,7 @@ export const PLACES: Record<PlaceId, Place> = {
         ],
       },
     ],
-    works: CAGES.map(([x, z, turn], i) => ({ kind: 'free' as const, x, z, turn, reach: 2.6, text: 'open the cage', line: ['Slowly. It is over.', 'Can you stand?', 'You can keep the bird.'][i]! })),
+    works: CAGES.map(([x, z, turn], i) => ({ kind: 'free' as const, x, z, turn, reach: 2.6, text: 'open the cage', line: ['Slowly. It is over.', 'Can you stand?', 'You can keep the bird.'][i]!, own: true as const })),
     towers: [TOWERS.falls],
     chests: [{ x: -12, z: -23, turn: 0.4, rarity: 'common' }, { x: 12, z: -24, turn: -0.4, rarity: 'fine' }, { ...top(TOWERS.falls, 1.9, 3.1), rarity: 'rare', prize: { charm: 'gullFeather' } }],
     bounds: { x: 0, z: -1, r: 33 },

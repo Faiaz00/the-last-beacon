@@ -33,6 +33,8 @@ export interface Climbs {
 }
 
 export const STAND = { half: 1.2, gap: 3.1, rung: 1.12 } as const;
+/** Half as wide as the planks between two stands are, and how high the ropes beside them hold him. A jump still clears them. */
+export const WALK = { half: 0.8, rail: 0.9 } as const;
 
 /** Where bowmen look down from, and how somebody without an invitation gets up there. */
 export const CLIMBS: Partial<Record<PlaceId, Climbs>> = {
@@ -68,7 +70,8 @@ function bar(b: MeshBuilder, solids: Solids, s: Stand, x0: number, x1: number, y
   solids.holds.push({ x: mx, y: y + 0.03, z: mz, nx: -Math.sin(s.turn), nz: -Math.cos(s.turn), half: (x1 - x0) / 2 - 0.05, wall });
 }
 
-export function stand(b: MeshBuilder, solids: Solids, s: Stand, h: H, rng: Rng): void {
+/** `open`: the sides, -1 or 1, where planks lead on. The others have a rope from post to post. */
+export function stand(b: MeshBuilder, solids: Solids, s: Stand, h: H, rng: Rng, open: readonly number[] = []): void {
   const { half } = STAND;
   const y = h(s.x, s.z);
   const top = y + s.h;
@@ -97,12 +100,22 @@ export function stand(b: MeshBuilder, solids: Solids, s: Stand, h: H, rng: Rng):
     b.tube([{ c: V(x, -0.12, half + 0.02), rx: 0.105, rz: 0.06 }, { c: V(x, 0.45, half + 0.05), rx: 0.1, rz: 0.055 }, { c: V(x + rng.range(-0.02, 0.02), 0.9 + rng.range(-0.05, 0.08), half + 0.04), rx: 0.115, rz: 0.06 }], STRAW, { sides: 6, capEnd: true });
   }
   for (const at of [0.18, 0.7]) b.box(V(0, at, half + 0.12), V(half + 0.1, 0.035, 0.03), LEG);
+  // Two ropes on each side where nothing leads on, and a rail that holds.
+  const sides = [-1, 1].filter((k) => !open.includes(k));
+  for (const sx of sides) {
+    for (const up of [0.46, 0.92]) b.tube([-1, -0.5, 0, 0.5, 1].map((k) => ({ c: V(sx * (half + 0.05), up - 0.05 * (1 - k * k), k * half), rx: 0.034, rz: 0.034 })), ROPE, { sides: 6, side: V(0, 1, 0) });
+    for (const k of [-0.36, 0.36]) b.tube([{ c: V(sx * (half + 0.05), -0.05, k * half), rx: 0.03, rz: 0.03 }, { c: V(sx * (half + 0.05), 0.95, k * half), rx: 0.026, rz: 0.026 }], LEG, { sides: 5, capEnd: true });
+  }
   // The roof, with its ends hanging over.
   for (const k of [-1, 1]) b.sheet(8, 5, 3.6, 2.1, (u, v) => V((u - 0.5) * 3.3, 2.05 + 0.85 * v ** 0.85 - 0.06 * Math.sin(u * 19) * (1 - v), k * 1.85 * (1 - v)), STRAW);
   b.tube([{ c: V(-1.72, 2.9, 0), rx: 0.11, rz: 0.11 }, { c: V(1.72, 2.9, 0), rx: 0.11, rz: 0.11 }], { color: 0x8f7844, mat: Mat.straw }, { sides: 8, side: V(0, 1, 0), capStart: true, capEnd: true });
   b.place(null);
   box(0, 0, half + 0.06, half + 0.06, top - 0.12, top, { ledge: true });
   box(0, half + 0.05, half, 0.08, top, top + 0.9, { thin: true, ledge: true });
+  for (const sx of sides) {
+    const [px, pz] = beside(s, sx * (half + 0.05), 0);
+    solids.add({ kind: 'box', x: px, z: pz, turn: s.turn, hx: 0.06, hz: half, y0: top - 0.1, y1: top + WALK.rail, thin: true, rail: true });
+  }
   // Up the back: bars, and the edge of the floor.
   const [ex, ez] = beside(s, 0, -half - 0.08);
   solids.holds.push({ x: ex, y: top - 0.02, z: ez, nx: -sin, nz: -cos, half: half - 0.1, wall: 0.05, over: 'stand' });
@@ -133,7 +146,7 @@ export function walk(b: MeshBuilder, solids: Solids, from: Stand, to: Stand, h: 
   const [ux, uz] = [(to.x - from.x) / d, (to.z - from.z) / d];
   const start = STAND.half + 0.05;
   const long = d - start * 2;
-  const wide = 0.55;
+  const wide = WALK.half;
   const at = (k: number, side: number, up: number): THREE.Vector3 => V(from.x + ux * (start + long * k) + uz * side, ya + (yb - ya) * k + up, from.z + uz * (start + long * k) - ux * side);
   const n = Math.round(long / 0.34);
   const turn = Math.atan2(ux, uz);
@@ -143,18 +156,31 @@ export function walk(b: MeshBuilder, solids: Solids, from: Stand, to: Stand, h: 
     b.box(V(0, 0, 0), V(wide + rng.range(-0.04, 0.05), 0.03, 0.135), i % 4 ? PLANK : GREY);
   }
   b.place(null);
-  const m = Math.ceil(long / 1.1);
+  const m = Math.ceil(long / 0.9);
   for (const s of [-1, 1]) {
-    const sag = (k: number): number => 0.98 - 0.26 * 4 * k * (1 - k);
-    for (const [up, r] of [[sag, 0.028], [() => -0.09, 0.04]] as const) b.tube(Array.from({ length: m + 1 }, (_, i) => ({ c: at(i / m, s * wide, up(i / m)), rx: r, rz: r })), ROPE, { sides: 5, side: V(0, 1, 0) });
-    for (let i = 1; i < m; i++) b.tube([{ c: at(i / m, s * wide, -0.09), rx: 0.016, rz: 0.016 }, { c: at(i / m, s * wide, sag(i / m)), rx: 0.016, rz: 0.016 }], ROPE, { sides: 4 });
+    const sag = (k: number): number => 1 - 0.14 * 4 * k * (1 - k);
+    for (const [up, r] of [[sag, 0.036], [(k: number) => sag(k) * 0.5, 0.026], [() => -0.09, 0.04]] as const) b.tube(Array.from({ length: m + 1 }, (_, i) => ({ c: at(i / m, s * wide, up(i / m)), rx: r, rz: r })), ROPE, { sides: 5, side: V(0, 1, 0) });
+    for (let i = 1; i < m; i++) b.tube([{ c: at(i / m, s * wide, -0.09), rx: 0.024, rz: 0.024 }, { c: at(i / m, s * wide, sag(i / m)), rx: 0.024, rz: 0.024 }], ROPE, { sides: 4 });
   }
   const mid = at(0.5, 0, 0);
   const low = Math.min(ya, yb);
-  solids.add({ kind: 'box', x: mid.x, z: mid.z, turn: yb >= ya ? turn : turn + Math.PI, hx: wide, hz: long / 2 + 0.12, y0: low - 0.1, y1: low, rise: Math.abs(yb - ya), thin: true, ledge: true });
+  const deck = { kind: 'box', turn: yb >= ya ? turn : turn + Math.PI, hz: long / 2 + 0.12, y0: low - 0.1, rise: Math.abs(yb - ya), thin: true } as const;
+  solids.add({ ...deck, x: mid.x, z: mid.z, hx: wide, y1: low, ledge: true });
+  // The ropes hold him, whatever he does except jump.
+  for (const s of [-1, 1]) {
+    const edge = at(0.5, s * wide, 0);
+    solids.add({ ...deck, x: edge.x, z: edge.z, hx: 0.06, y1: low + WALK.rail, rail: true });
+  }
 }
 
 export function climbs(b: MeshBuilder, solids: Solids, c: Climbs, h: H, rng: Rng): void {
-  for (const s of c.stands) stand(b, solids, s, h, rng);
+  c.stands.forEach((s, i) => {
+    // Which side of it the planks begin on.
+    const open = (c.walks ?? []).flatMap(([p, q]) => {
+      const o = p === i ? c.stands[q]! : q === i ? c.stands[p]! : null;
+      return o ? [Math.sign((o.x - s.x) * Math.cos(s.turn) - (o.z - s.z) * Math.sin(s.turn))] : [];
+    });
+    stand(b, solids, s, h, rng, open);
+  });
   for (const [i, j] of c.walks ?? []) walk(b, solids, c.stands[i]!, c.stands[j]!, h, rng);
 }

@@ -91,4 +91,50 @@ describe.each(PLACE_IDS)('%s', (id) => {
       expect(low).toBeGreaterThan(Math.min(h(a.x, a.z) + a.h, h(b.x, b.z) + b.h) - 0.2);
     }
   });
+  it('holds him on every edge but the one he climbed up, however he pushes, runs, dashes and strikes', () => {
+    const fell: string[] = [];
+    const spots = [
+      ...c.stands.map((t, i) => ({ name: `stand ${i}`, x: t.x, z: t.z, y: h(t.x, t.z) + t.h, back: t.turn + Math.PI })),
+      ...(c.walks ?? []).flatMap(([i, j]) => [0.25, 0.5, 0.75].map((k) => {
+        const [a, b] = [c.stands[i]!, c.stands[j]!];
+        const [ya, yb] = [h(a.x, a.z) + a.h, h(b.x, b.z) + b.h];
+        return { name: `walk ${i} to ${j} at ${k}`, x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, y: ya + (yb - ya) * k, back: null };
+      })),
+    ];
+    for (const o of spots) for (let n = 0; n < 24; n++) for (const how of ['walk', 'run', 'dash', 'lunge'] as const) {
+      const a = (n / 24) * Math.PI * 2;
+      // The back of a stand is the way up and down.
+      if (o.back !== null && Math.cos(a - o.back) > 0.05) continue;
+      const m = new Mover(s, () => -1e4);
+      m.place(o.x, o.z, a, o.y + 0.2);
+      m.y = o.y;
+      const go = { x: Math.sin(a), z: Math.cos(a), run: how === 'run' };
+      let low = Infinity;
+      for (let k = 0; k < 75; k++) {
+        if (how === 'lunge' && k === 5) Object.assign(m.drive, { x: go.x * 9, z: go.z * 9 }), m.hold();
+        if (how === 'lunge' && k === 30) m.release();
+        m.step(1 / 60, press(go, ...(how === 'dash' && k % 25 === 5 ? ['dodge' as const] : [])));
+        // Along the planks he comes to a stand, and from there the way down behind is open.
+        if (c.stands.some((t) => Math.hypot(m.x - t.x, m.z - t.z) < 1.3) && o.back === null) break;
+        low = Math.min(low, m.y);
+      }
+      if (low < o.y - 0.6) fell.push(`${o.name}, ${how} toward ${Math.round((a * 180) / Math.PI)}`);
+    }
+    expect(fell).toEqual([]);
+  });
+  it('lets him jump over the rope if he wants to, and arrows and eyes pass', () => {
+    for (const [i, j] of c.walks ?? []) {
+      const [a, b] = [c.stands[i]!, c.stands[j]!];
+      const [x, z] = [(a.x + b.x) / 2, (a.z + b.z) / 2];
+      const y = s.floor(x, z, 1e4, 0).y;
+      const d = Math.hypot(b.x - a.x, b.z - a.z);
+      const [ox, oz] = [-(b.z - a.z) / d, (b.x - a.x) / d];
+      expect(s.clear(x, y + 0.6, z, x + ox * 2, y + 0.6, z + oz * 2, 0.02, true)).toBe(1);
+      const m = new Mover(s, () => -1e4);
+      m.place(x, z, Math.atan2(ox, oz), y);
+      m.y = y;
+      for (let k = 0; k < 90; k++) m.step(1 / 60, press({ x: ox, z: oz }, ...(k === 4 ? ['jump' as const] : [])));
+      expect(m.y).toBeLessThan(y - 1.5);
+    }
+  });
 });

@@ -105,3 +105,5 @@ Decisions 1 to 16 were approved by the user on 28 December 2026.
 - **The bow turns nothing.** Right button and K aim it, so with a bow in his hands he cannot block or parry, and yellow marks are neither shown nor sounded. He dashes, moves away or takes another weapon. The crosshair is one small X.
 - **No key for the sound.** N sat beside B and M and switched everything off by accident, and the choice was kept. Sound is switched in the settings only, and a journey from before starts with it on.
 - **The music has no holes.** A low breath and shorter pauses fill the calm, and a breath stays after a death. Only the first cut is silent.
+- **The cages at the falls open in any order.** The user asked for it. The story waits for all three and for Kharga before Sada tells what she knows.
+- **High bridges and stands have ropes that hold.** Nobody falls because he did not walk straight. Only a jump leads over them.

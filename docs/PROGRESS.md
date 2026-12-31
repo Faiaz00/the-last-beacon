@@ -156,6 +156,9 @@ With the towers, stands and shooters the same machine under other load measured,
 
 - **The view after a talk** let go of the other one only when Toma locked on to an enemy (`side` in `rig.ts`). Fixed; `tests/camera.test.ts` goes into and out of every view, `tools/chaos.mjs` does it in the running game.
 
+- **The falls**: the three cages open in any order, and Kharga may be beaten before, between or after them (one step `work: 'falls'` in `objectives.ts`). A work with `own` keeps its own line, whatever the order.
+- **Edges high up**: `rail` in `solids.ts` is a rope that holds whoever walks into it; arrows, eyes and the lens go through, a jump clears it. Rope bridges and the sides of all stands have one, the back of a stand is the way up and stays open. `tests/climbs.test.ts` pushes, runs, dashes and strikes toward every edge.
+
 ## Known limits
 - Combat sound has not been judged by ear.
 - The sound mends itself (`tend` in `sound.ts`): it asks to go on after another window, a sleeping computer or new headphones, starts anew when its clock stands still or crawls, and never plays more than 26 voices at once.

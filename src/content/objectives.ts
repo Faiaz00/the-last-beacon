@@ -99,12 +99,8 @@ export const CHAPTERS: readonly Chapter[] = [
   ] },
   { title: 'The headsman', night: 6, steps: [
     { text: 'follow the prisoners', test: { go: 'falls' } },
-    { text: 'beat the first guards', test: { beat: 'falls', camp: 0 } },
-    { text: 'open the first cage', test: { work: 'falls', nr: 0 } },
-    { text: 'beat the men at the fire', test: { beat: 'falls', camp: 1 } },
-    { text: 'open the second cage', test: { work: 'falls', nr: 1 } },
+    { text: 'open the three cages', test: { work: 'falls' } },
     { text: 'beat Kharga the headsman', test: { beat: 'falls', camp: 2 } },
-    { text: 'open the last cage', test: { work: 'falls', nr: 2 } },
     { text: 'speak to Sada', test: { meet: 'sada', at: 'falls' } },
   ] },
   { title: 'The Wall', night: 7, steps: [
