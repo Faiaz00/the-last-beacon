@@ -159,6 +159,10 @@ With the towers, stands and shooters the same machine under other load measured,
 - **The falls**: the three cages open in any order, and Kharga may be beaten before, between or after them (one step `work: 'falls'` in `objectives.ts`). A work with `own` keeps its own line, whatever the order.
 - **Edges high up**: `rail` in `solids.ts` is a rope that holds whoever walks into it; arrows, eyes and the lens go through, a jump clears it. Rope bridges and the sides of all stands have one, the back of a stand is the way up and stays open. `tests/climbs.test.ts` pushes, runs, dashes and strikes toward every edge.
 
+## Online
+- The game is published at https://faiaz00.github.io/the-last-beacon/ by `.github/workflows/pages.yml`: every push to `main` runs the tests in three parts and the build, and only goes live when all pass. `gh run list` shows how it went.
+- It lives under a sub-path, so `base` in `vite.config.ts` must stay `./` and no address in the code may begin with `/`.
+
 ## Known limits
 - Combat sound has not been judged by ear.
 - The sound mends itself (`tend` in `sound.ts`): it asks to go on after another window, a sleeping computer or new headphones, starts anew when its clock stands still or crawls, and never plays more than 26 voices at once.

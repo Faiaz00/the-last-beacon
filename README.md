@@ -15,7 +15,9 @@ Everything you see is a printable character in JetBrains Mono, laid over real 3D
 
 ## Play
 
-You need [Node](https://nodejs.org) 22.12 or newer and a browser with WebGL2.
+**[Play it in the browser](https://faiaz00.github.io/the-last-beacon/)**, on a computer with a keyboard and WebGL2. Nothing to install.
+
+To run it yourself you need [Node](https://nodejs.org) 22.12 or newer and a browser with WebGL2.
 
 ```bash
 npm install
@@ -48,4 +50,4 @@ This opens the workshop at http://localhost:5180: what is being built, which of 
 
 ## Work on it
 
-`npm test` runs the checks and `npm run build` makes the finished game. What is done and what comes next is in [docs/PROGRESS.md](docs/PROGRESS.md).
+`npm test` runs the checks and `npm run build` makes the finished game. Every push to `main` is tested, built and published to GitHub Pages by `.github/workflows/pages.yml`; if a test or the build fails, the version online stays as it was. What is done and what comes next is in [docs/PROGRESS.md](docs/PROGRESS.md).
